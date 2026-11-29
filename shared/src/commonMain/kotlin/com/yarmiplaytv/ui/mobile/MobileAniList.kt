@@ -61,7 +61,6 @@ import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.EpisodeInfo
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.anilist.AniListAnime
-import com.yarmiplaytv.media.anilist.AniListClient
 import com.yarmiplaytv.media.anilist.AniListStatus
 import com.yarmiplaytv.media.anilist.AniListUpdate
 import com.yarmiplaytv.tracking.AniListCallbackServer
@@ -150,7 +149,8 @@ fun MobileAniListLoginScreen(container: AppContainer, nav: Navigator) {
                         } else {
                             status = "Waiting for AniList sign-in in your browser…"
                             scope.launch {
-                                val authUrl = client.authorizeUrl(AniListClient.CALLBACK_URL)
+                                // AniList returns to the client's registered Redirect URL, AniListClient.CALLBACK_URL.
+                                val authUrl = client.authorizeUrl()
                                 val waiter = launch {
                                     val frag = runCatching { AniListCallbackServer.awaitFragment() }.getOrNull()
                                     if (frag != null) finishWithInput(frag)

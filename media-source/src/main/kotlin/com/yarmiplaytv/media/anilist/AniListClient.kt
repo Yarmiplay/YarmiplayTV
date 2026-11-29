@@ -53,12 +53,16 @@ class AniListClient(
 
     val configured: Boolean get() = clientId.isNotBlank()
 
-    /** Implicit Grant authorize URL (no client secret required in client builds). */
-    fun authorizeUrl(redirectUri: String? = null): String =
+    /**
+     * Implicit Grant authorize URL (no client secret required in client builds): only `client_id` and
+     * `response_type`, as AniList documents it. AniList refuses the request ("unsupported_grant_type") when a
+     * `redirect_uri` comes with it, and sends the token to the Redirect URL registered on the API client, which
+     * must be [CALLBACK_URL] for the desktop's sign-in to pick it up.
+     */
+    fun authorizeUrl(): String =
         authUrl.toHttpUrl().newBuilder()
             .addQueryParameter("client_id", clientId)
             .addQueryParameter("response_type", "token")
-            .apply { redirectUri?.takeIf { it.isNotBlank() }?.let { addQueryParameter("redirect_uri", it) } }
             .build().toString()
 
     /** Parses `#access_token=...&expires_in=...` (or a full redirect URL containing it) from AniList Implicit Grant. */
@@ -268,8 +272,8 @@ class AniListClient(
 
     companion object {
         const val CALLBACK_PORT = 47822
+        /** The Redirect URL the AniList API client is registered with; the desktop listens there. */
         const val CALLBACK_URL = "http://127.0.0.1:$CALLBACK_PORT/anilist-callback"
-        const val REDIRECT_URI = "http://localhost:$CALLBACK_PORT/anilist-callback"
         private const val DEFAULT_EXPIRES_SECONDS = 31_536_000L
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
