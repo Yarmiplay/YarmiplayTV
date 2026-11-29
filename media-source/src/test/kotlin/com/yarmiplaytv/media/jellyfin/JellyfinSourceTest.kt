@@ -55,6 +55,14 @@ class JellyfinSourceTest {
                         """{"User":{"Id":"u1","Name":"yarmi"},"AccessToken":"tok","ServerId":"srv"}"""
                     "/Items" -> when {
                         url.queryParameter("ids") == "ep1" -> """{"Items":[${episodeJson(withSources = true)}],"TotalRecordCount":1}"""
+                        url.queryParameter("ids") == "subs1" -> """{"Items":[{"Id":"subs1","Name":"Film","Type":"Movie","Path":"/m/Film.mkv",
+                            "MediaSources":[{"Id":"ms9","Path":"/m/Film.mkv","Protocol":"File","MediaStreams":[
+                              {"Type":"Video","Index":0,"Codec":"hevc"},
+                              {"Type":"Subtitle","Index":2,"Codec":"subrip","IsExternal":false,"Language":"eng"},
+                              {"Type":"Subtitle","Index":3,"Codec":"subrip","IsExternal":true,"Language":"spa","DisplayTitle":"Spanish - SUBRIP - External"},
+                              {"Type":"Subtitle","Index":4,"Codec":"ass","IsExternal":true,"DisplayTitle":"Signs"},
+                              {"Type":"Subtitle","Index":5,"Codec":"PGSSUB","IsExternal":true},
+                              {"Type":"Subtitle","Index":6,"Codec":"srt","IsExternal":true,"DeliveryUrl":"/Videos/subs1/ms9/Subtitles/6/0/Stream.srt"}]}]}],"TotalRecordCount":1}"""
                         url.queryParameter("fields") == "Path" && url.queryParameter("recursive") == "true" ->
                             """{"Items":[${episodeJson(withSources = false)},{"Id":"m1","Name":"Other","Type":"Movie","Path":"/x/Other.mkv"}],"TotalRecordCount":2}"""
                         url.queryParameter("includeItemTypes") == "Series" -> """{"Items":[{"Id":"series1","Name":"Hyperdimension Neptunia","Type":"Series","IsFolder":true}],"TotalRecordCount":1}"""
@@ -134,6 +142,22 @@ class JellyfinSourceTest {
         assertEquals(listOf("Intro", "Outro"), asked.requestUrl!!.queryParameterValues("includeSegmentTypes"))
         // Servers before 10.10 have no media segments.
         assertEquals(emptyList<SkipSegment>(), source.skipSegments("old"))
+    }
+
+    @Test
+    fun externalSubtitlesWithoutDeliveryUrlUseTheServersSubtitleStream() = runBlocking {
+        val subs = JellyfinSource(client, session()).externalSubtitles("subs1")
+        val base = baseUrl()
+        assertEquals(
+            listOf(
+                "$base/Videos/subs1/ms9/Subtitles/3/Stream.srt?api_key=tok",
+                "$base/Videos/subs1/ms9/Subtitles/4/Stream.ass?api_key=tok",
+                "$base/Videos/subs1/ms9/Subtitles/6/0/Stream.srt?api_key=tok",
+            ),
+            subs.map { it.url },
+        )
+        assertEquals(listOf("spa", null, null), subs.map { it.language })
+        assertEquals("Spanish - SUBRIP - External", subs.first().title)
     }
 
     @Test

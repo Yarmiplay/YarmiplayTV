@@ -68,6 +68,15 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     private val mainHandler = Handler(Looper.getMainLooper())
     /** What mpv was last told to play, so an AC-4 decision does not set `aid` again on every track update. */
     private var appliedAid: String? = null
+    /** Main thread only: playback that should run but doesn't, and what has been given up for it this session. */
+    private val stall = PlaybackStall()
+    private val fallbacks = mutableSetOf<PlaybackFallback>()
+    private val stallCheck = object : Runnable {
+        override fun run() {
+            checkStall()
+            mainHandler.postDelayed(this, STALL_POLL_MS)
+        }
+    }
 
     @Volatile private var cachedPosition = 0.0
     @Volatile private var cachedPositionAt = 0L
@@ -194,6 +203,49 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
             observeProperty("height", MpvFormat.MPV_FORMAT_INT64)
             observeProperty("video-params/aspect", MpvFormat.MPV_FORMAT_DOUBLE)
         }
+        mainHandler.postDelayed(stallCheck, STALL_POLL_MS)
+    }
+
+    /**
+     * When playback that should be running has not moved for a while, gives up the next thing that can hold it (see
+     * [PlaybackStall]): HDMI passthrough first, then surround PCM, then direct hardware decoding. What is given up
+     * stays off until the app restarts, and the reason is shown on the video.
+     */
+    private fun checkStall() {
+        val s = _state.value
+        val running = s.fileLoaded && !openingLatest && !cachedPaused && !s.seeking && !s.buffering && !s.eofReached
+        if (!stall.check(SystemClock.elapsedRealtime(), cachedPosition, running)) return
+        val audioFormat = mpv.getPropertyString("audio-out-params/format")
+        val audioChannels = mpv.getPropertyInt("audio-out-params/channel-count")
+        val hwdec = mpv.getPropertyString("hwdec-current")
+        val fallback = PlaybackFallback.next(audioFormat, audioChannels, hwdec, fallbacks)
+        Log.w(
+            TAG,
+            "Playback stalled at ${"%.2f".format(cachedPosition)}s (audio=$audioFormat/${audioChannels}ch, hwdec=$hwdec); " +
+                (fallback?.let { "falling back: ${it.name}" } ?: "nothing left to fall back on"),
+        )
+        fallback ?: return
+        fallbacks += fallback
+        when (fallback) {
+            PlaybackFallback.DECODE_AUDIO -> {
+                mpv.setPropertyString("audio-spdif", "")
+                reopenAudio()
+            }
+            PlaybackFallback.STEREO_AUDIO -> {
+                mpv.setPropertyString("audio-channels", "stereo")
+                reopenAudio()
+            }
+            PlaybackFallback.COPY_VIDEO -> mpv.setPropertyString("hwdec", "mediacodec-copy")
+            PlaybackFallback.SOFTWARE_VIDEO -> mpv.setPropertyString("hwdec", "no")
+        }
+        showText(fallback.message, FALLBACK_MESSAGE_MS)
+    }
+
+    /** Opens the selected audio track again, so its decoder and output are rebuilt with the current options. */
+    private fun reopenAudio() {
+        val aid = mpv.getPropertyString("aid")?.takeIf { it.isNotEmpty() && it != "no" } ?: return
+        mpv.setPropertyString("aid", "no")
+        mpv.setPropertyString("aid", aid)
     }
 
     /**
@@ -264,6 +316,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         currentUrl = url
         appliedAid = null
         ac4.reset()
+        stall.reset()
         pendingStartPaused = startPaused
         cachedPaused = startPaused
         cachedPosition = startPosition
@@ -832,5 +885,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         private const val SEEK_SETTLE_MS = 1_500L
         private const val UNINITIATED_JUMP_THRESHOLD = 1.0
         private const val LOG_GRACE_MS = 250L
+        private const val STALL_POLL_MS = 1_000L
+        private const val FALLBACK_MESSAGE_MS = 5_000
     }
 }

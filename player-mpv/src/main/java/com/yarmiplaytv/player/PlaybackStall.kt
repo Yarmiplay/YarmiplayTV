@@ -1,0 +1,76 @@
+package com.yarmiplaytv.player
+
+/**
+ * Notices playback that mpv says is running while the position does not move.
+ *
+ * Some TV audio HALs accept a passthrough or multichannel AudioTrack and never drain it. mpv's clock follows the
+ * audio, so the picture then sits on its first frame with the position stuck at 0:00, and seeking only moves the
+ * stuck point (issue #59, a Hisense PX3-Pro in front of a Denon receiver). [PlaybackFallback] says what to give up
+ * next when that happens.
+ */
+internal class PlaybackStall(private val stallMs: Long = STALL_MS) {
+    private var anchorAt = -1L
+    private var anchorPosition = 0.0
+
+    /**
+     * [running] is true while the file is loaded, unpaused, not seeking, not waiting for the cache and not at its
+     * end. True when the position has moved less than [MIN_PROGRESS] seconds for [stallMs] while running; the
+     * window then starts over, so the next stage is judged on its own.
+     */
+    fun check(now: Long, position: Double, running: Boolean): Boolean {
+        if (!running || anchorAt < 0 || kotlin.math.abs(position - anchorPosition) >= MIN_PROGRESS) {
+            restart(now, position)
+            return false
+        }
+        if (now - anchorAt < stallMs) return false
+        restart(now, position)
+        return true
+    }
+
+    fun reset() {
+        anchorAt = -1L
+    }
+
+    private fun restart(now: Long, position: Double) {
+        anchorAt = now
+        anchorPosition = position
+    }
+
+    companion object {
+        /** Long enough for a slow start of a 4K stream; short enough not to look like a hang. */
+        const val STALL_MS = 6_000L
+        const val MIN_PROGRESS = 0.5
+    }
+}
+
+/** What a stalled player gives up next, cheapest loss first. Each stays in effect for the rest of the session. */
+internal enum class PlaybackFallback(val message: String) {
+    /** Decode AC-3/DTS/... to PCM instead of sending the bitstream to HDMI. */
+    DECODE_AUDIO("Audio passthrough didn't play here, so audio is decoded now"),
+    /** Mix multichannel PCM down to stereo. */
+    STEREO_AUDIO("Surround audio didn't play here, so audio is stereo now"),
+    /** Copy hardware-decoded frames instead of rendering them straight to the surface. */
+    COPY_VIDEO("Video didn't play with direct hardware decoding; trying copied frames"),
+    /** Decode video in software. */
+    SOFTWARE_VIDEO("Video didn't play with hardware decoding; decoding in software"),
+    ;
+
+    companion object {
+        /**
+         * The first stage that applies to what mpv is playing. [audioFormat] is `audio-out-params/format` ("spdif-ac3"
+         * for passthrough), [audioChannels] its channel count and [hwdec] `hwdec-current`. Null when nothing is left.
+         */
+        fun next(audioFormat: String?, audioChannels: Int?, hwdec: String?, applied: Set<PlaybackFallback>): PlaybackFallback? {
+            val candidates = buildList {
+                if (audioFormat?.startsWith("spdif") == true) add(DECODE_AUDIO)
+                if ((audioChannels ?: 0) > 2) add(STEREO_AUDIO)
+                when (hwdec) {
+                    null, "", "no" -> Unit
+                    "mediacodec-copy" -> add(SOFTWARE_VIDEO)
+                    else -> add(COPY_VIDEO)
+                }
+            }
+            return candidates.firstOrNull { it !in applied }
+        }
+    }
+}

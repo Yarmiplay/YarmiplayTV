@@ -271,10 +271,28 @@ class JellyfinSource(
     private fun rememberStreams(itemId: String, source: MediaSourceInfo?) {
         subsByItem[itemId] = source?.mediaStreams.orEmpty().mapNotNull { stream ->
             if (stream.type != "Subtitle" || stream.isExternal != true || !isTextSubtitleCodec(stream.codec)) return@mapNotNull null
-            val delivery = stream.deliveryUrl?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val delivery = stream.deliveryUrl?.takeIf { it.isNotBlank() }
+                ?: subtitleStreamPath(itemId, source?.id, stream)
+                ?: return@mapNotNull null
             val title = stream.displayTitle?.takeIf { it.isNotBlank() } ?: "Subtitles"
             ExternalSubtitle(withToken(delivery), title, stream.language?.takeIf { it.isNotBlank() })
         }
+    }
+
+    /**
+     * Jellyfin only fills DeliveryUrl in a PlaybackInfo answer; the item listings this reads leave it out, so a
+     * sidecar there is fetched from the server's own subtitle endpoint, in the file's own format.
+     */
+    private fun subtitleStreamPath(itemId: String, mediaSourceId: String?, stream: MediaStreamDto): String? {
+        val index = stream.index ?: return null
+        val sourceId = mediaSourceId?.takeIf { it.isNotBlank() } ?: return null
+        val extension = when (val codec = stream.codec?.lowercase()) {
+            "subrip" -> "srt"
+            "webvtt" -> "vtt"
+            null -> return null
+            else -> codec
+        }
+        return "Videos/$itemId/$sourceId/Subtitles/$index/Stream.$extension"
     }
 
     private fun withToken(delivery: String): String {

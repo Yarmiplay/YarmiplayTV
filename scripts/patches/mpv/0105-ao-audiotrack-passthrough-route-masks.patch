@@ -1,0 +1,114 @@
+diff --git a/audio/out/ao_audiotrack.c b/audio/out/ao_audiotrack.c
+index bd0a340..e12b467 100644
+--- a/audio/out/ao_audiotrack.c
++++ b/audio/out/ao_audiotrack.c
+@@ -1017,18 +1017,51 @@ static int init(struct ao *ao)
+     p->raw_rate_mult = 1;
+ 
+     const bool spdif = af_fmt_is_spdif(ao->format);
++    // The IEC 61937 carrier is a stereo frame for AC3/E-AC3/DTS core and an
++    // 8-channel frame for TrueHD and DTS-HD MA (see the channel_config
++    // comment below); 0 is a geometry no AudioTrack can carry.
++    const jint iec_channel_config = ao->channels.num == 2 ? AudioFormat.CHANNEL_OUT_STEREO
++                                  : ao->channels.num == 8 ? AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
++                                  : 0;
++    jint raw_channel_config = 0;
+ 
+     if (spdif) {
+         int rate_mult = 1;
+         jint raw_format = p->cfg_raw_passthrough
+                         ? raw_encoding_for_format(ao->format, &rate_mult) : 0;
+-        if (raw_format &&
+-            !AudioTrack_rawRouteSupported(ao, raw_format,
+-                                          ao->samplerate / rate_mult,
+-                                          AudioFormat.CHANNEL_OUT_STEREO)) {
+-            MP_VERBOSE(ao, "route rejects a raw %s track, using IEC 61937\n",
+-                       af_fmt_to_str(ao->format));
+-            raw_format = 0;
++        if (raw_format) {
++            // A raw track's channel mask is routing metadata the bitstream
++            // does not depend on, but audio policy matches it against the
++            // sink's direct profiles, and many TV HALs (MediaTek among them)
++            // list AC3/E-AC3/DTS only with a 5.1 mask there. media3 opens
++            // these tracks with the source's own layout, which for film
++            // audio is 5.1, so try that first, then 7.1, then stereo.
++            static const char *const mask_names[] = {"5.1", "7.1", "stereo"};
++            const jint masks[] = {
++                AudioFormat.CHANNEL_OUT_5POINT1,
++                AudioFormat.CHANNEL_OUT_7POINT1_SURROUND,
++                AudioFormat.CHANNEL_OUT_STEREO,
++            };
++            // Below API 29 there is no probe to choose with; keep the stereo
++            // mask these tracks have always been opened with there.
++            const int first = AudioTrack.isDirectPlaybackSupported ? 0
++                            : MP_ARRAY_SIZE(masks) - 1;
++            for (int i = first; i < MP_ARRAY_SIZE(masks); i++) {
++                if (masks[i] &&
++                    AudioTrack_rawRouteSupported(ao, raw_format,
++                                                 ao->samplerate / rate_mult,
++                                                 masks[i])) {
++                    raw_channel_config = masks[i];
++                    MP_VERBOSE(ao, "raw %s track uses a %s channel mask\n",
++                               af_fmt_to_str(ao->format), mask_names[i]);
++                    break;
++                }
++            }
++            if (!raw_channel_config) {
++                MP_VERBOSE(ao, "route rejects a raw %s track, using IEC 61937\n",
++                           af_fmt_to_str(ao->format));
++                raw_format = 0;
++            }
+         }
+         if (raw_format && AudioTrack.writeBufferV21) {
+             // Feed the codec bitstream itself and let the platform wrap or
+@@ -1040,6 +1073,19 @@ static int init(struct ao *ao)
+                        af_fmt_to_str(ao->format));
+         } else {
+             p->format = AudioFormat.ENCODING_IEC61937;
++            // An IEC 61937 track the route has no direct profile for is
++            // accepted by some HALs and then never drained: the playhead
++            // stays at 0, so the audio clock and the video waiting on it
++            // freeze on the first frame. Failing here instead makes the
++            // player decode to PCM, which always plays.
++            if (p->format && iec_channel_config &&
++                !AudioTrack_rawRouteSupported(ao, p->format, ao->samplerate,
++                                              iec_channel_config)) {
++                MP_ERR(ao, "route has no IEC 61937 output for %s at %d Hz, "
++                       "decoding instead\n", af_fmt_to_str(ao->format),
++                       ao->samplerate);
++                goto error;
++            }
+         }
+         if (!p->format || (!p->raw_passthrough && !AudioTrack.writeShortV23)) {
+             MP_ERR(ao, "spdif passthrough not supported by API\n");
+@@ -1109,6 +1155,10 @@ static int init(struct ao *ao)
+         // mismatch and the writes would succeed into silence.
+         p->channel_config = ao->channels.num < MP_ARRAY_SIZE(layout_map)
+                           ? layout_map[ao->channels.num] : 0;
++        // A raw track carries the codec frames themselves; its mask is the
++        // one the route accepted above, not the IEC carrier's geometry.
++        if (p->raw_passthrough)
++            p->channel_config = raw_channel_config;
+         if (!p->channel_config) {
+             MP_ERR(ao, "no channel mask for a %d channel IEC 61937 burst\n",
+                    ao->channels.num);
+@@ -1142,9 +1192,17 @@ static int init(struct ao *ao)
+         p->raw_rate_mult = 1;
+         p->format = AudioFormat.ENCODING_IEC61937;
+         p->samplerate = ao->samplerate;
+-        if (!p->format || !AudioTrack.writeShortV23) {
++        p->channel_config = iec_channel_config;
++        if (!p->format || !AudioTrack.writeShortV23 || !p->channel_config) {
+             MP_ERR(ao, "spdif passthrough not supported by API\n");
+-            return -1;
++            goto error;
++        }
++        if (!AudioTrack_rawRouteSupported(ao, p->format, p->samplerate,
++                                          p->channel_config)) {
++            MP_ERR(ao, "route has no IEC 61937 output for %s at %d Hz, "
++                   "decoding instead\n", af_fmt_to_str(ao->format),
++                   p->samplerate);
++            goto error;
+         }
+         buffer_size = MP_JNI_CALL_STATIC_INT(
+             AudioTrack.clazz,

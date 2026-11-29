@@ -4,7 +4,8 @@
 #   - FFmpeg 9.1 (matching desktop/Flatpak)
 #   - the visualizer filters enabled in libavfilter (asplit, showfreqs, showspectrum, aresample, ...)
 #   - Android AudioTrack raw bitstream passthrough (AC3/E-AC3/DTS), multichannel IEC 61937,
-#     route-change AO reload, and passthrough playhead smoothing (scripts/patches/mpv/010*.patch).
+#     route-change AO reload, passthrough playhead smoothing, and channel masks/IEC fallback matched to
+#     the route's direct profiles (scripts/patches/mpv/010*.patch).
 #
 # Output: player-mpv/src/main/prebuilt-libmpv/{libmpv-classes.jar,jni/<abi>/*.so}
 set -euo pipefail
@@ -145,7 +146,7 @@ with zipfile.ZipFile(aar) as z:
         assert avf in names, f"missing {avf}"
         assert avu in names, f"missing {avu}"
         mpv_bytes = z.read(mpv)
-        for marker in (b"0.42.0", b"raw-passthrough", b"route-reload", b"using raw passthrough"):
+        for marker in (b"0.42.0", b"raw-passthrough", b"route-reload", b"using raw passthrough", b"route has no IEC 61937 output"):
             assert marker in mpv_bytes, f"{mpv} missing marker {marker!r}"
         avf_bytes = z.read(avf)
         for flt in (b"showfreqs\0", b"showspectrum\0", b"asplit\0", b"aresample\0"):

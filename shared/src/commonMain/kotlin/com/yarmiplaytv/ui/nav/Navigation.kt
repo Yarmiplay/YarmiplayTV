@@ -18,6 +18,8 @@ sealed interface Screen {
     data object Player : Screen { override val key = "player" }
     data object Settings : Screen { override val key = "settings" }
     data object LocalFiles : Screen { override val key = "local" }
+    /** Saved SMB and FTP shares and their folders. */
+    data object NetworkShares : Screen { override val key = "network-shares" }
     data object Licenses : Screen { override val key = "licenses" }
 
     /**

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SdStorage
@@ -23,7 +24,7 @@ import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.AppColors
 
 /** Which home card it is; also its test tag ("card_room", …). */
-enum class HomeCardKind { ROOM, NOW_PLAYING, JELLYFIN, PLEX, LOCAL, PLAYER, MAL, ANILIST, EXIT;
+enum class HomeCardKind { ROOM, NOW_PLAYING, JELLYFIN, PLEX, NETWORK, LOCAL, PLAYER, MAL, ANILIST, EXIT;
     val tag: String get() = "card_${name.lowercase()}"
 }
 
@@ -53,6 +54,7 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
     val nowPlaying by container.playlist.nowPlaying.collectAsStateWithLifecycle()
     val localFiles by container.local.files.collectAsStateWithLifecycle()
     val folders by container.local.folders.collectAsStateWithLifecycle()
+    val shares by container.shares.locations.collectAsStateWithLifecycle()
     return buildList {
         val roomTarget = { if (tv) nav.push(if (room.status == ConnectionStatus.CONNECTED) Screen.Room else Screen.SyncplayConnect) else nav.switchTab(Screen.SyncplayConnect) }
         add(
@@ -93,6 +95,21 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
                 if (plex.isNotEmpty()) serversDetail(plex) else "Browse your Plex server",
                 if (plex.isNotEmpty()) AppColors.Ready else null,
                 { nav.push(if (plex.isEmpty()) Screen.PlexLogin else Screen.Servers) },
+            ),
+        )
+        // Every device, TV included, beside the media servers: the Room, Jellyfin and Plex tiles a remote starts on stay put.
+        add(
+            HomeCard(
+                HomeCardKind.NETWORK, Icons.Filled.FolderShared, "Network shares",
+                when {
+                    shares.isEmpty() && tv -> "Play from a PC or NAS"
+                    shares.isEmpty() -> "Play videos from a PC or NAS over SMB or FTP"
+                    shares.size == 1 -> shares.single().name
+                    tv -> "${shares.size} shares"
+                    else -> "${shares.size} shares · ${shares.joinToString { it.name }}"
+                },
+                if (shares.isNotEmpty()) AppColors.Ready else null,
+                { nav.push(Screen.NetworkShares) },
             ),
         )
         // TV reaches its files from Browse; a card here would move the tiles its remote steps through.

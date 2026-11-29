@@ -76,6 +76,7 @@ Home has a card for each way to watch:
 - **Join a Syncplay room** (or the room you're in, with how many are watching and ready).
 - **Now playing**, while something plays.
 - **Jellyfin** and **Plex**: add a server, or see the ones you're signed in to.
+- **Network shares**: play videos from a computer, NAS or router over SMB or FTP.
 - **Files on this device** (phones, tablets and desktop): open a video or add media folders.
 - **MyAnimeList**: sign in, or open the MyAnimeList screen.
 
@@ -215,6 +216,15 @@ media servers turns this off.
 On phones, tablets and computers you can open a single video, use **Open with** from a file manager, or add
 **media folders**. Videos in media folders are found automatically when a room plays them, like the desktop
 Syncplay client's media directories. On a computer you can also drop files on the window.
+
+### Network shares
+
+**Network shares** (on Home, and in Settings > Media) plays videos straight from a shared folder on a computer,
+NAS or router, on every device including TV. Choose **Add a network share**, pick **SMB** (Windows file sharing,
+which most NAS boxes offer) or **FTP**, and enter the server's address, the share name for SMB, and a username
+and password (leave them empty for a guest or anonymous sign-in). **Test connection** checks it before you save.
+Open a share to browse its folders; a video plays on its own, or for the room when you're in one, and subtitle
+files beside it are loaded with it. The password stays in the app's settings on that device.
 
 ## The player
 
@@ -433,7 +443,7 @@ update, the home screen shows what's new once; **Settings > About > What's new**
 Settings are grouped in categories: on a phone, a list where each opens its own page (Back returns to the list); on
 a computer, a wide tablet or a TV, the categories are on the left and the chosen one's settings beside them:
 
-- **Media:** media servers, media folders, the preferred server, reporting progress, shared servers, sharing
+- **Media:** media servers, media folders, network shares, the preferred server, reporting progress, shared servers, sharing
   your files with the room, and where saved files and screenshots go.
 - **MyAnimeList:** opens the MyAnimeList screen.
 - **Syncing:** when you unpause, catching up and slowing down, when you're ready, remembering playlists, the
@@ -469,6 +479,14 @@ server's DuckDNS or domain name, not its IP address), or turn TLS off for that s
 The file has to be on one of your media servers or in a media folder, with the same file name the others have.
 Add the folder or server, or choose a file by hand from the message in the player. On a YarmiplayServerTV, a
 file someone else has can be relayed to you.
+
+### The video stays on its first frame, or the receiver gets no surround sound
+
+On Android TV the app sends Dolby and DTS audio to an HDMI receiver as it is when the TV says it can. Some TVs
+accept that and then play nothing, which used to hold the picture on its first frame. Now, when playback doesn't
+move for a few seconds, the app decodes the audio itself instead (and if that doesn't help, mixes it to stereo,
+then decodes the video differently) and says so on the video. If you see that message every time, turn off
+**HDMI audio passthrough** in Settings > Playback.
 
 ### We're out of sync
 

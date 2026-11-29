@@ -38,6 +38,8 @@ import com.yarmiplaytv.ui.mal.MalEntryScreen
 import com.yarmiplaytv.ui.mal.MalHubScreen
 import com.yarmiplaytv.ui.mal.MalLoginScreen
 import com.yarmiplaytv.ui.mobile.MobileLocalFilesScreen
+import com.yarmiplaytv.ui.mobile.MobileTheme
+import com.yarmiplaytv.ui.mobile.NetworkSharesScreen
 import com.yarmiplaytv.ui.mobile.PlayerPictureInPicture
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
@@ -82,7 +84,8 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                     // On the video, text is white whatever the theme; the panels over it take the theme.
                     Screen.Player -> CompositionLocalProvider(LocalContentColor provides OnVideo.Text) { PlayerScreen(container, nav) }
                     Screen.Settings -> SettingsScreen(container, nav)
-                    Screen.LocalFiles -> MobileLocalFilesScreen(container, nav)
+                    Screen.LocalFiles -> SharedScreen { MobileLocalFilesScreen(container, nav) }
+                    Screen.NetworkShares -> SharedScreen { NetworkSharesScreen(container, nav) }
                     Screen.Licenses -> LicensesScreen()
                     Screen.MalLogin -> MalLoginScreen(container, nav)
                     Screen.Mal -> MalHubScreen(container, nav)
@@ -109,5 +112,16 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                 SecurityPromptDialog(container)
             }
         }
+    }
+}
+
+/**
+ * A screen shared with phones, tablets and desktop. It draws with phone Material, whose colours and text colour TV
+ * Material's theme doesn't set, so they come from the palette here.
+ */
+@Composable
+private fun SharedScreen(content: @Composable () -> Unit) {
+    MobileTheme {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides AppColors.Text, content = content)
     }
 }

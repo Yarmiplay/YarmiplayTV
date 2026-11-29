@@ -20,7 +20,8 @@ android {
     // Built from official upstream sources (jarnedemeulemeester/libmpv-android v1.1.0, mpv 0.42.0,
     // FFmpeg 9.1) by scripts/build-android-libmpv.sh with the visualizer filters enabled and
     // Android AudioTrack raw bitstream passthrough (AC3/E-AC3/DTS), multichannel IEC 61937,
-    // route-change AO reload, and passthrough playhead smoothing (scripts/patches/mpv/010*.patch).
+    // route-change AO reload, passthrough playhead smoothing, and raw channel masks / IEC 61937 fallback
+    // checked against the route's direct profiles (scripts/patches/mpv/010*.patch).
     sourceSets["main"].jniLibs.srcDir("src/main/prebuilt-libmpv/jni")
 }
 
@@ -48,7 +49,7 @@ abstract class VerifyPrebuiltLibmpvTask : DefaultTask() {
         mpvLibs.files.forEach { file ->
             check(file.isFile) { "Missing $file; run scripts/build-android-libmpv.sh" }
             val text = file.readBytes().toString(Charsets.ISO_8859_1)
-            listOf("0.42.0", "raw-passthrough", "route-reload", "using raw passthrough").forEach { marker ->
+            listOf("0.42.0", "raw-passthrough", "route-reload", "using raw passthrough", "route has no IEC 61937 output").forEach { marker ->
                 check(text.contains(marker)) { "$file is missing the $marker implementation" }
             }
         }

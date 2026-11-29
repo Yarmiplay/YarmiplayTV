@@ -263,6 +263,7 @@ internal fun ColumnScope.CategorySettings(category: SettingsCategory, container:
 private fun MediaSettings(container: AppContainer, nav: Navigator) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val folders by container.local.folders.collectAsStateWithLifecycle()
+    val shares by container.shares.locations.collectAsStateWithLifecycle()
     val servers by container.servers.collectAsStateWithLifecycle()
     fun saveServerPrefs(preferred: String = settings.preferredServer, report: Boolean = settings.reportPlayback) =
         container.scope.launch { container.settingsStore.saveServerPrefs(preferred, report) }
@@ -272,6 +273,7 @@ private fun MediaSettings(container: AppContainer, nav: Navigator) {
         Modifier.padding(top = 4.dp).testTag("settings_servers"),
     ) { nav.push(Screen.Servers) }
     MenuCard("Media folders on this device", if (folders.isEmpty()) "None" else folders.joinToString { it.name }) { nav.push(Screen.LocalFiles) }
+    MenuCard("Network shares", if (shares.isEmpty()) "None" else shares.joinToString { it.name }, Modifier.testTag("settings_network_shares")) { nav.push(Screen.NetworkShares) }
     preferredOf(servers, settings.preferredServer)?.takeIf { servers.size > 1 }?.let { preferred ->
         ValueSetting(
             "Preferred server",

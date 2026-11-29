@@ -68,6 +68,11 @@ class NetworkLibrary(
         backend.list(place, path).filter { NetworkLocations.childPath(path, it.name) != null }
     }
 
+    /** Lists [location]'s first folder without saving it, so a share can be tried before it is kept. */
+    suspend fun check(location: NetworkLocation): List<NetworkEntry> = withContext(Dispatchers.IO) {
+        backend.list(location, location.startPath)
+    }
+
     /**
      * Starts serving [uri] on localhost and copies matching subtitle files into the cache.
      * The returned address has no username or password in it.

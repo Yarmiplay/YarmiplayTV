@@ -18,12 +18,14 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.runtime.mutableStateListOf
@@ -155,12 +157,13 @@ class HomeUiTest {
     private fun ComposeUiTest.assertHomeLabels() {
         listOf(
             "YarmiplayTV", "Home", "Player", "Library", "Room", "Settings", "Exit",
-            "Join a Syncplay room", "Connect Jellyfin", "Connect Plex", "Files on this device",
+            "Join a Syncplay room", "Connect Jellyfin", "Connect Plex", "Network shares", "Files on this device",
         ).forEach { assertOneLine(it) }
         listOf(
             "Browse your Jellyfin server",
             "Browse your Plex server",
             "Open a video or add media folders",
+            "Play videos from a PC or NAS over SMB or FTP",
             "Rejoin Saturday anime night on syncplay.example-friends-server.net",
         ).forEach { text ->
             assertTrue("missing \"$text\"", onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
@@ -290,6 +293,53 @@ class HomeUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_plex").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("card_plex").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("plex_link").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("tab_Home").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_network").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("card_network").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("network_shares").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `a network share is added, fails to open with a reason, and is removed`() = runDesktopComposeUiTest(1280, 800) {
+        show(1280, 800)
+        // Files on this device only points to the shares now.
+        onNodeWithTag("card_local").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("open_network_shares").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithText("FTP and SMB").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("open_network_shares").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("add_share").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Play videos from your network").assertIsDisplayed()
+        screenshot("network_shares_empty")
+
+        onNodeWithTag("add_share").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("share_form").fetchSemanticsNodes().isNotEmpty() }
+        // SMB is the default and needs a share name.
+        onNodeWithTag("share_host").performTextInput("127.0.0.1")
+        onNodeWithTag("share_port").performTextInput("1")
+        onNodeWithTag("save_share").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Enter the SMB share name").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("share_name").performScrollTo().performTextInput("Media")
+        onNodeWithTag("share_label").performScrollTo().performTextInput("Closed port")
+        onNodeWithTag("protocol_smb").performScrollTo()
+        screenshot("network_shares_form")
+        onNodeWithTag("save_share").performScrollTo().performClick()
+
+        // Saving opens the share; nothing listens on port 1, so it says why and offers to try again.
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag("share_error").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("share_retry").assertIsDisplayed()
+        onNodeWithText("Nothing answered at 127.0.0.1:1. Check the address and port, and that SMB sharing is on.").assertIsDisplayed()
+        screenshot("network_shares_error")
+        assertEquals(listOf("Closed port"), app.shares.locations.value.map { it.name })
+        assertEquals(1, app.shares.locations.value.single().port)
+
+        onNodeWithContentDescription("Back").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("share_card").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("SMB · 127.0.0.1:1 · Media · guest").assertIsDisplayed()
+        screenshot("network_shares_list")
+        onNodeWithTag("remove_share").performClick()
+        onNodeWithTag("confirm_remove_share").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.shares.locations.value.isEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("add_share").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

@@ -333,22 +333,6 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 }
                 ToolButton(Icons.Filled.Link, "Add URLs") { addingUrls = !addingUrls }
                 ToolButton(Icons.AutoMirrored.Filled.PlaylistAdd, "Add current", enabled = canAddCurrent) { addCurrent() }
-                if (nowPlaying?.episode != null && !room.followsOperators) {
-                    TooltipArea(tooltip = { Tooltip("Queue next episode") }) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { container.playlist.queueNextEpisodeForCurrent() },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp).testTag("playlist_queue_next"),
-                        ) { Text("Queue next", style = MaterialTheme.typography.labelMedium) }
-                    }
-                    TooltipArea(tooltip = { Tooltip("Queue rest of season") }) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { container.playlist.queueRestOfSeasonForCurrent() },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp).testTag("playlist_queue_season"),
-                        ) { Text("Queue season", style = MaterialTheme.typography.labelMedium) }
-                    }
-                }
                 Box {
                     var open by remember { mutableStateOf(false) }
                     ToolButton(Icons.Filled.Shuffle, "Shuffle", enabled = playlist.size > 1) { open = true }
@@ -394,6 +378,29 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                                 .onFailure { container.sync.postLocal("Couldn't read the playlist: ${it.message}", isError = true) }
                         }
                     })
+                }
+            }
+        }
+        // The episode buttons get their own line: mixed in with the icon tools they made the toolbar wrap unevenly.
+        if (nowPlaying?.episode != null && !room.followsOperators) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, bottom = 4.dp).testTag("playlist_queue_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TooltipArea(tooltip = { Tooltip("Queue next episode") }) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { container.playlist.queueNextEpisodeForCurrent() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp).testTag("playlist_queue_next"),
+                    ) { Text("Queue next", style = MaterialTheme.typography.labelMedium) }
+                }
+                TooltipArea(tooltip = { Tooltip("Queue rest of season") }) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { container.playlist.queueRestOfSeasonForCurrent() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp).testTag("playlist_queue_season"),
+                    ) { Text("Queue season", style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
