@@ -259,7 +259,8 @@ class MobileUiTest {
     private fun openSettings(category: String) {
         compose.onNodeWithTag("tab_Settings").performClick()
         compose.waitUntilExactlyOneExists(hasTestTag("settings_category_$category"), 5_000)
-        compose.onNodeWithTag("settings_category_$category").performClick()
+        // Builds with every account category (AniList, MyAnimeList) push the last ones below a phone's screen.
+        compose.onNodeWithTag("settings_category_$category").performScrollTo().performClick()
         compose.waitForIdle()
     }
 }

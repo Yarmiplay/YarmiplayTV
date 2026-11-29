@@ -1,5 +1,6 @@
-# Applied only to the Play release bundle. Debug and the download-page APK are not minified,
-# so local and instrumented crash logs stay readable. Play deobfuscates its reports with mapping.txt.
+# Applied to the Play release bundle and the download page's APK (sideload, which adds sideload-rules.pro to
+# keep names). Debug is not minified, so local and instrumented crash logs stay readable. Play deobfuscates
+# its reports with mapping.txt.
 
 -keep class dev.jdtech.mpv.** { *; }
 -keep class com.rikorose.deepfilternet.** { *; }

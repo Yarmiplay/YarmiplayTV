@@ -39,6 +39,29 @@ val deepFilterModel: Configuration by configurations.creating {
     isTransitive = false
 }
 
+// ONNX Runtime's jar carries its native library for every OS, with their debug symbols (a 300 MB Windows .pdb
+// among them): 89 MB in each package. The app ships a copy with only the library this build's OS loads.
+val onnxPlatform: String = when {
+    os.isWindows -> "win-x64"
+    os.isMacOsX -> if (isArm64) "osx-aarch64" else "osx-x64"
+    else -> if (isArm64) "linux-aarch64" else "linux-x64"
+}
+val onnxRuntime: Configuration by configurations.creating {
+    isTransitive = false
+}
+val slimOnnxRuntime = tasks.register<Jar>("slimOnnxRuntime") {
+    description = "ONNX Runtime's jar with only $onnxPlatform's native library and no debug symbols."
+    archiveFileName.set("onnxruntime-${libs.versions.onnxruntime.get()}-$onnxPlatform.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("onnxruntime"))
+    // Locals only in the filter, which the configuration cache stores with the task.
+    val natives = "ai/onnxruntime/native/"
+    val keep = "ai/onnxruntime/native/$onnxPlatform"
+    from({ zipTree(onnxRuntime.singleFile) }) {
+        exclude { it.path.startsWith(natives) && !it.path.startsWith(keep) }
+        exclude("**/*.pdb", "**/*.dSYM/**")
+    }
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(project(":voice-media"))
@@ -49,7 +72,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.webrtc.java)
     runtimeOnly(variantOf(libs.webrtc.java) { classifier(webrtcClassifier) })
-    implementation(libs.onnxruntime)
+    compileOnly(libs.onnxruntime)
+    onnxRuntime(libs.onnxruntime)
+    runtimeOnly(files(slimOnnxRuntime))
+    testImplementation(files(slimOnnxRuntime))
     deepFilterModel(libs.android.deepfilternet)
 
     testImplementation(libs.junit)
@@ -93,7 +119,7 @@ tasks.test {
     testLogging { events("passed", "skipped", "failed") }
 }
 
-val appVersion = "3.3.1"
+val appVersion = "3.3.2"
 val libmpvDir = project(":player-mpv-desktop").layout.buildDirectory.dir("libmpv")
 
 /** Draws the app logo (the two play triangles of ic_logo.xml on the banner gradient) as png, ico and icns. */

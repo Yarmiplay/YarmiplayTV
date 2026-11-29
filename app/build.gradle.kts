@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val appVersion = "3.3.1"
+val appVersion = "3.3.2"
 
 /** Play needs an ever-increasing versionCode: major * 10000 + minor * 100 + patch. */
 fun versionCodeOf(name: String): Int {
@@ -103,6 +103,22 @@ android {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
         }
+        create("sideload") {
+            // The download page's APK: debug's updater, permissions and signing key (src/debug, below), so it
+            // updates installs of the earlier debug APK in place, but shrunk like the Play build and with only
+            // the ARM libraries phones and TVs use. That is about half the debug APK. Names are kept
+            // (sideload-rules.pro), so crash logs from it stay readable. Emulators and tests use debug.
+            initWith(getByName("release"))
+            buildConfigField("boolean", "UPDATE_CHECK", "true")
+            signingConfig = signingConfigs.findByName("downloadPage") ?: signingConfigs.getByName("debug")
+            proguardFiles("sideload-rules.pro")
+            matchingFallbacks += "release"
+            ndk {
+                // -PsideloadAbis=x86_64 builds one an x86 emulator can install, to try the shrunk build there.
+                abiFilters += ((findProperty("sideloadAbis") as String?)?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a"))
+                debugSymbolLevel = "NONE"
+            }
+        }
     }
 
     compileOptions {
@@ -120,6 +136,10 @@ android {
             useLegacyPackaging = true
         }
     }
+
+    // The download page's APK is built from debug's sources: its own updater and manifest.
+    sourceSets["sideload"].java.srcDir("src/debug/java")
+    sourceSets["sideload"].manifest.srcFile("src/debug/AndroidManifest.xml")
 
     // Reference screenshots for the safety-net comparison tests, read back from the test APK's assets.
     sourceSets["androidTest"].assets.srcDir("src/androidTest/screenshots")

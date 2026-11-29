@@ -62,6 +62,8 @@ interface LibMpv : Library {
     }
 
     companion object {
+        /** MPV_ERROR_OPTION_NOT_FOUND: this libmpv has no such option. */
+        const val ERROR_OPTION_NOT_FOUND = -5
         const val FORMAT_NONE = 0
         const val FORMAT_STRING = 1
         const val FORMAT_FLAG = 3

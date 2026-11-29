@@ -44,7 +44,9 @@ class MpvCore(options: Map<String, String> = emptyMap(), logLevel: String = "war
         )
         (defaults + options).forEach { (name, value) ->
             val error = lib.mpv_set_option_string(handle, name, value)
-            if (error < 0) System.err.println("mpv: option $name=$value rejected: ${lib.mpv_error_string(error)}")
+            // The bundled Windows libmpv has no Lua, so the script options don't exist there: nothing to turn off.
+            val absentScript = name in SCRIPT_OPTIONS && error == LibMpv.ERROR_OPTION_NOT_FOUND
+            if (error < 0 && !absentScript) System.err.println("mpv: option $name=$value rejected: ${lib.mpv_error_string(error)}")
         }
         val error = lib.mpv_initialize(handle)
         check(error >= 0) { "mpv_initialize failed: ${lib.mpv_error_string(error)}" }
@@ -147,3 +149,6 @@ class MpvCore(options: Map<String, String> = emptyMap(), logLevel: String = "war
         lib.mpv_terminate_destroy(handle)
     }
 }
+
+/** Options of mpv's Lua scripts (the on-screen controller, script loading, youtube-dl), absent without Lua. */
+private val SCRIPT_OPTIONS = setOf("osc", "load-scripts", "ytdl")
