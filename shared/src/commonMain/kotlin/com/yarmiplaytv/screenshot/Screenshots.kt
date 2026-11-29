@@ -59,6 +59,8 @@ class Screenshots(
     private val store: ScreenshotStore,
     /** The folder URI from the settings; empty for the store's default. */
     private val folder: () -> String,
+    /** "png" or "jpg"; the player writes the format the file name ends in. */
+    private val format: () -> String = { "png" },
     private val title: () -> String?,
 ) {
     // Only touched on the main thread.
@@ -71,7 +73,7 @@ class Screenshots(
     fun take(subtitles: Boolean = true) {
         if (taking || !player.isFileLoaded) return
         taking = true
-        val name = fileName(title(), LocalDateTime.now())
+        val name = fileName(title(), LocalDateTime.now(), format())
         val target = folder()
         scope.launch {
             val message = try {
@@ -98,10 +100,17 @@ class Screenshots(
         private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss")
         private val unsafe = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 
-        /** "<title> 2026-10-10 05-36-12.jpg", without the characters file systems refuse. */
-        fun fileName(title: String?, at: LocalDateTime): String {
+        /** The formats a screenshot can be saved in, by file extension. */
+        val FORMATS = listOf("png", "jpg")
+
+        /** The image MIME type for a screenshot file name. */
+        fun mimeType(fileName: String): String = if (fileName.endsWith(".jpg", ignoreCase = true)) "image/jpeg" else "image/png"
+
+        /** "<title> 2026-10-10 05-36-12.png" (or .jpg), without the characters file systems refuse. */
+        fun fileName(title: String?, at: LocalDateTime, format: String = "png"): String {
             val base = title.orEmpty().replace(unsafe, " ").replace(Regex("\\s+"), " ").take(80).trim(' ', '.')
-            return "${base.ifEmpty { "YarmiplayTV" }} ${stamp.format(at)}.jpg"
+            val extension = format.takeIf { it in FORMATS } ?: "png"
+            return "${base.ifEmpty { "YarmiplayTV" }} ${stamp.format(at)}.$extension"
         }
     }
 }

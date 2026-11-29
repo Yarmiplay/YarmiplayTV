@@ -513,7 +513,11 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         val left = (mpv.getPropertyInt("osd-dimensions/ml") ?: 0).coerceIn(0, width / 2)
         val right = (mpv.getPropertyInt("osd-dimensions/mr") ?: 0).coerceIn(0, width / 2)
         val picture = if (left + right in 1 until width) Bitmap.createBitmap(bitmap, left, 0, width - left - right, height) else bitmap
-        return FileOutputStream(path).use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // The file name says the format: PNG (lossless) unless it asks for a JPEG.
+        val jpeg = path.endsWith(".jpg", ignoreCase = true) || path.endsWith(".jpeg", ignoreCase = true)
+        return FileOutputStream(path).use {
+            if (jpeg) picture.compress(Bitmap.CompressFormat.JPEG, 92, it) else picture.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 
     // --- Fast reads for the sync engine -------------------------------------------

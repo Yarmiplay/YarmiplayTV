@@ -59,10 +59,14 @@ class ScreenshotsTest {
     @Test
     fun `file names keep the title without characters file systems refuse`() {
         val at = LocalDateTime.of(2026, 10, 10, 5, 36, 12)
-        assertEquals("Show S01E02 Pilot 2026-10-10 05-36-12.jpg", Screenshots.fileName("Show: S01E02 / Pilot?", at))
-        assertEquals("YarmiplayTV 2026-10-10 05-36-12.jpg", Screenshots.fileName(null, at))
-        assertEquals("YarmiplayTV 2026-10-10 05-36-12.jpg", Screenshots.fileName(" ... ", at))
-        assertEquals(80 + " 2026-10-10 05-36-12.jpg".length, Screenshots.fileName("x".repeat(200), at).length)
+        assertEquals("Show S01E02 Pilot 2026-10-10 05-36-12.png", Screenshots.fileName("Show: S01E02 / Pilot?", at))
+        assertEquals("Show S01E02 Pilot 2026-10-10 05-36-12.jpg", Screenshots.fileName("Show: S01E02 / Pilot?", at, "jpg"))
+        assertEquals("YarmiplayTV 2026-10-10 05-36-12.png", Screenshots.fileName(null, at, "gif"))
+        assertEquals("image/png", Screenshots.mimeType("a.png"))
+        assertEquals("image/jpeg", Screenshots.mimeType("a.jpg"))
+        assertEquals("YarmiplayTV 2026-10-10 05-36-12.png", Screenshots.fileName(null, at))
+        assertEquals("YarmiplayTV 2026-10-10 05-36-12.png", Screenshots.fileName(" ... ", at))
+        assertEquals(80 + " 2026-10-10 05-36-12.png".length, Screenshots.fileName("x".repeat(200), at).length)
     }
 
     @Test
@@ -81,7 +85,7 @@ class ScreenshotsTest {
         take(player)
         assertEquals(listOf("Screenshot saved to ${pictures.path}"), player.texts)
         val saved = pictures.listFiles().orEmpty().single()
-        assertTrue(saved.name, saved.name.startsWith("North Wind ") && saved.name.endsWith(".jpg"))
+        assertTrue(saved.name, saved.name.startsWith("North Wind ") && saved.name.endsWith(".png"))
         assertEquals(0, tmp.root.resolve("scratch").listFiles().orEmpty().size)
     }
 

@@ -43,7 +43,7 @@ class AndroidScreenshotStore(context: Context) : ScreenshotStore {
             resolver.query(parent, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull()
-        val document = runCatching { DocumentsContract.createDocument(resolver, parent, MIME, file.name) }.getOrNull()
+        val document = runCatching { DocumentsContract.createDocument(resolver, parent, Screenshots.mimeType(file.name), file.name) }.getOrNull()
             ?: throw IOException("can't write to ${name ?: "the folder"}; pick it again in Settings")
         try {
             copy(file, document)
@@ -57,7 +57,7 @@ class AndroidScreenshotStore(context: Context) : ScreenshotStore {
     private fun saveToMediaStore(file: File): String {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-            put(MediaStore.Images.Media.MIME_TYPE, MIME)
+            put(MediaStore.Images.Media.MIME_TYPE, Screenshots.mimeType(file.name))
             put(MediaStore.Images.Media.RELATIVE_PATH, MEDIA_FOLDER)
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -79,7 +79,6 @@ class AndroidScreenshotStore(context: Context) : ScreenshotStore {
     }
 
     private companion object {
-        const val MIME = "image/jpeg"
         val MEDIA_FOLDER = "${Environment.DIRECTORY_PICTURES}/YarmiplayTV"
     }
 }

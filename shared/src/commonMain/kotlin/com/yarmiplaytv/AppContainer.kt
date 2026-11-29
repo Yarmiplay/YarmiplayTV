@@ -239,7 +239,11 @@ class AppContainer(
         )
     }
     val screenshots: Screenshots? = screenshotStore?.let { store ->
-        Screenshots(scope, player, store, folder = { settings.value.screenshotDirectory }) { playlist.nowPlaying.value?.title }
+        Screenshots(
+            scope, player, store,
+            folder = { settings.value.screenshotDirectory },
+            format = { settings.value.screenshotFormat },
+        ) { playlist.nowPlaying.value?.title }
     }
     /** mpv's playback keys, and the same actions from the player panels. */
     val playback = PlaybackController(

@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.3.3" date="2026-11-29">
+      <description>
+        <p>Deinterlace works again in the Windows app (3.3.2's smaller player had left out the filter it uses), and screenshots are now saved as lossless PNG by default on every device, with JPEG still available under Settings &gt; Media &gt; Screenshot format.</p>
+      </description>
+    </release>
     <release version="3.3.2" date="2026-11-29">
       <description>
         <p>Smaller downloads: the Windows app now bundles its own slim build of mpv (28 MB instead of 116 MB), the desktop apps drop about 84 MB more by carrying only their own system's voice noise-suppression library, and the download page's Android APK goes from about 101 MB to 44 MB (shrunk code, ARM phones and TVs only; Intel Chromebooks can install from Google Play).</p>

@@ -353,6 +353,14 @@ private fun MediaSettings(container: AppContainer, nav: Navigator) {
         ) { uri ->
             container.scope.launch { container.settingsStore.saveScreenshotDirectory(uri) }
         }
+        val jpeg = settings.screenshotFormat == "jpg"
+        ValueSetting(
+            "Screenshot format",
+            if (jpeg) "JPEG · smaller files, slightly softer" else "PNG · lossless, the picture exactly",
+            Modifier.testTag("screenshot_format"),
+        ) {
+            container.scope.launch { container.settingsStore.saveScreenshotFormat(if (jpeg) "png" else "jpg") }
+        }
     }
 }
 

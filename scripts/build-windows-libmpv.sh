@@ -37,8 +37,11 @@ FFMPEG_SHA256="1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
 V_LIBPLACEBO="7.387.0"
 V_MPV="0.42.0"
 
-# Filters the app's lavfi graphs name (AudioVisualizer.kt, MpvFrameGrabber.kt) and the plumbing lavfi adds.
-FILTERS="asplit,showfreqs,showspectrum,scale,format,aformat,aresample,anull,null,anullsink,nullsink,afifo,fifo,buffer,buffersink,abuffer,abuffersink"
+# Filters the app's lavfi graphs name (AudioVisualizer.kt, MpvFrameGrabber.kt), the plumbing lavfi adds, and the
+# ones mpv inserts itself: bwdif (and yadif, its fallback) for the player's Deinterlace toggle.
+FILTERS="asplit,showfreqs,showspectrum,scale,format,aformat,aresample,anull,null,anullsink,nullsink,afifo,fifo,buffer,buffersink,abuffer,abuffersink,bwdif,yadif"
+# FFmpeg's stamp names its configuration, so changing the filters (or the version) rebuilds it.
+FFMPEG_STAMP="ffmpeg-$V_FFMPEG-$(printf '%s' "$FILTERS" | md5sum | cut -c1-8)"
 
 HOST=x86_64-w64-mingw32
 SRC="$WORK/src"
@@ -204,7 +207,7 @@ if step nv-codec-headers; then
     stamp nv-codec-headers
 fi
 
-if step "ffmpeg-$V_FFMPEG"; then
+if step "$FFMPEG_STAMP"; then
     (cd ffmpeg && rm -rf _win && mkdir _win && cd _win &&
         ../configure --prefix="$PREFIX" --target-os=mingw32 --arch=x86_64 --cross-prefix=$HOST- \
             --cc="$HOST-clang" --cxx="$HOST-clang++" --pkg-config=pkg-config --pkg-config-flags=--static \
@@ -216,7 +219,7 @@ if step "ffmpeg-$V_FFMPEG"; then
             --disable-vulkan --disable-amf --disable-cuda-llvm \
             --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" &&
         make -j "$JOBS" && make install >/dev/null) || die FFmpeg
-    stamp "ffmpeg-$V_FFMPEG"
+    stamp "$FFMPEG_STAMP"
 fi
 
 if step libplacebo; then

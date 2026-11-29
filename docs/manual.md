@@ -267,6 +267,7 @@ Settings > Playback can also stop showing the button.
 - **Screenshots:** the camera button in the player's bottom bar saves the current frame, subtitles included, to
   Pictures/YarmiplayTV (or a folder you pick in Settings > Media). On a computer **s** or **F5** does the same, and
   **S** or **F6** saves the frame without the subtitles. On a phone or TV the picture always includes the subtitles.
+  Screenshots are PNG files, exactly the picture; Settings > Media > **Screenshot format** switches to smaller JPEGs.
 - **Hardware decoding** is on by default; turn it off in Settings > Playback if a video doesn't play right.
 
 ### The remote on a TV
@@ -444,7 +445,7 @@ Settings are grouped in categories: on a phone, a list where each opens its own 
 a computer, a wide tablet or a TV, the categories are on the left and the chosen one's settings beside them:
 
 - **Media:** media servers, media folders, network shares, the preferred server, reporting progress, shared servers, sharing
-  your files with the room, and where saved files and screenshots go.
+  your files with the room, and where saved files and screenshots go (and whether screenshots are PNG or JPEG).
 - **MyAnimeList:** opens the MyAnimeList screen.
 - **Syncing:** when you unpause, catching up and slowing down, when you're ready, remembering playlists, the
   chat and whether new messages show over the video, and your device's name.

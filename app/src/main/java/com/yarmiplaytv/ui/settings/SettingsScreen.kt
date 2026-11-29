@@ -426,6 +426,14 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                         },
                         subtitle = if (folder.isEmpty()) "Pick another folder for the player's screenshot button" else "Select to use ${screenshots.defaultFolder} again",
                     )
+                    val jpeg = settings.screenshotFormat == "jpg"
+                    ValueRow(
+                        "Screenshot format",
+                        if (jpeg) "JPEG" else "PNG",
+                        { container.scope.launch { container.settingsStore.saveScreenshotFormat(if (jpeg) "png" else "jpg") } },
+                        Modifier.testTag("screenshot_format"),
+                        subtitle = if (jpeg) "Smaller files, slightly softer. Select for PNG" else "Lossless, the picture exactly. Select for JPEG",
+                    )
                 }
                     }
                     TvSettingsCategory.MAL -> {

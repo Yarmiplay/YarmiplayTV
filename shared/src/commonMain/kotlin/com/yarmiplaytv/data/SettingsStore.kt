@@ -1,5 +1,7 @@
 package com.yarmiplaytv.data
 
+import com.yarmiplaytv.screenshot.Screenshots
+
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -380,6 +382,8 @@ data class AppSettings(
     val downloadDirectory: String = "",
     /** Folder URI that screenshots are saved to without asking; empty uses the platform's Pictures/YarmiplayTV. */
     val screenshotDirectory: String = "",
+    /** The screenshot button's file format: "png" (lossless, the default) or "jpg" (smaller files). */
+    val screenshotFormat: String = "png",
     /** What each Syncplay server ("host:port") turned out to be when last joined. */
     val knownServers: Map<String, KnownServer> = emptyMap(),
     /** The signed-in MyAnimeList account; null when signed out. */
@@ -584,6 +588,7 @@ class SettingsStore(
         val shareFiles = booleanPreferencesKey("share_files")
         val downloadDirectory = stringPreferencesKey("download_directory")
         val screenshotDirectory = stringPreferencesKey("screenshot_directory")
+        val screenshotFormat = stringPreferencesKey("screenshot_format")
         /** One [KnownServer] per line: "host:port", "yarmiplay" or "syncplay", server id and access, tab-separated. */
         val knownServers = stringPreferencesKey("sp_known_servers")
         val malAccount = stringPreferencesKey("mal_account")
@@ -750,6 +755,7 @@ class SettingsStore(
             shareFiles = p[Keys.shareFiles] ?: true,
             downloadDirectory = p[Keys.downloadDirectory] ?: "",
             screenshotDirectory = p[Keys.screenshotDirectory] ?: "",
+            screenshotFormat = p[Keys.screenshotFormat]?.takeIf { it in Screenshots.FORMATS } ?: "png",
             knownServers = p[Keys.knownServers]?.let(KnownServers::decode) ?: emptyMap(),
             mal = p[Keys.malAccount]?.let { runCatching { json.decodeFromString(MalAccount.serializer(), it) }.getOrNull() },
             malAutoUpdate = p[Keys.malAuto] ?: defaults.malAutoUpdate,
@@ -901,6 +907,7 @@ class SettingsStore(
 
     /** Empty goes back to the default Pictures/YarmiplayTV. */
     suspend fun saveScreenshotDirectory(uri: String) = dataStore.edit { it[Keys.screenshotDirectory] = uri }
+    suspend fun saveScreenshotFormat(format: String) = dataStore.edit { it[Keys.screenshotFormat] = format }
 
     /** Remembers what [server] ("host:port") is; null forgets it. */
     suspend fun saveKnownServer(server: String, known: KnownServer?) = dataStore.edit {
