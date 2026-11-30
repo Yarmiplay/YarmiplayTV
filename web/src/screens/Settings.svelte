@@ -16,8 +16,7 @@
   const CATEGORIES = [
     { key: "appearance", label: "Appearance", icon: "palette" },
     { key: "media", label: "Media", icon: "video_library" },
-    { key: "myanimelist", label: "MyAnimeList", icon: "bookmarks" },
-    { key: "anilist", label: "AniList", icon: "bookmarks" },
+    { key: "anime", label: "Anime lists", icon: "bookmarks" },
     { key: "syncing", label: "Syncing", icon: "sync" },
     { key: "voice", label: "Voice", icon: "mic" },
     { key: "playback", label: "Playback", icon: "tune" },
@@ -25,7 +24,11 @@
     { key: "about", label: "About", icon: "info" },
   ] as const;
 
-  const current = $derived($route.split("/")[2] ?? "");
+  /** Links from before MyAnimeList and AniList shared the Anime lists page still open it. */
+  const current = $derived.by(() => {
+    const key = $route.split("/")[2] ?? "";
+    return key === "myanimelist" || key === "anilist" ? "anime" : key;
+  });
   let wide = $state(matchMedia("(min-width: 840px)").matches);
   $effect(() => {
     const query = matchMedia("(min-width: 840px)");
@@ -366,17 +369,15 @@
             </label>
           {/if}
         </div>
-      {:else if shown === "myanimelist"}
-        <h2>MyAnimeList</h2>
+      {:else if shown === "anime"}
+        <h2>Anime lists</h2>
         <div class="card group">
-          <p>Keep your MyAnimeList list up to date as you watch, and find any show.</p>
-          <a class="button quiet" href="#/mal"><Icon name="bookmarks" size={18} />MyAnimeList</a>
-        </div>
-      {:else if shown === "anilist"}
-        <h2>AniList</h2>
-        <div class="card group">
-          <p>Keep your AniList list up to date as you watch, directly from your browser.</p>
-          <a class="button quiet" href="#/anilist"><Icon name="bookmarks" size={18} />AniList</a>
+          <p>Keep your MyAnimeList and AniList lists up to date as you watch: use either or both.</p>
+          <div class="row">
+            <a class="button quiet" href="#/mal"><Icon name="bookmarks" size={18} />MyAnimeList</a>
+            <a class="button quiet" href="#/anilist"><Icon name="bookmarks" size={18} />AniList</a>
+          </div>
+          <p class="dim small">AniList connects directly from your browser.</p>
         </div>
       {:else if shown === "whatsnew"}
         <h2>What's new</h2>

@@ -123,8 +123,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
     val pb = settings.playback
     val categories = remember(container) {
         TvSettingsCategory.entries.filter {
-            (it != TvSettingsCategory.MAL || container.mal.client.configured) &&
-                (it != TvSettingsCategory.ANILIST || container.anilist.client.configured)
+            it != TvSettingsCategory.ANIME || container.mal.client.configured || container.anilist.client.configured
         }
     }
     var selected by rememberSaveable { mutableStateOf(TvSettingsCategory.MEDIA) }
@@ -436,21 +435,25 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     )
                 }
                     }
-                    TvSettingsCategory.MAL -> {
-                val account = settings.mal
-                if (account == null) {
-                    ValueRow("MyAnimeList account", "Sign in", { nav.push(Screen.MalLogin) }, subtitle = "Update your list as you watch")
-                } else {
-                    ValueRow("MyAnimeList", account.userName, { nav.push(Screen.Mal) }, subtitle = "Your list, list updates, matched shows and signing out")
-                }
-                Text(MAL_ATTRIBUTION, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
+                    // MyAnimeList and AniList on one page, each that this build can sign in to.
+                    TvSettingsCategory.ANIME -> {
+                if (container.mal.client.configured) {
+                    val account = settings.mal
+                    if (account == null) {
+                        ValueRow("MyAnimeList account", "Sign in", { nav.push(Screen.MalLogin) }, subtitle = "Update your list as you watch")
+                    } else {
+                        ValueRow("MyAnimeList", account.userName, { nav.push(Screen.Mal) }, subtitle = "Your list, list updates, matched shows and signing out")
                     }
-                    TvSettingsCategory.ANILIST -> {
-                val account = settings.anilist
-                if (account == null) {
-                    ValueRow("AniList account", "Sign in", { nav.push(Screen.AniListLogin) }, subtitle = "Update your AniList as you watch")
-                } else {
-                    ValueRow("AniList", account.userName, { nav.push(Screen.AniList) }, subtitle = "Your list, list updates, matched shows and signing out")
+                    Text(MAL_ATTRIBUTION, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
+                }
+                if (container.anilist.client.configured) {
+                    val account = settings.anilist
+                    if (account == null) {
+                        ValueRow("AniList account", "Sign in", { nav.push(Screen.AniListLogin) }, subtitle = "Update your AniList as you watch")
+                    } else {
+                        ValueRow("AniList", account.userName, { nav.push(Screen.AniList) }, subtitle = "Your list, list updates, matched shows and signing out")
+                    }
+                    Text("Connects directly to AniList (graphql.anilist.co).", color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                 }
                     }
                     TvSettingsCategory.PLAYBACK -> {
@@ -550,8 +553,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
 /** The groups of settings on TV, in the same order as on phones and desktop. */
 private enum class TvSettingsCategory(val title: String, val icon: ImageVector) {
     MEDIA("Media", Icons.Filled.VideoLibrary),
-    MAL("MyAnimeList", Icons.Filled.Bookmarks),
-    ANILIST("AniList", Icons.Filled.Bookmarks),
+    ANIME("Anime lists", Icons.Filled.Bookmarks),
     SYNCING("Syncing", Icons.Filled.Sync),
     VOICE("Voice", Icons.Filled.Mic),
     PLAYBACK("Playback", Icons.Filled.PlayCircle),

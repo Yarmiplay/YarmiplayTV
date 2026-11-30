@@ -134,6 +134,8 @@ class SettingsUiTest {
         createLocalLibrary = { s, scope, folders -> FileLocalLibrary(s, scope, folders, watchForChanges = false) },
         deviceKeys = FileDeviceKeyStore(File(dir, "keys").apply { mkdirs() }),
         voiceEngine = voiceEngine,
+        malClientId = "test",
+        anilistClientId = "test",
     ).also { opened += it }
 
     private fun ComposeUiTest.show(width: Int, height: Int) {
@@ -175,6 +177,14 @@ class SettingsUiTest {
         onNodeWithTag("settings_category_syncing").performClick()
         onNodeWithTag("toggle_show_chat").assertIsDisplayed()
         onNodeWithTag("toggle_report_playback").assertDoesNotExist()
+
+        // MyAnimeList and AniList share one Anime lists category.
+        onNodeWithTag("settings_category_mal").assertDoesNotExist()
+        onNodeWithTag("settings_category_anilist").assertDoesNotExist()
+        onNodeWithTag("settings_category_anime").performClick()
+        onNodeWithTag("settings_mal_sign_in").assertIsDisplayed()
+        onNodeWithTag("settings_anilist_sign_in").assertIsDisplayed()
+        screenshot("settings_anime")
 
         onNodeWithTag("settings_category_about").performClick()
         onNodeWithTag("about_manual").assertIsDisplayed()

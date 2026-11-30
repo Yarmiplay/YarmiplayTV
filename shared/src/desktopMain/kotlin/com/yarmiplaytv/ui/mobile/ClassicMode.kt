@@ -711,10 +711,7 @@ private fun ClassicJoin(container: AppContainer) {
     val showMore = ClassicWindows.showMoreSettings
     var section by remember { mutableStateOf<SettingsCategory?>(null) }
     val categories = remember(container) {
-        SettingsCategory.entries.filter {
-            (it != SettingsCategory.MAL || container.mal.client.configured) &&
-                (it != SettingsCategory.ANILIST || container.anilist.client.configured)
-        }
+        settingsCategories(container)
     }
     var video by remember { mutableStateOf(ClassicWindows.videoAfterJoin) }
     val connecting = room.status == ConnectionStatus.CONNECTING || room.status == ConnectionStatus.RECONNECTING

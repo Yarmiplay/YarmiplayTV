@@ -30,7 +30,7 @@ export class MalError extends Error {
 
 /** Why MyAnimeList can't be asked from this page: there's no YarmiplayServerTV to pass the requests through. */
 export const MAL_UNAVAILABLE = "MyAnimeList needs a YarmiplayServerTV 1.8 room or a saved one";
-/** Why the account can't be used: no server was chosen to pass its requests on (Settings > MyAnimeList). */
+/** Why the account can't be used: no server was chosen to pass its requests on (the MyAnimeList screen). */
 export const MAL_NO_ACCOUNT_SERVER = "Choose the server for your MyAnimeList account on the MyAnimeList screen";
 
 export interface MalClientOptions {

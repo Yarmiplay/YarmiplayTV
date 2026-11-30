@@ -115,8 +115,7 @@ import kotlinx.coroutines.launch
  */
 internal enum class SettingsCategory(val title: String, val icon: ImageVector, val summary: String) {
     MEDIA("Media", Icons.Filled.VideoLibrary, "Media servers, media folders, sharing your files, pre-downloading, where files are saved"),
-    MAL("MyAnimeList", Icons.Filled.Bookmarks, "Your account and list updates"),
-    ANILIST("AniList", Icons.Filled.Bookmarks, "Your AniList account and list updates"),
+    ANIME("Anime lists", Icons.Filled.Bookmarks, "MyAnimeList and AniList: your accounts and list updates"),
     SYNCING("Syncing", Icons.Filled.Sync, "Unpausing, catching up, readiness, playlists, chat, your device's name"),
     VOICE("Voice", Icons.Filled.Mic, "Room voice, auto-join, auto-mute, devices, volume, mic test, join/leave sounds"),
     PLAYBACK("Playback", Icons.Filled.PlayCircle, "Decoding, picture-in-picture, openings and endings, seeking, languages"),
@@ -125,16 +124,17 @@ internal enum class SettingsCategory(val title: String, val icon: ImageVector, v
     ABOUT("About", Icons.Filled.Info, "Version, what's new, the manual, privacy, licenses"),
 }
 
+/** The categories this build has: Anime lists only with MyAnimeList or AniList to sign in to. */
+internal fun settingsCategories(container: AppContainer): List<SettingsCategory> =
+    SettingsCategory.entries.filter { it != SettingsCategory.ANIME || container.mal.client.configured || container.anilist.client.configured }
+
 /** Windows at least this wide show the categories beside the settings. */
 private val TWO_PANES_WIDTH = 840.dp
 
 @Composable
 fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
     val categories = remember(container) {
-        SettingsCategory.entries.filter {
-            (it != SettingsCategory.MAL || container.mal.client.configured) &&
-                (it != SettingsCategory.ANILIST || container.anilist.client.configured)
-        }
+        settingsCategories(container)
     }
     var selected by rememberSaveable { mutableStateOf(SettingsCategory.MEDIA.name) }
     /** Phones: the category whose page is open, or null for the list of categories. */
@@ -248,8 +248,7 @@ private fun MenuCard(title: String, detail: String?, modifier: Modifier = Modifi
 internal fun ColumnScope.CategorySettings(category: SettingsCategory, container: AppContainer, nav: Navigator) {
     when (category) {
         SettingsCategory.MEDIA -> MediaSettings(container, nav)
-        SettingsCategory.MAL -> MalSettings(container, nav)
-        SettingsCategory.ANILIST -> AniListSettings(container, nav)
+        SettingsCategory.ANIME -> AnimeListSettings(container, nav)
         SettingsCategory.SYNCING -> SyncingSettings(container)
         SettingsCategory.VOICE -> VoiceSettings(container)
         SettingsCategory.PLAYBACK -> PlaybackSettings(container)
@@ -364,7 +363,16 @@ private fun MediaSettings(container: AppContainer, nav: Navigator) {
     }
 }
 
-/** One row: everything else about MyAnimeList is on its own screen. */
+/**
+ * MyAnimeList and AniList on one page, each that this build can sign in to: a row to sign in or open its screen
+ * (everything else about it is there), and where it connects.
+ */
+@Composable
+private fun AnimeListSettings(container: AppContainer, nav: Navigator) {
+    if (container.mal.client.configured) MalSettings(container, nav)
+    if (container.anilist.client.configured) AniListSettings(container, nav)
+}
+
 @Composable
 private fun MalSettings(container: AppContainer, nav: Navigator) {
     val settings by container.settings.collectAsStateWithLifecycle()

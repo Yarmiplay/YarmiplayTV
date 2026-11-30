@@ -64,7 +64,7 @@ through YarmiplayServerTV, it's added by itself, through the server, as in the a
 app's order, then fetched from another viewer through the server's file relay, which asks the host to approve the
 browser as a device the first time. The seek bar marks the file's chapters, and the time under the pointer names the chapter, the same as in the app. Openings and endings are skipped as in the app (the file's chapters, the media
 server's markers, AniSkip, or listening), and MyAnimeList can stay up to date as you watch, if you choose: MyAnimeList
-doesn't accept requests from web pages, so on Settings > MyAnimeList you pick a YarmiplayServerTV to pass your
+doesn't accept requests from web pages, so on the MyAnimeList screen (Home or Settings > Anime lists) you pick a YarmiplayServerTV to pass your
 MyAnimeList requests on (the room's or a saved room's), confirm that it may, and sign in. Only that server sees
 your MyAnimeList sign-in and list; you can change it there. Not in the browser: finding servers on your network, Play next episode from
 your MyAnimeList list, and the hardware-decoding switch.
@@ -344,7 +344,7 @@ server) and also supplies AniSkip IDs when MyAnimeList is not signed in.
 
 ### Signing in
 
-Choose **Anime lists** on the home screen, then **MyAnimeList** (or **AniList**). You sign in on MyAnimeList's own page: in your browser on
+Choose **Anime lists** on the home screen (or in Settings), then **MyAnimeList** (or **AniList**). You sign in on MyAnimeList's own page: in your browser on
 computers, or in a page inside the app on phones, tablets and TV (on a TV, the arrows move a pointer over the page
 and OK clicks where it is, which brings up the keyboard in a text field). YarmiplayTV never sees your password. Once
 you're signed in, the same entry opens the **MyAnimeList screen**: your account, what's playing, your list

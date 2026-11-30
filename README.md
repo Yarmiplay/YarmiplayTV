@@ -57,7 +57,7 @@ New to it? The [user manual](https://tv.yarmiplay.com/manual/) explains everythi
   (a star, or a checkbox on the join form) keeps one for good, with a name of your own if you like. Both lists
   are on the join form, with **Rejoin** to connect in one click, and the room panel has the other rooms on the
   same server to switch to. The home screen's room card says which room it would rejoin.
-- MyAnimeList: sign in from the home screen's Anime lists card (or Settings > MyAnimeList) and your list
+- MyAnimeList: sign in from the home screen's Anime lists card (or Settings > Anime lists) and your list
   follows what you watch. Once you're signed in, it opens the MyAnimeList screen: a search for any show (to
   add it to your list, change its status, score and episodes, or remove it; also in the player's MyAnimeList
   panel), your list (watching, plan to watch, completed) with episode and score changes, the update switches, the shows you matched or stopped
