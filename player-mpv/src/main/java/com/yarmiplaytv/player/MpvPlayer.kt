@@ -24,6 +24,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyStore
 import java.security.cert.X509Certificate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -71,6 +74,8 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     /** Main thread only: playback that should run but doesn't, and what has been given up for it this session. */
     private val stall = PlaybackStall()
     private val fallbacks = mutableSetOf<PlaybackFallback>()
+    /** [fallbacks] as the debug panel shows them; written on the main thread, read on the debug thread. */
+    @Volatile private var fallbackNames = "none"
     private val stallCheck = object : Runnable {
         override fun run() {
             checkStall()
@@ -129,6 +134,30 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         publish = { showTracks(it) },
         setAid = { applyAid(it) },
     )
+
+    /**
+     * Debug mode ([setDebugMode]): the kept log, the logcat follower that fills it, and the device facts read once
+     * when it starts. [debugGeneration] ends the refresh thread of an earlier start.
+     */
+    @Volatile private var debugMode = false
+    private val debugLock = Any()
+    @Volatile private var debugGeneration = 0
+    private val debugLog = DebugLog()
+    /**
+     * What the logcat follower keeps. libmpv's JNI layer logs every property read that fails ("mpv_get_property(...)
+     * returned error"), and the panel reads some each second that don't exist yet; those say nothing about playback.
+     * The JNI layer also writes each mpv line itself, as "[prefix:level]", so this player's own copy of a warning
+     * ("[prefix]", from [logMessage]) is left out too.
+     */
+    private val logcat = LogcatTail { line ->
+        if ("mpv_get_property(" !in line && !OWN_MPV_COPY.containsMatchIn(line)) debugLog.add(line)
+    }
+    @Volatile private var deviceFacts: List<Pair<String, String>> = emptyList()
+    private val _debugInfo = MutableStateFlow<PlayerDebugInfo?>(null)
+    override val debugInfo: StateFlow<PlayerDebugInfo?> = _debugInfo.asStateFlow()
+    /** Debug thread only: the last position it saw and since when it hasn't moved. */
+    private var debugPosition: Double? = null
+    private var debugPositionSince = 0L
 
     private data class LoadRequest(val url: String, val mediaTitle: String?, val startPaused: Boolean, val startPosition: Double)
 
@@ -217,15 +246,16 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         if (!stall.check(SystemClock.elapsedRealtime(), cachedPosition, running)) return
         val audioFormat = mpv.getPropertyString("audio-out-params/format")
         val audioChannels = mpv.getPropertyInt("audio-out-params/channel-count")
+        val audioOutput = mpv.getPropertyString("current-ao")
         val hwdec = mpv.getPropertyString("hwdec-current")
-        val fallback = PlaybackFallback.next(audioFormat, audioChannels, hwdec, fallbacks)
-        Log.w(
-            TAG,
-            "Playback stalled at ${"%.2f".format(cachedPosition)}s (audio=$audioFormat/${audioChannels}ch, hwdec=$hwdec); " +
+        val fallback = PlaybackFallback.next(audioFormat, audioChannels, audioOutput, hwdec, fallbacks, debug = debugMode)
+        warn(
+            "Playback stalled at ${"%.2f".format(cachedPosition)}s (audio=$audioFormat/${audioChannels}ch via $audioOutput, hwdec=$hwdec); " +
                 (fallback?.let { "falling back: ${it.name}" } ?: "nothing left to fall back on"),
         )
         fallback ?: return
         fallbacks += fallback
+        fallbackNames = fallbacks.joinToString(", ") { it.name }
         when (fallback) {
             PlaybackFallback.DECODE_AUDIO -> {
                 mpv.setPropertyString("audio-spdif", "")
@@ -235,8 +265,20 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
                 mpv.setPropertyString("audio-channels", "stereo")
                 reopenAudio()
             }
+            PlaybackFallback.INT16_AUDIO -> {
+                mpv.setPropertyString("audiotrack-pcm-float", "no")
+                reloadAudioOutput()
+            }
+            PlaybackFallback.OPENSL_AUDIO -> {
+                mpv.setPropertyString("ao", "opensles")
+                reloadAudioOutput()
+            }
             PlaybackFallback.COPY_VIDEO -> mpv.setPropertyString("hwdec", "mediacodec-copy")
             PlaybackFallback.SOFTWARE_VIDEO -> mpv.setPropertyString("hwdec", "no")
+            PlaybackFallback.NO_AUDIO -> {
+                mpv.setPropertyString("ao", "null")
+                reloadAudioOutput()
+            }
         }
         showText(fallback.message, FALLBACK_MESSAGE_MS)
     }
@@ -247,6 +289,107 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         mpv.setPropertyString("aid", "no")
         mpv.setPropertyString("aid", aid)
     }
+
+    /**
+     * Opens the audio output again with the current options. Re-selecting the track alone can keep an output whose
+     * format didn't change (float stays float), so the AO is reloaded explicitly.
+     */
+    private fun reloadAudioOutput() {
+        reopenAudio()
+        mpv.command(arrayOf("ao-reload"))
+    }
+
+    /** Logs a warning; in debug mode without logcat it also goes to the kept log directly. */
+    private fun warn(message: String) {
+        Log.w(TAG, message)
+        if (debugMode && !logcat.running) debugLog.add("${logStamp()} W/$TAG: $message")
+    }
+
+    // --- Debug mode ------------------------------------------------------------------
+
+    override fun setDebugMode(on: Boolean) {
+        synchronized(debugLock) {
+            if (on == debugMode) return
+            debugMode = on
+            val generation = ++debugGeneration
+            if (!on) {
+                logcat.stop()
+                debugLog.clear()
+                _debugInfo.value = null
+                return
+            }
+            if (!logcat.start()) debugLog.add("${logStamp()} logcat couldn't be started here; the log below is mpv's own")
+            thread(isDaemon = true, name = "debug-info") { refreshDebugInfo(generation) }
+        }
+    }
+
+    private fun refreshDebugInfo(generation: Int) {
+        deviceFacts = runCatching { DeviceDebugFacts.read(appContext) }.getOrElse { listOf("Device" to "? (${it.message})") }
+        Log.i(TAG, "Debug mode on; " + deviceFacts.joinToString("; ") { (label, value) -> "$label: $value" })
+        while (debugMode && debugGeneration == generation) {
+            val facts = runCatching { playerFacts() }.getOrElse { listOf("Player" to "? (${it.message})") }
+            if (debugGeneration != generation) return
+            _debugInfo.value = PlayerDebugInfo(facts + deviceFacts, debugLog.tail(DEBUG_PANEL_LINES), logSource())
+            Thread.sleep(DEBUG_REFRESH_MS)
+        }
+    }
+
+    private fun logSource(): String = if (logcat.running) "logcat, this app" else "mpv's log"
+
+    /** What mpv is doing right now, as the debug panel shows it. Read off the main thread. */
+    private fun playerFacts(): List<Pair<String, String>> {
+        fun text(name: String) = mpv.getPropertyString(name)?.takeIf { it.isNotEmpty() } ?: "-"
+        fun number(name: String) = mpv.getPropertyDouble(name)?.let { "%.3f".format(Locale.US, it) } ?: "-"
+        val now = SystemClock.elapsedRealtime()
+        val position = mpv.getPropertyDouble("time-pos")
+        val last = debugPosition
+        if (position == null || last == null || kotlin.math.abs(position - last) >= 0.05) {
+            debugPosition = position
+            debugPositionSince = now
+        }
+        val unchanged = (now - debugPositionSince) / 1000
+        val options = "ao=${text("ao")} audio-spdif=${text("audio-spdif")} audio-channels=${text("audio-channels")} " +
+            "pcm-float=${text("audiotrack-pcm-float")} raw-passthrough=${text("audiotrack-raw-passthrough")}"
+        // Most properties exist only while a file is open; reading them anyway fills the log with read errors.
+        if (!_state.value.fileLoaded) {
+            return listOf(
+                "Position" to "no file open",
+                "State" to "pause=${text("pause")} core-idle=${text("core-idle")} idle=${text("idle-active")}",
+                "Audio options" to options,
+                "Fallbacks" to fallbackNames,
+            )
+        }
+        return listOf(
+            "Position" to "${number("time-pos")} / ${number("duration")} s, audio-pts ${number("audio-pts")}, unchanged ${unchanged}s",
+            "State" to "pause=${text("pause")} core-idle=${text("core-idle")} buffering=${text("paused-for-cache")} " +
+                "seeking=${text("seeking")} eof=${text("eof-reached")} idle=${text("idle-active")}",
+            "Audio out" to "${text("current-ao")} ${text("audio-out-params/format")} ${text("audio-out-params/samplerate")} Hz " +
+                text("audio-out-params/hr-channels"),
+            "Audio in" to "${text("audio-codec-name")} ${text("audio-params/format")} ${text("audio-params/samplerate")} Hz " +
+                "${text("audio-params/hr-channels")} (aid ${text("aid")})",
+            "Audio options" to options,
+            "Video" to "${text("video-codec")} ${text("video-params/w")}x${text("video-params/h")} ${text("video-params/pixelformat")} " +
+                "hwdec=${text("hwdec-current")} vo=${text("current-vo")} surface=" +
+                if (surfaceAttached) "${surfaceWidth}x$surfaceHeight" else "none",
+            // display-fps is left out: Android's mpv never knows it, and each read would log an error.
+            "Frames" to "fps ${number("container-fps")} est ${number("estimated-vf-fps")}, sync ${text("video-sync")} " +
+                "avsync ${number("avsync")}, drops ${text("frame-drop-count")}/${text("decoder-frame-drop-count")} " +
+                "delayed ${text("vo-delayed-frame-count")}",
+            "Cache" to "${number("demuxer-cache-duration")} s, ${text("file-format")}, network=${text("demuxer-via-network")}",
+            "Fallbacks" to fallbackNames,
+        )
+    }
+
+    override fun saveDebugReport(header: List<String>): String? {
+        if (!debugMode) return null
+        val facts = runCatching { playerFacts() }.getOrElse { listOf("Player" to "? (${it.message})") } + deviceFacts
+        val text = DebugLog.report(header, facts, logSource(), debugLog.all())
+        val name = "yarmiplaytv-debug-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
+        return DebugReportFile.save(appContext, name, text)
+    }
+
+    /** The time as logcat's `-v time` prints it, for lines that don't come from logcat. */
+    private fun logStamp(): String = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 
     /**
      * The certificates Android trusts (the system's and any the user added) as a PEM file for mpv's tls-ca-file;
@@ -729,6 +872,18 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         } else if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_INFO) {
             Log.i(TAG, MediaUrls.redact("[$prefix] $line"))
         }
+        // libmpv's JNI layer already writes every line, verbose ones too, to logcat (as "[prefix:level]"), so the
+        // logcat follower has them. Without logcat the kept log is mpv's own lines.
+        if (debugMode && !logcat.running && level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_V) {
+            debugLog.add("${logStamp()} ${levelLetter(level)}/$TAG: [$prefix] $line")
+        }
+    }
+
+    private fun levelLetter(level: Int): Char = when {
+        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_ERROR -> 'E'
+        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN -> 'W'
+        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_INFO -> 'I'
+        else -> 'D'
     }
 
     private fun loadChapters() {
@@ -876,6 +1031,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     }
 
     fun destroy() {
+        setDebugMode(false)
         mainHandler.removeCallbacksAndMessages(null)
         mpv.removeObserver(this)
         mpv.removeLogObserver(this)
@@ -891,5 +1047,9 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         private const val LOG_GRACE_MS = 250L
         private const val STALL_POLL_MS = 1_000L
         private const val FALLBACK_MESSAGE_MS = 5_000
+        private const val DEBUG_REFRESH_MS = 1_000L
+        private const val DEBUG_PANEL_LINES = 80
+        /** A logcat line ([LogcatTail], `-v time`) that is this player's copy of an mpv line: tag mpv, "[prefix] ". */
+        private val OWN_MPV_COPY = Regex("""^\S+ \S+ [VDIWEF]/$TAG\s*\(\s*\d+\): \[[^\]:]+\] """)
     }
 }

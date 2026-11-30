@@ -144,6 +144,19 @@ class AppContainer(
 
     val player: Player = createPlayer(initial).also { it.setSubtitleScale(initial.playback.subtitleScale) }
 
+    /**
+     * Saves the player's debug report (debug mode) and says where it went, or why it couldn't be saved. The header
+     * names this build and device, so a report pasted into an issue says what it came from.
+     */
+    suspend fun saveDebugReport(): String = withContext(Dispatchers.IO) {
+        runCatching {
+            player.saveDebugReport(listOf("YarmiplayTV $appVersion debug report", "Device kind: $deviceKind"))
+        }.fold(
+            onSuccess = { where -> if (where == null) "Turn on debug mode and play something first" else "Saved to $where" },
+            onFailure = { "Couldn't save the report: ${it.message ?: it::class.simpleName}" },
+        )
+    }
+
     private val _subtitleScale = MutableStateFlow(initial.playback.subtitleScale)
     /** mpv's subtitle scale (1 is normal). G and F, and the subtitle menu, change it. */
     val subtitleScale: StateFlow<Double> = _subtitleScale.asStateFlow()
@@ -331,6 +344,7 @@ class AppContainer(
                 autosave.enabled = s.autosavePlaylists
                 locator.preferredServer = s.preferredServer
                 reporter.enabled = s.reportPlayback
+                player.setDebugMode(s.playback.debugMode)
             }
         }
         scope.launch {

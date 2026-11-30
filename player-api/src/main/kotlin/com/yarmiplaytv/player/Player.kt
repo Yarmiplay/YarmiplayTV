@@ -93,7 +93,35 @@ interface Player {
      * and players without a visualizer ignore it.
      */
     fun setAudioVisualizerColor(rgb: Int) {}
+
+    /**
+     * Debug mode: while on, the player keeps the app's log and refreshes [debugInfo] about once a second, for the
+     * on-screen debug panel and [saveDebugReport]. Turning it off drops what was kept.
+     */
+    fun setDebugMode(on: Boolean) {}
+
+    /** What the debug panel shows; null while debug mode is off or for players that have none. */
+    val debugInfo: StateFlow<PlayerDebugInfo?> get() = NoDebugInfo
+
+    /**
+     * Writes [header], the debug facts and the whole kept log to a text file the user can reach, and returns
+     * where it went. Null when debug mode is off or the player keeps none. Blocks, so call it off the main thread.
+     */
+    fun saveDebugReport(header: List<String>): String? = null
 }
+
+/** Shared empty debug info, for players without a debug mode. */
+private val NoDebugInfo = MutableStateFlow<PlayerDebugInfo?>(null)
+
+/**
+ * The debug panel's content. [facts] are labelled values about the device and what the player is doing; [log] is
+ * the newest lines of the log, oldest first, already redacted; [logSource] says where they come from.
+ */
+data class PlayerDebugInfo(
+    val facts: List<Pair<String, String>>,
+    val log: List<String>,
+    val logSource: String,
+)
 
 /** Shared empty cover, so a player that never finds one doesn't allocate a flow per instance. */
 private val NoCover = MutableStateFlow<ByteArray?>(null)

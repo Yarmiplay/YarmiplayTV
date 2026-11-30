@@ -49,25 +49,39 @@ class PlaybackStallTest {
     }
 
     @Test
-    fun fallbacksGoFromPassthroughToSurroundToVideoDecoding() {
+    fun fallbacksGoFromPassthroughToSurroundToPcmFormatToOutputToVideoDecoding() {
         val applied = mutableSetOf<PlaybackFallback>()
-        fun next(format: String?, channels: Int?, hwdec: String?) =
-            PlaybackFallback.next(format, channels, hwdec, applied)?.also { applied += it }
+        fun next(format: String?, channels: Int?, ao: String?, hwdec: String?) =
+            PlaybackFallback.next(format, channels, ao, hwdec, applied)?.also { applied += it }
 
-        assertEquals(PlaybackFallback.DECODE_AUDIO, next("spdif-ac3", 2, "mediacodec"))
-        assertEquals(PlaybackFallback.STEREO_AUDIO, next("floatp", 6, "mediacodec"))
-        assertEquals(PlaybackFallback.COPY_VIDEO, next("floatp", 2, "mediacodec"))
-        assertEquals(PlaybackFallback.SOFTWARE_VIDEO, next("floatp", 2, "mediacodec-copy"))
-        assertNull(next("floatp", 2, "no"))
+        assertEquals(PlaybackFallback.DECODE_AUDIO, next("spdif-ac3", 2, "audiotrack", "mediacodec"))
+        assertEquals(PlaybackFallback.STEREO_AUDIO, next("float", 6, "audiotrack", "mediacodec"))
+        assertEquals(PlaybackFallback.INT16_AUDIO, next("float", 2, "audiotrack", "mediacodec"))
+        assertEquals(PlaybackFallback.OPENSL_AUDIO, next("s16", 2, "audiotrack", "mediacodec"))
+        assertEquals(PlaybackFallback.COPY_VIDEO, next("s16", 2, "opensles", "mediacodec"))
+        assertEquals(PlaybackFallback.SOFTWARE_VIDEO, next("s16", 2, "opensles", "mediacodec-copy"))
+        assertNull(next("s16", 2, "opensles", "no"))
     }
 
     @Test
     fun onlyStagesThatApplyAreTried() {
-        // Stereo PCM with software decoding has nothing to give up.
-        assertNull(PlaybackFallback.next("s16", 2, "no", emptySet()))
+        // Stereo 16-bit PCM through OpenSL ES with software decoding has nothing to give up.
+        assertNull(PlaybackFallback.next("s16", 2, "opensles", "no", emptySet()))
+        // 16-bit PCM already: straight to the other output.
+        assertEquals(PlaybackFallback.OPENSL_AUDIO, PlaybackFallback.next("s16", 2, "audiotrack", "no", emptySet()))
         // No audio output (an audio track Android plays itself, or none): only video stages.
-        assertEquals(PlaybackFallback.COPY_VIDEO, PlaybackFallback.next(null, null, "mediacodec", emptySet()))
+        assertEquals(PlaybackFallback.COPY_VIDEO, PlaybackFallback.next(null, null, null, "mediacodec", emptySet()))
         // TrueHD rides an 8-channel IEC carrier; passthrough goes before any downmix.
-        assertEquals(PlaybackFallback.DECODE_AUDIO, PlaybackFallback.next("spdif-truehd", 8, null, emptySet()))
+        assertEquals(PlaybackFallback.DECODE_AUDIO, PlaybackFallback.next("spdif-truehd", 8, "audiotrack", null, emptySet()))
+    }
+
+    @Test
+    fun debugModeFinallyTriesWithoutAudio() {
+        val everything = PlaybackFallback.entries.toSet() - PlaybackFallback.NO_AUDIO
+        assertNull(PlaybackFallback.next("s16", 2, "opensles", "no", everything))
+        assertEquals(PlaybackFallback.NO_AUDIO, PlaybackFallback.next("s16", 2, "opensles", "no", everything, debug = true))
+        // Nothing to turn off once there is no audio output.
+        assertNull(PlaybackFallback.next("s16", 2, "null", "no", PlaybackFallback.entries.toSet(), debug = true))
+        assertNull(PlaybackFallback.next(null, null, null, "no", everything, debug = true))
     }
 }

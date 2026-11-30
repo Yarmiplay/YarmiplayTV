@@ -486,8 +486,17 @@ file someone else has can be relayed to you.
 On Android TV the app sends Dolby and DTS audio to an HDMI receiver as it is when the TV says it can. Some TVs
 accept that and then play nothing, which used to hold the picture on its first frame. Now, when playback doesn't
 move for a few seconds, the app decodes the audio itself instead (and if that doesn't help, mixes it to stereo,
-then decodes the video differently) and says so on the video. If you see that message every time, turn off
-**HDMI audio passthrough** in Settings > Playback.
+sends it as 16-bit sound, plays it through Android's other audio output, then decodes the video differently)
+and says so on the video. If you see that message every time, turn off **HDMI audio passthrough** in
+Settings > Playback.
+
+If it still doesn't play, turn on **Debug mode** in Settings > Playback (Android) and play the file again. A
+panel over the video shows what the player is doing, this device's audio outputs and the app's log (what
+`adb logcat` would show), with no computer needed. In debug mode, when nothing else helped, the app also turns
+the sound off to see whether the picture moves without it. Then choose **Save debug report** in
+Settings > Playback: it writes a text file to Download/YarmiplayTV (on Android 9 and older, to
+Android/data/com.yarmiplaytv/files/debug) that you can attach to an issue. Keys and tokens in links are
+removed from it.
 
 ### We're out of sync
 

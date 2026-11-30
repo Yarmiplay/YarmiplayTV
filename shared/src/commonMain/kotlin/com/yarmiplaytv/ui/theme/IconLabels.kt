@@ -26,3 +26,9 @@ const val ICON_LABELS_NOTE = "A short name under the player's buttons, the menu 
 /** The switch for the codec line under the seek bar. */
 const val PLAYBACK_DETAILS_TITLE = "Show playback details"
 const val PLAYBACK_DETAILS_NOTE = "Under the seek bar: the video's codec, height and hardware or software decoding"
+
+const val DEBUG_MODE_TITLE = "Debug mode"
+const val DEBUG_MODE_NOTE =
+    "Shows a panel over the video with the player's state, this device's audio outputs and the app's log (what adb logcat would show). Turn it on, play the file that misbehaves, then save the report here"
+const val DEBUG_SAVE_TITLE = "Save debug report"
+const val DEBUG_SAVE_NOTE = "Writes the panel and the whole log to a text file in Download/YarmiplayTV, ready to attach to a GitHub issue. Links' keys and tokens are removed"

@@ -230,6 +230,11 @@ data class PlaybackPrefs(
     val onlineSubtitlesSearch: Boolean = false,
     /** Preferred language code for online subtitle search (default: English `"en"`). */
     val onlineSubtitlesLanguage: String = SubtitleLanguages.DEFAULT,
+    /**
+     * Android: a panel over the video with the player's state, the device's audio outputs and the app's log (what
+     * `adb logcat` would show), and a debug report to save, for bug reports without a computer.
+     */
+    val debugMode: Boolean = false,
 )
 
 data class AppSettings(
@@ -549,6 +554,7 @@ class SettingsStore(
         val subScale = doublePreferencesKey("pb_sub_scale")
         val lowEndPerformance = booleanPreferencesKey("pb_low_end")
         val showPlaybackStats = booleanPreferencesKey("pb_show_stats")
+        val debugMode = booleanPreferencesKey("pb_debug_mode")
         val onlineSubtitlesSearch = booleanPreferencesKey("pb_online_subs")
         val onlineSubtitlesLanguage = stringPreferencesKey("pb_online_subs_lang")
         val openSubtitlesAccount = stringPreferencesKey("opensubtitles_account")
@@ -675,6 +681,7 @@ class SettingsStore(
                 subtitleScale = p[Keys.subScale] ?: defaults.playback.subtitleScale,
                 lowEndPerformance = p[Keys.lowEndPerformance] ?: false,
                 showPlaybackStats = p[Keys.showPlaybackStats] ?: false,
+                debugMode = p[Keys.debugMode] ?: false,
                 onlineSubtitlesSearch = p[Keys.onlineSubtitlesSearch] ?: false,
                 onlineSubtitlesLanguage = p[Keys.onlineSubtitlesLanguage]?.takeIf { it.isNotBlank() } ?: SubtitleLanguages.DEFAULT,
             ),
@@ -1214,6 +1221,7 @@ class SettingsStore(
             it[Keys.subScale] = prefs.subtitleScale
             it[Keys.lowEndPerformance] = prefs.lowEndPerformance
             it[Keys.showPlaybackStats] = prefs.showPlaybackStats
+            it[Keys.debugMode] = prefs.debugMode
             it[Keys.onlineSubtitlesSearch] = prefs.onlineSubtitlesSearch
             it[Keys.onlineSubtitlesLanguage] = prefs.onlineSubtitlesLanguage.ifBlank { SubtitleLanguages.DEFAULT }
         }

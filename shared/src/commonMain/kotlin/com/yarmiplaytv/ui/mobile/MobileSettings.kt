@@ -102,6 +102,10 @@ import com.yarmiplaytv.ui.theme.Palette
 import com.yarmiplaytv.ui.theme.THEME_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
+import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
+import com.yarmiplaytv.ui.theme.DEBUG_MODE_TITLE
+import com.yarmiplaytv.ui.theme.DEBUG_SAVE_NOTE
+import com.yarmiplaytv.ui.theme.DEBUG_SAVE_TITLE
 import com.yarmiplaytv.ui.theme.PLAYBACK_DETAILS_NOTE
 import com.yarmiplaytv.ui.theme.PLAYBACK_DETAILS_TITLE
 import com.yarmiplaytv.voice.DiscordSdkAudio
@@ -933,6 +937,18 @@ private fun PlaybackSettings(container: AppContainer) {
             testTag = "online_subtitles_language",
         ) { code -> savePlayback { it.copy(onlineSubtitlesLanguage = code) } }
         OpenSubtitlesAccountRow(container)
+    }
+    // The desktop player keeps no debug log; the toggle is for Android phones and tablets.
+    if (container.deviceKind != DeviceKind.DESKTOP) {
+        SettingsToggle(DEBUG_MODE_TITLE, DEBUG_MODE_NOTE, pb.debugMode, Modifier.testTag("toggle_debug_mode")) { on ->
+            savePlayback { it.copy(debugMode = on) }
+        }
+        if (pb.debugMode) {
+            var saved by remember { mutableStateOf<String?>(null) }
+            ValueSetting(DEBUG_SAVE_TITLE, saved ?: DEBUG_SAVE_NOTE, Modifier.testTag("save_debug_report")) {
+                container.scope.launch { saved = container.saveDebugReport() }
+            }
+        }
     }
 }
 

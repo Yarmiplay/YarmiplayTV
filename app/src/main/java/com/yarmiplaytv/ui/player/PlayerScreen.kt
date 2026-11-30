@@ -407,6 +407,8 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
                     subtitle = nowPlaying?.episode?.seriesName,
                     compact = false,
                 )
+                // Debug mode (Settings > Playback): under everything else, so cards, controls and menus stay usable.
+                DebugPanel(player, container.appVersion, Modifier.align(Alignment.TopStart).fillMaxWidth().fillMaxHeight(0.6f).padding(16.dp))
 
                 // Status in the middle of the screen (resolving/loading/nothing playing).
                 CenterStatus(

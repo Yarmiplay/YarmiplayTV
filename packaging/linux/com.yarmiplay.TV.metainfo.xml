@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.3.8" date="2026-11-30">
+      <description>
+        <p>Android: when a video stays on its first frame, the player now also tries 16-bit sound and Android's other audio output before giving up. A new Debug mode in Settings &gt; Playback shows what the player is doing and the app's log over the video, and saves a report to attach to a bug report, no computer needed.</p>
+      </description>
+    </release>
     <release version="3.3.7" date="2026-11-30">
       <description>
         <p>A setting changed just as the app starts is no longer missed: the settings library is updated to fix a race where part of the app could keep the old value (seen with voice's wait-for-others setting).</p>

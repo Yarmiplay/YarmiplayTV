@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButtonDefaults
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.FileNames
 import com.yarmiplaytv.ui.player.AudioStage
+import com.yarmiplaytv.ui.player.DebugPanel
 import com.yarmiplaytv.playback.PlaybackAction
 import com.yarmiplaytv.playback.playbackAction
 import com.yarmiplaytv.player.PlaybackState
@@ -313,6 +314,8 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                             subtitle = nowPlaying?.episode?.seriesName,
                             compact = isPortrait,
                         )
+                        // Debug mode (Settings > Playback): under everything else, so the controls stay usable.
+                        DebugPanel(player, container.appVersion, Modifier.align(Alignment.TopStart).fillMaxWidth().fillMaxHeight(0.5f).padding(8.dp))
 
                         if (!liftStatusCard) {
                             CenterStatus(container, nav, status, nowPlaying == null, state.fileLoaded, inRoom, compact = isPortrait)

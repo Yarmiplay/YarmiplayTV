@@ -95,6 +95,10 @@ import com.yarmiplaytv.ui.theme.AppTheme
 import com.yarmiplaytv.ui.theme.THEME_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
+import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
+import com.yarmiplaytv.ui.theme.DEBUG_MODE_TITLE
+import com.yarmiplaytv.ui.theme.DEBUG_SAVE_NOTE
+import com.yarmiplaytv.ui.theme.DEBUG_SAVE_TITLE
 import com.yarmiplaytv.ui.theme.PLAYBACK_DETAILS_NOTE
 import com.yarmiplaytv.ui.theme.PLAYBACK_DETAILS_TITLE
 import com.yarmiplaytv.update.UpdateCheck
@@ -518,6 +522,17 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                         modifier = Modifier.testTag("online_subtitles_language"),
                         subtitle = "Default language used when searching online subtitles",
                     ) { code -> savePlayback(pb.copy(onlineSubtitlesLanguage = code)) }
+                }
+                ToggleRow(DEBUG_MODE_TITLE, pb.debugMode, { savePlayback(pb.copy(debugMode = !pb.debugMode)) }, Modifier.testTag("toggle_debug_mode"), subtitle = DEBUG_MODE_NOTE)
+                if (pb.debugMode) {
+                    var saved by remember { mutableStateOf<String?>(null) }
+                    ValueRow(
+                        DEBUG_SAVE_TITLE,
+                        "Save",
+                        { container.scope.launch { saved = container.saveDebugReport() } },
+                        Modifier.testTag("save_debug_report"),
+                        subtitle = saved ?: DEBUG_SAVE_NOTE,
+                    )
                 }
                     }
                     TvSettingsCategory.APPEARANCE -> {
