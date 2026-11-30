@@ -231,7 +231,7 @@ class AudioVisualizerTest {
 
     @Test
     fun bundledAndroidLibavfilterHasTheDesktopGraph() {
-        val dir = java.io.File("../player-mpv/src/main/prebuilt-libavfilter")
+        val dir = java.io.File("../player-mpv/src/main/prebuilt-libmpv/jni")
         val abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
         for (abi in abis) {
             val file = java.io.File(dir, "$abi/libavfilter.so")
