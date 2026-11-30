@@ -9,6 +9,7 @@
   import Icon from "../components/Icon.svelte";
   import MediaTile from "../components/MediaTile.svelte";
   import type { MediaItem, MediaSource } from "../lib/media";
+  import { anilist, mal, malClient } from "../app/watching";
 
   /** Each server's "Continue watching" and recently added, as on the apps' home screen. */
   let rows = $state<{ source: MediaSource; items: MediaItem[] }[]>([]);
@@ -41,6 +42,19 @@
       folderCount = library.mediaFolders.length;
     }),
   );
+
+  /** MyAnimeList and AniList share one card, as on the apps; it opens the one there is, or a page with both. */
+  let malUser = $state<string | null>(mal.store.settings.value.account?.userName ?? null);
+  let anilistUser = $state<string | null>(anilist.settingsStore.value.account?.userName ?? null);
+  $effect(() => mal.store.settings.subscribe((s) => (malUser = s.account?.userName ?? null)));
+  $effect(() => anilist.settingsStore.subscribe((s) => (anilistUser = s.account?.userName ?? null)));
+  const trackers = $derived(
+    [
+      malClient.configured ? { name: "MyAnimeList", href: "#/mal", user: malUser } : null,
+      anilist.client.configured ? { name: "AniList", href: "#/anilist", user: anilistUser } : null,
+    ].filter((t) => t !== null),
+  );
+  const signedInTrackers = $derived(trackers.filter((t) => t.user));
 
   const inRoom = $derived(room?.status === "CONNECTED");
   const ready = $derived(room?.users.filter((u) => u.isReady).length ?? 0);
@@ -114,8 +128,8 @@
 
     <button class="card tile" onclick={() => go($sources.length ? "#/library" : "#/servers")}>
       <span class="tile-icon"><Icon name="video_library" size={22} /></span>
-      <span class="label">{$sources.length ? "Libraries" : "Jellyfin and Plex"}</span>
-      <span class="dim">{$sources.length ? $sources.map((x) => x.displayName).join(" · ") : "Add a server to browse it and play from it"}</span>
+      <span class="label">{$sources.length ? "Libraries" : "Media servers"}</span>
+      <span class="dim">{$sources.length ? $sources.map((x) => x.displayName).join(" · ") : "Browse and play from your Jellyfin or Plex server"}</span>
     </button>
 
     <button class="card tile" onclick={() => go("#/settings/media")}>
@@ -125,6 +139,22 @@
         {keepsFolders() ? "Videos in them are found by themselves when a room plays them" : "Pick a folder for this visit; this browser can't keep it"}
       </span>
     </button>
+
+    {#if trackers.length}
+      <button class="card tile" onclick={() => go(trackers.length === 1 ? trackers[0].href : "#/anime")}>
+        <span class="tile-icon"><Icon name="bookmarks" size={22} /></span>
+        <span class="label">{trackers.length === 1 ? trackers[0].name : "Anime lists"}</span>
+        <span class="dim">
+          {#if signedInTrackers.length}
+            {signedInTrackers.map((t) => `${t.name}: ${t.user}`).join(" · ")}
+          {:else if trackers.length === 1}
+            Keep your anime list up to date as you watch
+          {:else}
+            Keep MyAnimeList or AniList up to date as you watch
+          {/if}
+        </span>
+      </button>
+    {/if}
   </div>
 
   {#each rows as row (row.source.key)}

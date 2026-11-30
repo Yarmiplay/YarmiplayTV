@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -31,6 +35,16 @@ import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.shared.serverTag
 import com.yarmiplaytv.ui.theme.AppColors
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.Executors
+import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -44,13 +58,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.util.concurrent.Executors
 
 /** The Servers screen as the desktop window shows it: two Jellyfin servers and a Plex one, then signing out of one. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -117,6 +124,7 @@ class ServersUiTest {
         }
 
         listOf(livingTag, officeTag, denTag).forEach { onNodeWithTag("server_$it").assertIsDisplayed() }
+        screenshot("servers_phone")
         onNodeWithText("Living room").assertIsDisplayed()
         onNodeWithText("Office").assertIsDisplayed()
 
@@ -138,5 +146,35 @@ class ServersUiTest {
 
         onNodeWithTag("add_plex").performClick()
         assertEquals(Screen.PlexLogin, nav.current)
+    }
+
+    @Test
+    fun `on a wide window Jellyfin and Plex sit side by side`() = runComposeUiTest {
+        onMain {
+            app.addJellyfin(jellyfin("living", "Living room"))
+        }
+        val lifecycle = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        val nav = Navigator(mutableStateListOf(Screen.Home, Screen.Servers))
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MobileTheme {
+                    Box(Modifier.size(1000.dp, 520.dp).background(AppColors.Background)) { MobileServersScreen(app, nav) }
+                }
+            }
+        }
+        val jellyfinCard = onNodeWithTag("servers_jellyfin").fetchSemanticsNode().boundsInRoot
+        val plexCard = onNodeWithTag("servers_plex").fetchSemanticsNode().boundsInRoot
+        assertTrue(kotlin.math.abs(jellyfinCard.top - plexCard.top) < 1f)
+        assertTrue(plexCard.left > jellyfinCard.right)
+        screenshot("servers_wide")
+    }
+
+    private fun ComposeUiTest.screenshot(name: String) {
+        val dir = System.getProperty("yarmiplaytv.screenshotDir") ?: return
+        val file = File(dir, "${System.getProperty("os.name").substringBefore(' ').lowercase()}/$name.png")
+        file.parentFile.mkdirs()
+        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
     }
 }

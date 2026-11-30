@@ -8,15 +8,13 @@ import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SdStorage
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
-import com.yarmiplaytv.media.jellyfin.JellyfinSource
-import com.yarmiplaytv.media.plex.PlexSource
+import com.yarmiplaytv.data.AppSettings
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.nav.Navigator
@@ -24,7 +22,11 @@ import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.AppColors
 
 /** Which home card it is; also its test tag ("card_room", …). */
-enum class HomeCardKind { ROOM, NOW_PLAYING, JELLYFIN, PLEX, NETWORK, LOCAL, PLAYER, MAL, ANILIST, EXIT;
+enum class HomeCardKind {
+    ROOM, NOW_PLAYING, SERVERS, NETWORK, LOCAL, PLAYER, ANIME, EXIT,
+    /** The two entries of the Anime lists screen, not Home's cards. */
+    MAL, ANILIST;
+
     val tag: String get() = "card_${name.lowercase()}"
 }
 
@@ -79,25 +81,21 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
         nowPlaying?.let { np ->
             add(HomeCard(HomeCardKind.NOW_PLAYING, Icons.Filled.PlayCircle, "Now playing", np.title, AppColors.Accent, { nav.push(Screen.Player) }))
         }
+        // One card for Jellyfin and Plex: their screen adds, lists and signs out of either.
+        val serverSummary = mediaServersSummary(jellyfin, plex)
         add(
             HomeCard(
-                HomeCardKind.JELLYFIN, Icons.Filled.Dns,
-                serversTitle(JellyfinSource.KIND, jellyfin),
-                if (jellyfin.isNotEmpty()) serversDetail(jellyfin) else "Browse your Jellyfin server",
-                if (jellyfin.isNotEmpty()) AppColors.Ready else null,
-                { nav.push(if (jellyfin.isEmpty()) Screen.JellyfinLogin else Screen.Servers) },
+                HomeCardKind.SERVERS, Icons.Filled.Dns, "Media servers",
+                when {
+                    serverSummary.isNotEmpty() -> serverSummary
+                    tv -> "Browse Jellyfin or Plex"
+                    else -> "Browse and play from your Jellyfin or Plex server"
+                },
+                if (serverSummary.isNotEmpty()) AppColors.Ready else null,
+                { nav.push(Screen.Servers) },
             ),
         )
-        add(
-            HomeCard(
-                HomeCardKind.PLEX, Icons.Filled.VideoLibrary,
-                serversTitle(PlexSource.KIND, plex),
-                if (plex.isNotEmpty()) serversDetail(plex) else "Browse your Plex server",
-                if (plex.isNotEmpty()) AppColors.Ready else null,
-                { nav.push(if (plex.isEmpty()) Screen.PlexLogin else Screen.Servers) },
-            ),
-        )
-        // Every device, TV included, beside the media servers: the Room, Jellyfin and Plex tiles a remote starts on stay put.
+        // Every device, TV included, beside the media servers: the Room and Media servers tiles a remote starts on stay put.
         add(
             HomeCard(
                 HomeCardKind.NETWORK, Icons.Filled.FolderShared, "Network shares",
@@ -125,17 +123,50 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
         if (tv && nowPlaying == null) {
             add(HomeCard(HomeCardKind.PLAYER, Icons.Filled.PlayCircle, "Player", "Open player", null, { nav.push(Screen.Player) }))
         }
+        // MyAnimeList and AniList share one card; with both available it opens a screen that has each of them.
+        val trackers = animeListCards(container, nav, tv)
+        if (trackers.isNotEmpty()) {
+            val signedIn = trackers.filter { it.dot != null }
+            add(
+                HomeCard(
+                    HomeCardKind.ANIME, Icons.Filled.Bookmarks,
+                    if (trackers.size == 1) trackers.single().title else "Anime lists",
+                    when {
+                        trackers.size == 1 -> trackers.single().detail
+                        signedIn.isNotEmpty() -> signedIn.joinToString(" · ") { "${it.title}: ${settingsUser(settings, it.kind)}" }
+                        tv -> "MyAnimeList or AniList"
+                        else -> "Keep MyAnimeList or AniList up to date as you watch"
+                    },
+                    if (signedIn.isNotEmpty()) AppColors.Ready else null,
+                    if (trackers.size == 1) trackers.single().onClick else ({ nav.push(Screen.AnimeLists) }),
+                ),
+            )
+        }
+        if (tv) {
+            add(HomeCard(HomeCardKind.EXIT, Icons.AutoMirrored.Filled.Logout, "Exit YarmiplayTV", "Close the app completely", null, { container.exitApp() }, warning = true))
+        }
+    }
+}
+
+/**
+ * MyAnimeList and AniList, the ones this build can sign in to: Home folds them into its Anime lists card and the Anime
+ * lists screen shows each. Signed in has the green dot and goes to its list; otherwise it goes to sign in.
+ */
+@Composable
+fun animeListCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCard> {
+    val settings by container.settings.collectAsStateWithLifecycle()
+    fun detail(user: String?) = when {
+        user != null && tv -> "Signed in as $user"
+        user != null -> "Signed in as $user · your list follows what you watch"
+        tv -> "Keep your anime list up to date"
+        else -> "Keep your anime list up to date as you watch"
+    }
+    return buildList {
         if (container.mal.client.configured) {
             val user = settings.mal?.userName
             add(
                 HomeCard(
-                    HomeCardKind.MAL, Icons.Filled.Bookmarks, "MyAnimeList",
-                    when {
-                        user != null && tv -> "Signed in as $user"
-                        user != null -> "Signed in as $user · your list follows what you watch"
-                        tv -> "Keep your anime list up to date"
-                        else -> "Keep your anime list up to date as you watch"
-                    },
+                    HomeCardKind.MAL, Icons.Filled.Bookmarks, "MyAnimeList", detail(user),
                     if (user != null) AppColors.Ready else null,
                     { nav.push(if (user == null) Screen.MalLogin else Screen.Mal) },
                 ),
@@ -145,20 +176,14 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
             val user = settings.anilist?.userName
             add(
                 HomeCard(
-                    HomeCardKind.ANILIST, Icons.Filled.Bookmarks, "AniList",
-                    when {
-                        user != null && tv -> "Signed in as $user"
-                        user != null -> "Signed in as $user · your list follows what you watch"
-                        tv -> "Keep your anime list up to date"
-                        else -> "Keep your anime list up to date as you watch"
-                    },
+                    HomeCardKind.ANILIST, Icons.Filled.Bookmarks, "AniList", detail(user),
                     if (user != null) AppColors.Ready else null,
                     { nav.push(if (user == null) Screen.AniListLogin else Screen.AniList) },
                 ),
             )
         }
-        if (tv) {
-            add(HomeCard(HomeCardKind.EXIT, Icons.AutoMirrored.Filled.Logout, "Exit YarmiplayTV", "Close the app completely", null, { container.exitApp() }, warning = true))
-        }
     }
 }
+
+private fun settingsUser(settings: AppSettings, kind: HomeCardKind): String =
+    (if (kind == HomeCardKind.MAL) settings.mal?.userName else settings.anilist?.userName).orEmpty()

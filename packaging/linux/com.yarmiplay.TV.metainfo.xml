@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.3.5" date="2026-11-30">
+      <description>
+        <p>A tidier home screen on every device: Jellyfin and Plex share one Media servers card, whose screen shows both side by side with their servers and an Add for each, and MyAnimeList and AniList share one Anime lists card that opens both.</p>
+      </description>
+    </release>
     <release version="3.3.4" date="2026-11-29">
       <description>
         <p>Signing in to AniList from the desktop app works: it no longer sends a redirect address with the sign-in link, which AniList refused with an unsupported_grant_type error.</p>

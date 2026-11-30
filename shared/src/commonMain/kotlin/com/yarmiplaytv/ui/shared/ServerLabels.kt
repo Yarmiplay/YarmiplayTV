@@ -12,8 +12,11 @@ fun kindName(kind: String): String = when (kind) {
     else -> "Media server"
 }
 
-/** Who is signed in and where, e.g. "Jellyfin · sam · http://192.168.1.20:8096". */
-fun serverDetail(source: MediaSource): String {
+/**
+ * Who is signed in and where, e.g. "Jellyfin · sam · http://192.168.1.20:8096"; without [withKind] when it's already
+ * under a Jellyfin or Plex heading.
+ */
+fun serverDetail(source: MediaSource, withKind: Boolean = true): String {
     val (user, url) = when (source) {
         is JellyfinSource -> source.session.userName to source.session.serverUrl
         is PlexSource -> source.session.userName to source.session.serverUrl
@@ -26,7 +29,7 @@ fun serverDetail(source: MediaSource): String {
             else -> ""
         }
     }.orEmpty()
-    return listOf(kindName(source.kind), user, url, shared).filter { it.isNotEmpty() }.joinToString(" · ")
+    return listOf(if (withKind) kindName(source.kind) else "", user, url, shared).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /** A Jellyfin a Syncplay host shares: removing it just forgets it (its guest account isn't ours). */
@@ -44,16 +47,18 @@ fun plexServerLabel(server: PlexServer, added: Boolean): String = buildString {
     if (added) append(" · added")
 }
 
-/** Home card title for one backend's servers, e.g. "Jellyfin: Living Room" or "Plex: 2 servers". */
-fun serversTitle(kind: String, servers: List<MediaSource>): String = when (servers.size) {
-    0 -> "Connect ${kindName(kind)}"
-    1 -> "${kindName(kind)}: ${servers.single().displayName}"
-    else -> "${kindName(kind)}: ${servers.size} servers"
-}
+/**
+ * Home's Media servers card, one backend per part: "Jellyfin: Living Room · Plex: 2 servers". Empty when nothing is
+ * added yet.
+ */
+fun mediaServersSummary(jellyfin: List<MediaSource>, plex: List<MediaSource>): String =
+    listOf(JellyfinSource.KIND to jellyfin, PlexSource.KIND to plex)
+        .filter { it.second.isNotEmpty() }
+        .joinToString(" · ") { (kind, servers) -> "${kindName(kind)}: ${serverCount(servers)}" }
 
-/** Home card detail for one backend's servers once at least one is signed in. */
-fun serversDetail(servers: List<MediaSource>): String =
-    if (servers.size == 1) "Signed in" else servers.joinToString(", ") { it.displayName }
+/** One server's name, or how many there are: "Living Room", "2 servers". */
+fun serverCount(servers: List<MediaSource>): String =
+    if (servers.size == 1) servers.single().displayName else "${servers.size} servers"
 
 /** The server that streams a room's file when several have it: the saved one, else the first. */
 fun preferredOf(servers: List<MediaSource>, preferredKey: String): MediaSource? =

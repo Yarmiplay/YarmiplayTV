@@ -84,19 +84,15 @@ class MobileUiTest {
         compose.waitUntilExactlyOneExists(hasTestTag("open_video"), 5_000)
         compose.onNodeWithTag("add_folder").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithTag("card_jellyfin").performClick()
-        // With a server of that kind already added, the card opens the server list instead.
-        compose.waitUntil(5_000) {
-            compose.onAllNodes(hasTestTag("jellyfin_url")).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodes(hasTestTag("servers")).fetchSemanticsNodes().isNotEmpty()
-        }
+        // Jellyfin and Plex share the Media servers card; its screen has an Add for each.
+        compose.onNodeWithTag("card_servers").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("servers"), 5_000)
+        compose.onNodeWithTag("add_jellyfin").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("jellyfin_url"), 5_000)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitUntilExactlyOneExists(hasTestTag("home"), 5_000)
-        compose.onNodeWithTag("card_plex").performScrollTo().performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodes(hasTestTag("plex_link")).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodes(hasTestTag("servers")).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitUntilExactlyOneExists(hasTestTag("servers"), 5_000)
+        compose.onNodeWithTag("add_plex").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("plex_link"), 5_000)
     }
 
     @Test
@@ -117,7 +113,7 @@ class MobileUiTest {
         try {
             state.signInJellyfin(first)
             state.signInJellyfin(second)
-            compose.onNodeWithTag("card_jellyfin").performClick()
+            compose.onNodeWithTag("card_servers").performClick()
             compose.waitUntilExactlyOneExists(hasTestTag("servers"), 5_000)
             compose.onNodeWithTag("server_${serverTag(first.key)}").assertIsDisplayed()
             compose.onNodeWithTag("server_${serverTag(second.key)}").assertIsDisplayed()

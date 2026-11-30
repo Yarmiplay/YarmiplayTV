@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.data.SavedRoom
+import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.nav.Navigator
@@ -96,6 +99,7 @@ import com.yarmiplaytv.ui.shared.serverDetail
 import com.yarmiplaytv.ui.shared.serverTag
 import com.yarmiplaytv.ui.shared.signOutOfServer
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.theme.SurfaceInk
 import kotlinx.coroutines.launch
 
 @Composable
@@ -618,28 +622,76 @@ fun MobilePlexScreen(container: AppContainer, nav: Navigator) {
 /** Every signed-in Jellyfin and Plex server, each with its own sign-out, and buttons to add more. */
 @Composable
 fun MobileServersScreen(container: AppContainer, nav: Navigator) {
-    val servers by container.servers.collectAsStateWithLifecycle()
+    val jellyfin by container.jellyfinServers.collectAsStateWithLifecycle()
+    val plex by container.plexServers.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         MobileTopBar("Media servers", nav)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("servers")) {
-            if (servers.isEmpty()) EmptyMessage("No media servers yet")
-            servers.forEach { s ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("server_${serverTag(s.key)}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.displayName, style = MaterialTheme.typography.bodyLarge)
-                        Text(serverDetail(s), color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = HomeCardSidePadding, end = HomeCardSidePadding, top = 4.dp, bottom = 24.dp).testTag("servers"),
+            verticalArrangement = Arrangement.spacedBy(HomeCardGap),
+        ) {
+            Text(
+                "Browse and play from Jellyfin and Plex. Add as many servers as you like; Home, Library and Search show them side by side.",
+                color = AppColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+            SideBySide(
+                { ServerKindCard(container, Icons.Filled.Dns, "Jellyfin", jellyfin, "Add Jellyfin server", "add_jellyfin", { nav.push(Screen.JellyfinLogin) }, it) },
+                { ServerKindCard(container, Icons.Filled.VideoLibrary, "Plex", plex, "Add Plex server", "add_plex", { nav.push(Screen.PlexLogin) }, it) },
+            )
+        }
+    }
+}
+
+/** One backend on the Media servers screen: how it stands, each of its servers with Sign out, and Add. */
+@Composable
+private fun ServerKindCard(
+    container: AppContainer,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    name: String,
+    servers: List<MediaSource>,
+    addLabel: String,
+    addTag: String,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.testTag("servers_${name.lowercase()}"),
+        colors = CardDefaults.cardColors(containerColor = AppColors.Surface, contentColor = AppColors.OnSurface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        SurfaceInk {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (servers.isEmpty()) "Not connected" else if (servers.size == 1) "1 server" else "${servers.size} servers",
+                            style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim,
+                        )
                     }
-                    OutlinedButton({ signOutOfServer(container, s.key) }, Modifier.testTag("signout_${serverTag(s.key)}")) {
-                        Text(if (isSharedServer(s)) "Remove" else "Sign out")
+                    if (servers.isNotEmpty()) Box(Modifier.size(10.dp).clip(CircleShape).background(AppColors.Ready))
+                }
+                servers.forEach { s ->
+                    HorizontalDivider(color = AppColors.TextDim.copy(alpha = 0.2f))
+                    Row(Modifier.fillMaxWidth().testTag("server_${serverTag(s.key)}"), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.displayName, style = MaterialTheme.typography.bodyLarge)
+                            Text(serverDetail(s, withKind = false), color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        OutlinedButton({ signOutOfServer(container, s.key) }, Modifier.testTag("signout_${serverTag(s.key)}")) {
+                            Text(if (isSharedServer(s)) "Remove" else "Sign out")
+                        }
                     }
                 }
-            }
-            FormColumn {
-                Button({ nav.push(Screen.JellyfinLogin) }, Modifier.testTag("add_jellyfin")) { Text("Add Jellyfin server") }
-                Button({ nav.push(Screen.PlexLogin) }, Modifier.testTag("add_plex")) { Text("Add Plex server") }
+                if (servers.isEmpty()) {
+                    Button(onAdd, Modifier.fillMaxWidth().testTag(addTag)) { Text(addLabel) }
+                } else {
+                    TextButton(onAdd, Modifier.testTag(addTag)) { Text(addLabel) }
+                }
             }
         }
     }

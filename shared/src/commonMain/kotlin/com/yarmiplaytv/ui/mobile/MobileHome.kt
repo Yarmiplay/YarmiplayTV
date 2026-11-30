@@ -51,8 +51,6 @@ import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.shared.ServerRecent
 import com.yarmiplaytv.ui.shared.recentByServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
-import com.yarmiplaytv.ui.shared.serversDetail
-import com.yarmiplaytv.ui.shared.serversTitle
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.shared.homeCards
 import kotlinx.coroutines.flow.map

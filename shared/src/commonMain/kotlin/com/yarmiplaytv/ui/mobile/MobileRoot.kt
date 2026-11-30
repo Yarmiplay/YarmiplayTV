@@ -226,6 +226,7 @@ internal fun AppScreen(container: AppContainer, nav: Navigator, screen: Screen, 
         Screen.LocalFiles -> MobileLocalFilesScreen(container, nav)
         Screen.NetworkShares -> NetworkSharesScreen(container, nav)
         Screen.Licenses -> MobileLicensesScreen(nav)
+        Screen.AnimeLists -> MobileAnimeListsScreen(container, nav)
         Screen.MalLogin -> MobileMalLoginScreen(container, nav)
         Screen.Mal -> MobileMalScreen(container, nav)
         Screen.WhatsNew -> MobileWhatsNewScreen(container, nav)

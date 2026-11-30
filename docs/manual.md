@@ -75,10 +75,10 @@ Home has a card for each way to watch:
 
 - **Join a Syncplay room** (or the room you're in, with how many are watching and ready).
 - **Now playing**, while something plays.
-- **Jellyfin** and **Plex**: add a server, or see the ones you're signed in to.
+- **Media servers**: your Jellyfin and Plex servers in one place, to add one or sign out of it.
 - **Network shares**: play videos from a computer, NAS or router over SMB or FTP.
 - **Files on this device** (phones, tablets and desktop): open a video or add media folders.
-- **MyAnimeList**: sign in, or open the MyAnimeList screen.
+- **Anime lists**: MyAnimeList and AniList side by side, to sign in to either or open its list.
 
 Below them are your libraries, "Continue watching" for each server, and recently added videos. The Player tab
 (phones, tablets and desktop) brings back the player from any screen.
@@ -193,7 +193,7 @@ Remember room playlists).
 
 ### Jellyfin
 
-Choose **Jellyfin** on the home screen. Servers on your network are listed; otherwise type the address (for
+Choose **Media servers** on the home screen, then **Add Jellyfin server**. Servers on your network are listed; otherwise type the address (for
 example `http://192.168.1.10:8096`). Sign in with **Quick Connect** (enter the code in another Jellyfin app
 under your profile > Quick Connect) or with your user name and password.
 
@@ -203,9 +203,9 @@ the app asks before playing it anyway. Each answer holds until you close the app
 
 ### Plex
 
-Choose **Plex**, then go to `plex.tv/link` on your phone or computer and enter the code shown. Pick the server
+Choose **Media servers**, then **Add Plex server**, and go to `plex.tv/link` on your phone or computer and enter the code shown. Pick the server
 to use. You can add several Jellyfin and Plex servers; their libraries show side by side and searches cover
-all of them. **Settings > Media servers** adds or signs out of each one.
+all of them. **Media servers** (on Home, and in Settings) adds or signs out of each one.
 
 While you watch, the app tells your servers how far you got and marks a video watched at 90%. It never jumps
 to a server's saved position, because the room decides where everyone is. Settings > Report progress to your
@@ -344,10 +344,10 @@ server) and also supplies AniSkip IDs when MyAnimeList is not signed in.
 
 ### Signing in
 
-Choose the **MyAnimeList** card on the home screen. You sign in on MyAnimeList's own page: in your browser on
+Choose **Anime lists** on the home screen, then **MyAnimeList** (or **AniList**). You sign in on MyAnimeList's own page: in your browser on
 computers, or in a page inside the app on phones, tablets and TV (on a TV, the arrows move a pointer over the page
 and OK clicks where it is, which brings up the keyboard in a text field). YarmiplayTV never sees your password. Once
-you're signed in, the same card opens the **MyAnimeList screen**: your account, what's playing, your list
+you're signed in, the same entry opens the **MyAnimeList screen**: your account, what's playing, your list
 (watching, plan to watch, completed), the shows you matched by hand, the shows you don't track, and updates
 waiting to be sent.
 

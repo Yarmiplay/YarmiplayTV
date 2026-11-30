@@ -30,6 +30,8 @@ sealed interface Screen {
         override val key = "library"
     }
     data class Browse(val item: MediaItem) : Screen { override val key = "browse/${item.uniqueKey}" }
+    /** MyAnimeList and AniList side by side, where Home's one Anime lists card leads when both are available. */
+    data object AnimeLists : Screen { override val key = "anime-lists" }
     data object MalLogin : Screen { override val key = "mal-login" }
     /** MyAnimeList: the account, your list, matches and settings. */
     data object Mal : Screen { override val key = "mal" }

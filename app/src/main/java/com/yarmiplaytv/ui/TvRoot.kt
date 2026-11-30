@@ -36,6 +36,7 @@ import com.yarmiplaytv.ui.mal.AniListHubScreen
 import com.yarmiplaytv.ui.mal.AniListLoginScreen
 import com.yarmiplaytv.ui.mal.MalEntryScreen
 import com.yarmiplaytv.ui.mal.MalHubScreen
+import com.yarmiplaytv.ui.mal.AnimeListsScreen
 import com.yarmiplaytv.ui.mal.MalLoginScreen
 import com.yarmiplaytv.ui.mobile.MobileLocalFilesScreen
 import com.yarmiplaytv.ui.mobile.MobileTheme
@@ -87,6 +88,7 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                     Screen.LocalFiles -> SharedScreen { MobileLocalFilesScreen(container, nav) }
                     Screen.NetworkShares -> SharedScreen { NetworkSharesScreen(container, nav) }
                     Screen.Licenses -> LicensesScreen()
+                    Screen.AnimeLists -> AnimeListsScreen(container, nav)
                     Screen.MalLogin -> MalLoginScreen(container, nav)
                     Screen.Mal -> MalHubScreen(container, nav)
                     Screen.WhatsNew -> WhatsNewScreen(container)

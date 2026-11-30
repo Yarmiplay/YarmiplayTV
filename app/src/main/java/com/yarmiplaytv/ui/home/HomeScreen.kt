@@ -87,8 +87,6 @@ import com.yarmiplaytv.ui.shared.homeCards
 import com.yarmiplaytv.ui.shared.readyButtonLabel
 import com.yarmiplaytv.ui.shared.recentByServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
-import com.yarmiplaytv.ui.shared.serversDetail
-import com.yarmiplaytv.ui.shared.serversTitle
 import com.yarmiplaytv.ui.mobile.AppMark
 import com.yarmiplaytv.ui.mobile.UpdateProgressBar
 import com.yarmiplaytv.ui.shared.updatePercentLabel
@@ -372,7 +370,6 @@ private fun UpdateNotice(container: AppContainer, state: UpdateState, onDismiss:
     }
 }
 
-/** A home tile: what it is and how it stands, all of it shown (the text wraps rather than being cut off). */
 /**
  * A newer version in the store that installed the app (Google Play): OK opens its page in the store's app, where
  * Update is (its in-app update where the store app can't be opened), or not now.
@@ -403,8 +400,9 @@ private fun StoreUpdateNotice(container: AppContainer, store: StoreUpdates, onDi
     }
 }
 
+/** A home tile: what it is and how it stands, all of it shown (the text wraps rather than being cut off). */
 @Composable
-private fun StatusTile(icon: ImageVector, title: String, detail: String, dot: Color?, modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
+internal fun StatusTile(icon: ImageVector, title: String, detail: String, dot: Color?, modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
     TvTile(onClick = onClick, modifier = modifier.heightIn(min = 120.dp)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

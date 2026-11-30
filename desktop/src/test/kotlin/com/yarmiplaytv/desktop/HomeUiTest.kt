@@ -157,11 +157,10 @@ class HomeUiTest {
     private fun ComposeUiTest.assertHomeLabels() {
         listOf(
             "YarmiplayTV", "Home", "Player", "Library", "Room", "Settings", "Exit",
-            "Join a Syncplay room", "Connect Jellyfin", "Connect Plex", "Network shares", "Files on this device",
+            "Join a Syncplay room", "Media servers", "Network shares", "Files on this device",
         ).forEach { assertOneLine(it) }
         listOf(
-            "Browse your Jellyfin server",
-            "Browse your Plex server",
+            "Browse and play from your Jellyfin or Plex server",
             "Open a video or add media folders",
             "Play videos from a PC or NAS over SMB or FTP",
             "Rejoin Saturday anime night on syncplay.example-friends-server.net",
@@ -286,12 +285,17 @@ class HomeUiTest {
         onNodeWithTag("card_local").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("local_list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tab_Home").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_jellyfin").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("card_jellyfin").performClick()
+        // Jellyfin and Plex share the Media servers card, which opens their screen with an Add for each.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_servers").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("card_servers").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("servers").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("add_jellyfin").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("jellyfin_url").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tab_Home").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_plex").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("card_plex").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_servers").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("card_servers").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("servers").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("add_plex").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("plex_link").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tab_Home").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_network").fetchSemanticsNodes().isNotEmpty() }
