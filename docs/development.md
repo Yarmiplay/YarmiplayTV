@@ -155,6 +155,19 @@ adb shell am instrument -w -r com.yarmiplaytv.test/com.yarmiplaytv.YarmiplayTest
 - desktop tests on Windows, macOS and Ubuntu, building installers and installing/playing a clip with the `.deb` on Ubuntu;
 - uploads the sideload APK artifact, which `pages.yml` publishes on the download page.
 
+### Code graph
+
+[`codegraph/`](../codegraph/GRAPH_REPORT.md) is a generated knowledge graph of this repository: `graph.json` for tools and `GRAPH_REPORT.md` for the summary. [`.github/workflows/code-graph.yml`](../.github/workflows/code-graph.yml) rebuilds it from the released commit after a successful `Release` run (and from a manual run) and commits it to `main`. That workflow is separate from `release.yml`, so a graph failure cannot fail or delay the release, the Play upload, or the download page. The bot commit message includes `[skip ci]`, and `build.yml` ignores `codegraph/**`, so the update does not start another app build.
+
+The package is the official PyPI project `graphifyy`, pinned to an exact version with hashes in [scripts/graphify-requirements.txt](../scripts/graphify-requirements.txt). Extraction is local tree-sitter only (`--code-only`, `cluster-only --no-label`, `GRAPHIFY_BACKEND=none`). It needs no token and does not call a model. Community labels stay numbered. The HTML view is not committed.
+
+```powershell
+python -m pip install --require-hashes -r scripts/graphify-requirements.txt
+./scripts/update-codegraph.sh
+```
+
+Python 3.12 matches CI. Agents should treat the graph as a map and confirm every edge against the source before relying on it. A call edge is not a proof of argument types or of runtime behavior, and the file can lag the working tree until the next rebuild.
+
 ### Testing sync locally
 
 ```powershell

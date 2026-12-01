@@ -1,0 +1,88 @@
+name: Code graph
+
+# After a successful Release, or when run by hand, rebuild codegraph/ from that commit
+# with the pinned graphifyy package and push the graph to main.
+# This is a separate workflow so a failure here cannot fail, block, or delay Release,
+# the Play upload, or the download page. The bot commit says [skip ci], and Build
+# ignores codegraph/**, so the push does not start another release or app build.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, tag, or branch to read. Empty uses the ref you run this from. The graph is always committed to main.
+        type: string
+        required: false
+        default: ""
+
+# Pushing the graph is the only thing this workflow is allowed to do.
+permissions:
+  contents: write
+
+concurrency:
+  group: code-graph
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_run'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned graphifyy package
+        run: python -m pip install --require-hashes -r scripts/graphify-requirements.txt
+
+      - name: Generate the code graph
+        run: bash scripts/update-codegraph.sh
+
+      # The graph was built from the checked-out ref. The commit lands on the
+      # latest main, and a push that loses a race is rebuilt on the new main
+      # with the same generated files (no force-push).
+      - name: Commit the graph to main
+        run: |
+          set -euo pipefail
+          saved=$(mktemp -d)
+          cp -a codegraph "$saved/codegraph"
+          version=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
+          sha=$(git rev-parse HEAD)
+          message=$(printf 'Update code graph for %s [skip ci]\n\nGenerated from %s with the pinned graphifyy package (tree-sitter only).\n' "$version" "$sha")
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -f -B graph-bot origin/main
+            rm -rf codegraph
+            cp -a "$saved/codegraph" codegraph
+            git add codegraph
+            if git diff --cached --quiet; then
+              echo "Code graph on main already matches."
+              exit 0
+            fi
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "$message"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push to main was rejected (attempt ${attempt}); retrying."
+            sleep $((attempt * 2))
+          done
+          echo "::error::Could not push the code graph to main"
+          exit 1

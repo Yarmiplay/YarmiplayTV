@@ -32,6 +32,8 @@ Packages from the download page check for updates automatically (verifying SHA-2
 
 See **[docs/development.md](docs/development.md)** for the module layout, building and running from source, Android/TV emulators, running unit/integration/instrumented tests, CI, the download site, and publishing releases to Google Play, Microsoft Store, winget, and Linux stores.
 
+A generated code graph of this repository lives in [`codegraph/`](codegraph/GRAPH_REPORT.md) (`graph.json` and `GRAPH_REPORT.md`). It is a tree-sitter map, regenerated and committed after every successful release. Rebuild it locally with `scripts/update-codegraph.sh` after `python -m pip install --require-hashes -r scripts/graphify-requirements.txt`. Treat the graph as a map and confirm any edge against the source before relying on it.
+
 ## Privacy
 
 See the [privacy policy](docs/privacy.md). YarmiplayTV connects only to the Syncplay, Jellyfin, Plex, and optional tracker/subtitle services you configure, plus a version check on startup (which carries no user information and can be turned off in Settings; Play and Store builds use their store instead).

@@ -1,0 +1,2 @@
+# The generated graph is output, not source. Re-indexing it would add a community of itself.
+codegraph/
