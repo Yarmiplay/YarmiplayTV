@@ -4,7 +4,7 @@ A [Syncplay](https://syncplay.pl/) client for Android TV / Google TV, phones, ta
 
 New to YarmiplayTV? Read the [user manual](https://tv.yarmiplay.com/manual/) or check the [patch notes](https://tv.yarmiplay.com/changelog/).
 
-![Tablet: room, shared playlist and chat](docs/screenshots/tablet-room.png)
+![Desktop: room, shared playlist and chat](docs/screenshots/desktop-room.png)
 
 ## Features
 
