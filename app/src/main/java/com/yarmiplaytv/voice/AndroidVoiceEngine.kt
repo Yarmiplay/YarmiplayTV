@@ -78,7 +78,7 @@ class AndroidVoiceEngine(
     @Volatile private var autoGainControlPref = true
     @Volatile private var aiNoiseSuppressionPref = true
     @Volatile private var preferredBitrateBps = VoiceMediaSession.MAX_VOICE_BITRATE
-    @Volatile private var preferredStereoMode = false
+    @Volatile private var preferredStereoMode = true
 
     private val chainLock = Any()
     private var deepFilterNet: DeepFilterNetProcessor? = null

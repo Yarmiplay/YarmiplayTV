@@ -104,7 +104,9 @@ class DesktopVoiceEngineTest {
         assertEquals(NsBackend.DEEPFILTERNET, dfnOnlyChain.ns)
         assertEquals("voice chain: AEC=none AGC=none NS=deepfilternet", dfnOnlyChain.logLine())
 
-        // Higher quality options: bitrate up to 128 kbps and stereo.
+        // Higher quality options: bitrate up to 128 kbps and stereo (on by default).
+        assertEquals(2, engine.discordAudioConfig().channels)
+        engine.setPreferredStereo(false)
         assertEquals(1, engine.discordAudioConfig().channels)
         engine.setPreferredBitrate(128_000)
         engine.setPreferredStereo(true)

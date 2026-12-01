@@ -54,9 +54,9 @@ class VoiceMediaSession(
      */
     @Volatile private var agcStageActive = false
     private var preferredBitrate = MAX_VOICE_BITRATE
-    private var preferredStereo = false
+    private var preferredStereo = true
     /** Speaker layout for the mono mix: 2 duplicates it into interleaved stereo. */
-    @Volatile private var outputChannels = DISCORD_CHANNELS
+    @Volatile private var outputChannels = DISCORD_STEREO_CHANNELS
     private var connectedSeat: VoiceMediaParams? = null
     private var speechThreshold = LEGACY_SPEECH_RMS
     private var inputGain = 1f
@@ -877,7 +877,7 @@ class VoiceMediaSession(
             if (seat.isDiscordLobby) DISCORD_CLOCK else seat.clockRate
 
         fun opusChannels(seat: VoiceMediaParams): Int =
-            opusChannels(seat, preferredStereo = false)
+            opusChannels(seat, preferredStereo = true)
 
         /**
          * Discord lobby uses stereo when requested and the negotiated bitrate is at least 32 kbps.

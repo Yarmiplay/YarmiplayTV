@@ -212,6 +212,17 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun `voiceStereo defaults on and persists`() {
+        runBlocking {
+            assertTrue(store.current().voiceStereo)
+            store.saveVoiceStereo(false)
+        }
+        awaitTrue("stereo off") { runBlocking { !store.current().voiceStereo } }
+        runBlocking { store.saveVoiceStereo(true) }
+        awaitTrue("stereo on") { runBlocking { store.current().voiceStereo } }
+    }
+
+    @Test
     fun `joining empty room waits for others and does not connect voice`() {
         onMain { sync.setTestRoom(roomWithVoice()) }
         awaitTrue("ui shown") { voice.ui.value.showUi }
