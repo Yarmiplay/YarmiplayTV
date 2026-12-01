@@ -79,6 +79,8 @@ import com.yarmiplaytv.syncplay.SyncSettings
 import com.yarmiplaytv.syncplay.UnpauseMode
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.ANIME_LISTS_DISCLAIMER
+import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.CHAT_ON_VIDEO_NOTE
 import com.yarmiplaytv.ui.shared.DETECT_ANY_NETWORK_SUBTITLE
 import com.yarmiplaytv.ui.shared.DETECT_ANY_NETWORK_TITLE
@@ -231,9 +233,16 @@ private fun ExitAppRow(container: AppContainer, modifier: Modifier = Modifier) {
  * the category list it came from. Settings that change a value in place stay plain rows.
  */
 @Composable
-private fun MenuCard(title: String, detail: String?, modifier: Modifier = Modifier, external: Boolean = false, onClick: () -> Unit) {
+private fun MenuCard(
+    title: String,
+    detail: String?,
+    modifier: Modifier = Modifier,
+    external: Boolean = false,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
     HomeCard(
-        null,
+        icon,
         title,
         detail,
         onClick,
@@ -375,6 +384,12 @@ private fun MediaSettings(container: AppContainer, nav: Navigator) {
 private fun AnimeListSettings(container: AppContainer, nav: Navigator) {
     if (container.mal.client.configured) MalSettings(container, nav)
     if (container.anilist.client.configured) AniListSettings(container, nav)
+    Text(
+        ANIME_LISTS_DISCLAIMER,
+        color = AppColors.TextDim,
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -382,12 +397,13 @@ private fun MalSettings(container: AppContainer, nav: Navigator) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val account = settings.mal
     if (account == null) {
-        MenuCard("MyAnimeList account", "Sign in to update your list as you watch", Modifier.testTag("settings_mal_sign_in")) { nav.push(Screen.MalLogin) }
+        MenuCard("MyAnimeList account", "Sign in to update your list as you watch", Modifier.testTag("settings_mal_sign_in"), icon = AnimeListIcons.MyAnimeList) { nav.push(Screen.MalLogin) }
     } else {
         MenuCard(
             "MyAnimeList",
             "Signed in as ${account.userName} · your list, list updates and matched shows",
             Modifier.testTag("settings_mal_account"),
+            icon = AnimeListIcons.MyAnimeList,
         ) { nav.push(Screen.Mal) }
     }
     Text(MAL_ATTRIBUTION, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -398,12 +414,13 @@ private fun AniListSettings(container: AppContainer, nav: Navigator) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val account = settings.anilist
     if (account == null) {
-        MenuCard("AniList account", "Sign in to update your AniList as you watch", Modifier.testTag("settings_anilist_sign_in")) { nav.push(Screen.AniListLogin) }
+        MenuCard("AniList account", "Sign in to update your AniList as you watch", Modifier.testTag("settings_anilist_sign_in"), icon = AnimeListIcons.AniList) { nav.push(Screen.AniListLogin) }
     } else {
         MenuCard(
             "AniList",
             "Signed in as ${account.userName} · your list, list updates and matched shows",
             Modifier.testTag("settings_anilist_account"),
+            icon = AnimeListIcons.AniList,
         ) { nav.push(Screen.AniList) }
     }
     Text("Connects directly to AniList (graphql.anilist.co).", color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -1051,6 +1068,12 @@ private fun AboutSettings(container: AppContainer, nav: Navigator) {
     }
     MenuCard("Open-source licenses", "mpv, FFmpeg and the other parts this app is built on") { nav.push(Screen.Licenses) }
     MenuCard("Exit YarmiplayTV", "Close the app and stop background playback", Modifier.testTag("about_exit_app")) { container.exitApp() }
+    Text(
+        ANIME_LISTS_DISCLAIMER,
+        color = AppColors.TextDim,
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 /**

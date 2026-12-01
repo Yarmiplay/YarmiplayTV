@@ -931,8 +931,8 @@
         {:else if panel === "mal"}
           {#if mal.client.configured && anilist.client.configured}
             <div class="tracker-tabs">
-              <button class:on={trackerTab === "mal"} onclick={() => (trackerTab = "mal")}>MyAnimeList</button>
-              <button class:on={trackerTab === "anilist"} onclick={() => (trackerTab = "anilist")}>AniList</button>
+              <button class:on={trackerTab === "mal"} onclick={() => (trackerTab = "mal")}><Icon name="myanimelist" size={16} />MyAnimeList</button>
+              <button class:on={trackerTab === "anilist"} onclick={() => (trackerTab = "anilist")}><Icon name="anilist" size={16} />AniList</button>
             </div>
           {/if}
           {#if trackerTab === "anilist" && anilist.client.configured}
@@ -1084,6 +1084,10 @@
   }
   .tracker-tabs button {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     border: 0;
     border-radius: 8px;
     padding: 8px 12px;

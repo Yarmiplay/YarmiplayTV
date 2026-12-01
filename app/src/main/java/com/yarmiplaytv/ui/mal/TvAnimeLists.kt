@@ -22,6 +22,7 @@ import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.ui.home.StatusTile
 import com.yarmiplaytv.ui.nav.Navigator
+import com.yarmiplaytv.ui.shared.ANIME_LISTS_DISCLAIMER
 import com.yarmiplaytv.ui.shared.animeListCards
 import com.yarmiplaytv.ui.theme.AppColors
 
@@ -49,5 +50,6 @@ fun AnimeListsScreen(container: AppContainer, nav: Navigator) {
                 )
             }
         }
+        Text(ANIME_LISTS_DISCLAIMER, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
     }
 }

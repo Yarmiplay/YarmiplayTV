@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Movie
@@ -63,6 +62,7 @@ import com.yarmiplaytv.ui.browse.serverNameOf
 import com.yarmiplaytv.ui.browse.subtitleFor
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.malInfo
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
@@ -163,10 +163,10 @@ fun MobileBrowseScreen(container: AppContainer, nav: Navigator, parent: MediaIte
                 }
             }
             if (container.mal.client.configured && parent.malInfo() != null) {
-                IconButton(onClick = { nav.push(Screen.MalEntry(parent)) }, Modifier.testTag("browse_mal")) { Icon(Icons.Filled.Bookmarks, contentDescription = "MyAnimeList") }
+                IconButton(onClick = { nav.push(Screen.MalEntry(parent)) }, Modifier.testTag("browse_mal")) { Icon(AnimeListIcons.MyAnimeList, contentDescription = "MyAnimeList") }
             }
             if (container.anilist.client.configured && parent.malInfo() != null) {
-                TextButton(onClick = { nav.push(Screen.AniListEntry(parent)) }, Modifier.testTag("browse_anilist")) { Text("AniList") }
+                IconButton(onClick = { nav.push(Screen.AniListEntry(parent)) }, Modifier.testTag("browse_anilist")) { Icon(AnimeListIcons.AniList, contentDescription = "AniList") }
             }
             IconButton(onClick = { nav.push(Screen.Search()) }) { Icon(Icons.Filled.Search, contentDescription = "Search") }
         }
@@ -267,7 +267,7 @@ fun MobileItemActionsSheet(container: AppContainer, item: MediaItem, onDismiss: 
             }
             if (onMal != null && container.mal.client.configured && item.malInfo() != null) {
                 OutlinedButton({ onDismiss(); onMal() }, Modifier.fillMaxWidth().testTag("action_mal")) {
-                    Icon(Icons.Filled.Bookmarks, contentDescription = null); Text("  MyAnimeList…")
+                    Icon(AnimeListIcons.MyAnimeList, contentDescription = null); Text("  MyAnimeList…")
                 }
             }
         }

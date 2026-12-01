@@ -129,7 +129,8 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
             val signedIn = trackers.filter { it.dot != null }
             add(
                 HomeCard(
-                    HomeCardKind.ANIME, Icons.Filled.Bookmarks,
+                    HomeCardKind.ANIME,
+                    if (trackers.size == 1) trackers.single().icon else Icons.Filled.Bookmarks,
                     if (trackers.size == 1) trackers.single().title else "Anime lists",
                     when {
                         trackers.size == 1 -> trackers.single().detail
@@ -166,7 +167,7 @@ fun animeListCards(container: AppContainer, nav: Navigator, tv: Boolean): List<H
             val user = settings.mal?.userName
             add(
                 HomeCard(
-                    HomeCardKind.MAL, Icons.Filled.Bookmarks, "MyAnimeList", detail(user),
+                    HomeCardKind.MAL, AnimeListIcons.MyAnimeList, "MyAnimeList", detail(user),
                     if (user != null) AppColors.Ready else null,
                     { nav.push(if (user == null) Screen.MalLogin else Screen.Mal) },
                 ),
@@ -176,7 +177,7 @@ fun animeListCards(container: AppContainer, nav: Navigator, tv: Boolean): List<H
             val user = settings.anilist?.userName
             add(
                 HomeCard(
-                    HomeCardKind.ANILIST, Icons.Filled.Bookmarks, "AniList", detail(user),
+                    HomeCardKind.ANILIST, AnimeListIcons.AniList, "AniList", detail(user),
                     if (user != null) AppColors.Ready else null,
                     { nav.push(if (user == null) Screen.AniListLogin else Screen.AniList) },
                 ),

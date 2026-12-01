@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.4.1" date="2026-12-01">
+      <description>
+        <p>MyAnimeList and AniList now use their own recognizable icons across Browse, Anime lists, Settings, and the player tracker switcher on TV, phones, tablets, desktop, and the web, alongside a trademark and non-affiliation disclaimer.</p>
+      </description>
+    </release>
     <release version="3.4.0" date="2026-12-01">
       <description>
         <p>Windows: the "certificate can't be verified" prompt appears again for HTTPS streams with untrusted, expired, revoked or mismatched certificates. Since 3.3.2, the slim Windows libmpv uses FFmpeg with Schannel rather than libcurl, and its certificate errors were not recognized, so those streams failed with a generic open error instead of asking to play anyway.</p>

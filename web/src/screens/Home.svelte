@@ -50,8 +50,8 @@
   $effect(() => anilist.settingsStore.subscribe((s) => (anilistUser = s.account?.userName ?? null)));
   const trackers = $derived(
     [
-      malClient.configured ? { name: "MyAnimeList", href: "#/mal", user: malUser } : null,
-      anilist.client.configured ? { name: "AniList", href: "#/anilist", user: anilistUser } : null,
+      malClient.configured ? { name: "MyAnimeList", href: "#/mal", icon: "myanimelist" as const, user: malUser } : null,
+      anilist.client.configured ? { name: "AniList", href: "#/anilist", icon: "anilist" as const, user: anilistUser } : null,
     ].filter((t) => t !== null),
   );
   const signedInTrackers = $derived(trackers.filter((t) => t.user));
@@ -142,7 +142,7 @@
 
     {#if trackers.length}
       <button class="card tile" onclick={() => go(trackers.length === 1 ? trackers[0].href : "#/anime")}>
-        <span class="tile-icon"><Icon name="bookmarks" size={22} /></span>
+        <span class="tile-icon"><Icon name={trackers.length === 1 ? trackers[0].icon : "bookmarks"} size={22} /></span>
         <span class="label">{trackers.length === 1 ? trackers[0].name : "Anime lists"}</span>
         <span class="dim">
           {#if signedInTrackers.length}

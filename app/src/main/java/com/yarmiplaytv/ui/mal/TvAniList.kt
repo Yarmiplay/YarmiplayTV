@@ -50,6 +50,7 @@ import com.yarmiplaytv.ui.mobile.ANILIST_PRIVACY_NOTE
 import com.yarmiplaytv.ui.mobile.MalSignInPage
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.PRIVACY_POLICY_URL
 import com.yarmiplaytv.ui.shared.malInfo
 import com.yarmiplaytv.ui.theme.AppColors
@@ -261,8 +262,8 @@ fun TrackerPanel(container: AppContainer, focus: FocusRequester) {
     if (malOn && alOn) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton("MyAnimeList", { useAniList = false }, primary = !useAniList)
-                ActionButton("AniList", { useAniList = true }, primary = useAniList)
+                ActionButton("MyAnimeList", { useAniList = false }, icon = AnimeListIcons.MyAnimeList, primary = !useAniList)
+                ActionButton("AniList", { useAniList = true }, icon = AnimeListIcons.AniList, primary = useAniList)
             }
             Box(Modifier.weight(1f)) {
                 if (useAniList) {

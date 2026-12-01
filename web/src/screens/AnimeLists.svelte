@@ -9,8 +9,8 @@
   $effect(() => anilist.settingsStore.subscribe((s) => (anilistUser = s.account?.userName ?? null)));
   const lists = $derived(
     [
-      malClient.configured ? { name: "MyAnimeList", href: "#/mal", user: malUser } : null,
-      anilist.client.configured ? { name: "AniList", href: "#/anilist", user: anilistUser } : null,
+      malClient.configured ? { name: "MyAnimeList", href: "#/mal", icon: "myanimelist" as const, user: malUser } : null,
+      anilist.client.configured ? { name: "AniList", href: "#/anilist", icon: "anilist" as const, user: anilistUser } : null,
     ].filter((t) => t !== null),
   );
 </script>
@@ -21,7 +21,7 @@
   <div class="lists">
     {#each lists as l (l.name)}
       <a class="card tile" href={l.href}>
-        <span class="tile-icon"><Icon name="bookmarks" size={22} /></span>
+        <span class="tile-icon"><Icon name={l.icon} size={22} /></span>
         <span class="text">
           <span class="label">{l.name}{#if l.user}<span class="dot" aria-label="Signed in"></span>{/if}</span>
           <span class="dim">{l.user ? `Signed in as ${l.user} · your list follows what you watch` : "Keep your anime list up to date as you watch"}</span>
@@ -30,6 +30,9 @@
       </a>
     {/each}
   </div>
+  <p class="dim small">
+    MyAnimeList and AniList are trademarks of their respective owners. This application is not affiliated with or endorsed by either service.
+  </p>
 </main>
 
 <style>
@@ -92,5 +95,8 @@
   }
   .dim {
     overflow-wrap: anywhere;
+  }
+  .small {
+    font-size: 13px;
   }
 </style>

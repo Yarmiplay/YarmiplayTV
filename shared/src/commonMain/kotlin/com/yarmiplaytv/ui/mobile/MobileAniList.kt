@@ -68,6 +68,7 @@ import com.yarmiplaytv.tracking.AniListState
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.shared.PRIVACY_POLICY_URL
+import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.malInfo
 import com.yarmiplaytv.ui.theme.AppColors
 import kotlinx.coroutines.launch
@@ -619,12 +620,14 @@ fun TrackerPanelContent(
                 selected = !useAniList,
                 onClick = { useAniList = false },
                 label = { Text("MyAnimeList") },
+                leadingIcon = { Icon(AnimeListIcons.MyAnimeList, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tracker_tab_mal"),
             )
             FilterChip(
                 selected = useAniList,
                 onClick = { useAniList = true },
                 label = { Text("AniList") },
+                leadingIcon = { Icon(AnimeListIcons.AniList, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tracker_tab_anilist"),
             )
         }

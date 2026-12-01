@@ -72,6 +72,7 @@ import com.yarmiplaytv.ui.shared.DETECT_ANY_NETWORK_SUBTITLE
 import com.yarmiplaytv.ui.shared.DETECT_ANY_NETWORK_TITLE
 import com.yarmiplaytv.ui.shared.DETECT_SKIPS_SUBTITLE
 import com.yarmiplaytv.ui.shared.DETECT_SKIPS_TITLE
+import com.yarmiplaytv.ui.shared.ANIME_LISTS_DISCLAIMER
 import com.yarmiplaytv.ui.shared.MAL_ATTRIBUTION
 import com.yarmiplaytv.ui.shared.SKIP_ALONE_SUBTITLE
 import com.yarmiplaytv.ui.shared.SKIP_ALONE_TITLE
@@ -459,6 +460,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     }
                     Text("Connects directly to AniList (graphql.anilist.co).", color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                 }
+                Text(ANIME_LISTS_DISCLAIMER, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                     }
                     TvSettingsCategory.PLAYBACK -> {
                 ToggleRow("Hardware decoding", pb.hardwareDecoding, { savePlayback(pb.copy(hardwareDecoding = !pb.hardwareDecoding)) }, subtitle = "MediaCodec with software fallback. Takes effect after restarting the app")
@@ -557,6 +559,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     ValueRow(link.title, shortUrl(link.url), { qr = link }, Modifier.testTag(link.tag), subtitle = link.subtitle)
                 }
                 ValueRow("Open-source licenses", "View", { nav.push(Screen.Licenses) }, subtitle = "mpv, FFmpeg and the other parts this app is built on")
+                Text(ANIME_LISTS_DISCLAIMER, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

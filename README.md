@@ -39,3 +39,5 @@ See the [privacy policy](docs/privacy.md). YarmiplayTV connects only to the Sync
 ## License
 
 The code in this repository is licensed under Apache 2.0 (same as Syncplay). The Android and Windows packages bundle GPL builds of `libmpv`/`FFmpeg` (`--enable-gpl --enable-version3`), so those combined packages are distributed under GPL 3.0, with this repository as their corresponding source. All bundled components are listed under **Settings > Open-source licenses** (`shared/.../ui/shared/Licenses.kt`).
+
+MyAnimeList and AniList are trademarks of their respective owners. This application is not affiliated with or endorsed by either service.

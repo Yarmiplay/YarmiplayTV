@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.ui.nav.Navigator
+import com.yarmiplaytv.ui.shared.ANIME_LISTS_DISCLAIMER
 import com.yarmiplaytv.ui.shared.HomeCard as HomeCardModel
 import com.yarmiplaytv.ui.shared.animeListCards
 import com.yarmiplaytv.ui.theme.AppColors
@@ -63,6 +64,12 @@ fun MobileAnimeListsScreen(container: AppContainer, nav: Navigator) {
                     }
                 }
             }.toTypedArray(), equalHeight = true)
+            Text(
+                ANIME_LISTS_DISCLAIMER,
+                color = AppColors.TextDim,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
         }
     }
 }

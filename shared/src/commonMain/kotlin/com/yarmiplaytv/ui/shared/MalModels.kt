@@ -33,8 +33,13 @@ const val MAL_PRIVACY_NOTE =
         "the sign-in tokens, your user name and picture, the shows you matched, and updates waiting to be sent. " +
         "Your list updates go only to MyAnimeList, and signing out deletes all of it."
 
-/** Plain-text attribution for MyAnimeList content (no logo, no claim of endorsement). */
+/** Plain-text attribution for MyAnimeList content. */
 const val MAL_ATTRIBUTION = "Data from MyAnimeList"
+
+/** Required trademark and non-affiliation notice for MyAnimeList and AniList. */
+const val ANIME_LISTS_DISCLAIMER =
+    "MyAnimeList and AniList are trademarks of their respective owners. " +
+        "This application is not affiliated with or endorsed by either service."
 
 /**
  * Signing in to MyAnimeList with OAuth: in the browser with a loopback callback on desktop, or in a web view that

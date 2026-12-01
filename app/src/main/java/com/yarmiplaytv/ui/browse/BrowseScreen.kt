@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Movie
@@ -69,6 +68,7 @@ import com.yarmiplaytv.ui.components.PosterCard
 import com.yarmiplaytv.ui.components.TvTextField
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.malInfo
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
@@ -306,11 +306,11 @@ fun BrowseScreen(container: AppContainer, nav: Navigator, parent: MediaItem) {
                 Spacer(Modifier.width(12.dp))
             }
             if (container.mal.client.configured && parent.malInfo() != null) {
-                ActionButton("MyAnimeList", { nav.push(Screen.MalEntry(parent)) }, icon = Icons.Filled.Bookmarks)
+                ActionButton("MyAnimeList", { nav.push(Screen.MalEntry(parent)) }, icon = AnimeListIcons.MyAnimeList)
                 Spacer(Modifier.width(12.dp))
             }
             if (container.anilist.client.configured && parent.malInfo() != null) {
-                ActionButton("AniList", { nav.push(Screen.AniListEntry(parent)) }, icon = Icons.Filled.Bookmarks)
+                ActionButton("AniList", { nav.push(Screen.AniListEntry(parent)) }, icon = AnimeListIcons.AniList)
                 Spacer(Modifier.width(12.dp))
             }
             ActionButton("Search", { nav.push(Screen.Search()) }, icon = Icons.Filled.Search)
@@ -443,7 +443,7 @@ fun ItemActionsDialog(container: AppContainer, item: MediaItem, onDismiss: () ->
                         Text("Join a Syncplay room to watch together.", color = AppColors.TextDim)
                     }
                     if (onMal != null && container.mal.client.configured && item.malInfo() != null) {
-                        ActionButton("MyAnimeList…", { onDismiss(); onMal() }, Modifier.fillMaxWidth(), icon = Icons.Filled.Bookmarks)
+                        ActionButton("MyAnimeList…", { onDismiss(); onMal() }, Modifier.fillMaxWidth(), icon = AnimeListIcons.MyAnimeList)
                     }
                 }
             }

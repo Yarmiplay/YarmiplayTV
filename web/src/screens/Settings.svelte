@@ -374,10 +374,13 @@
         <div class="card group">
           <p>Keep your MyAnimeList and AniList lists up to date as you watch: use either or both.</p>
           <div class="row">
-            <a class="button quiet" href="#/mal"><Icon name="bookmarks" size={18} />MyAnimeList</a>
-            <a class="button quiet" href="#/anilist"><Icon name="bookmarks" size={18} />AniList</a>
+            <a class="button quiet" href="#/mal"><Icon name="myanimelist" size={18} />MyAnimeList</a>
+            <a class="button quiet" href="#/anilist"><Icon name="anilist" size={18} />AniList</a>
           </div>
           <p class="dim small">AniList connects directly from your browser.</p>
+          <p class="dim small">
+            MyAnimeList and AniList are trademarks of their respective owners. This application is not affiliated with or endorsed by either service.
+          </p>
         </div>
       {:else if shown === "whatsnew"}
         <h2>What's new</h2>
@@ -409,6 +412,9 @@
           {/each}
           <p class="dim small">
             Plays video with FFmpeg (libav.js, LGPL) and draws subtitles with libass (JASSUB, MIT).
+          </p>
+          <p class="dim small">
+            MyAnimeList and AniList are trademarks of their respective owners. This application is not affiliated with or endorsed by either service.
           </p>
         </div>
       {/if}
