@@ -1,6 +1,9 @@
 package com.yarmiplaytv.player.desktop
 
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
 import com.yarmiplaytv.player.PlayerEvent
+import com.yarmiplaytv.player.StreamTls
 import com.yarmiplaytv.player.TrackType
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -21,7 +24,12 @@ import org.junit.Before
 import org.junit.Test
 import java.awt.image.BufferedImage
 import java.io.File
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.security.KeyStore
 import javax.imageio.ImageIO
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
 import kotlin.math.abs
 
 /** Real libmpv on the test clip; needs libmpv and a display (set YARMIPLAYTV_SKIP_MPV_TESTS=1 to skip). */
@@ -43,10 +51,50 @@ class DesktopMpvPlayerTest {
     }
 
     /** Loads [url] and returns the first event of type [T] (subscribed before loading, so it can't be missed). */
-    private suspend inline fun <reified T : PlayerEvent> loadAndAwait(url: String, paused: Boolean = true): T = coroutineScope {
+    private suspend inline fun <reified T : PlayerEvent> loadAndAwait(
+        url: String,
+        paused: Boolean = true,
+        timeoutMs: Long = 10_000,
+    ): T = coroutineScope {
         val event = async(start = CoroutineStart.UNDISPATCHED) { player.events.filterIsInstance<T>().first() }
         player.load(url, startPaused = paused)
-        withTimeout(10_000) { event.await() }
+        withTimeout(timeoutMs) { event.await() }
+    }
+
+    /**
+     * A server with a self-signed certificate fails with [PlayerEvent.EndFile.untrustedHost] set so the app can ask
+     * before playing anyway, and once allowed opens and decodes the stream. Runs offline against a local HTTPS server.
+     */
+    @Test
+    fun untrustedLocalCertificateNamesItsHostAndPlaysOnceAllowed() = runBlocking {
+        val dir = Files.createTempDirectory("yarmiplaytv-tls").toFile()
+        val server = startSelfSignedClipServer(dir, clip)
+        try {
+            val url = "https://127.0.0.1:${server.address.port}/clip.mp4"
+            val ended = loadAndAwait<PlayerEvent.EndFile>(url)
+            assertEquals(ended.error, "127.0.0.1", ended.untrustedHost)
+            assertEquals("127.0.0.1's certificate can't be verified", ended.error)
+
+            StreamTls.allowUnverified("127.0.0.1")
+            val loaded = loadAndAwait<PlayerEvent.FileLoaded>(url)
+            assertTrue("duration ${loaded.duration}", loaded.duration > 1.0)
+        } finally {
+            server.stop(0)
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * A server whose certificate this libmpv's TLS refuses is named, so the app can ask before playing it anyway.
+     * Needs the internet (badssl.com), so it runs only with YARMIPLAYTV_NETWORK_TESTS=1.
+     */
+    @Test
+    fun anUntrustedCertificateNamesItsHost() = runBlocking {
+        assumeTrue("network tests skipped", System.getenv("YARMIPLAYTV_NETWORK_TESTS") == "1")
+        for (host in listOf("self-signed.badssl.com", "expired.badssl.com", "wrong.host.badssl.com")) {
+            val ended = loadAndAwait<PlayerEvent.EndFile>("https://$host/", timeoutMs = 20_000)
+            assertEquals(ended.error, host, ended.untrustedHost)
+        }
     }
 
     @Test
@@ -204,5 +252,46 @@ class DesktopMpvPlayerTest {
         withTimeout(2_000) { player.muted.first { !it } }
         withTimeout(2_000) { player.volume.first { abs(it - 65.0) < 0.01 } }
         Unit
+    }
+
+    /** A loopback HTTPS server with a fresh self-signed certificate (via JDK keytool) serving [media]. */
+    private fun startSelfSignedClipServer(dir: File, media: File): HttpsServer {
+        val pass = "testpass"
+        val storeFile = File(dir, "self-signed.p12")
+        val keytool = File(System.getProperty("java.home"), "bin/keytool").path
+        val proc = ProcessBuilder(
+            keytool, "-genkeypair", "-alias", "server", "-keyalg", "EC", "-groupname", "secp256r1",
+            "-dname", "CN=127.0.0.1", "-ext", "SAN=ip:127.0.0.1", "-ext", "EKU=serverAuth",
+            "-validity", "2", "-storetype", "PKCS12", "-storepass", pass, "-keypass", pass,
+            "-keystore", storeFile.path,
+        ).redirectErrorStream(true).start()
+        val out = proc.inputStream.bufferedReader().readText()
+        check(proc.waitFor() == 0) { "keytool failed: $out" }
+
+        val ks = KeyStore.getInstance("PKCS12").apply { storeFile.inputStream().use { load(it, pass.toCharArray()) } }
+        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks, pass.toCharArray()) }
+        val ssl = SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, null) }
+        val bytes = media.readBytes()
+        return HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            httpsConfigurator = HttpsConfigurator(ssl)
+            createContext("/clip.mp4") { ex ->
+                ex.responseHeaders.add("Content-Type", "video/mp4")
+                ex.responseHeaders.add("Accept-Ranges", "bytes")
+                val range = ex.requestHeaders.getFirst("Range")
+                if (range != null && range.startsWith("bytes=")) {
+                    val parts = range.removePrefix("bytes=").split("-")
+                    val start = parts[0].toInt()
+                    val end = parts.getOrNull(1)?.takeIf { it.isNotEmpty() }?.toInt()?.coerceAtMost(bytes.lastIndex) ?: bytes.lastIndex
+                    val len = end - start + 1
+                    ex.responseHeaders.add("Content-Range", "bytes $start-$end/${bytes.size}")
+                    ex.sendResponseHeaders(206, len.toLong())
+                    ex.responseBody.use { it.write(bytes, start, len) }
+                } else {
+                    ex.sendResponseHeaders(200, bytes.size.toLong())
+                    ex.responseBody.use { it.write(bytes) }
+                }
+            }
+            start()
+        }
     }
 }

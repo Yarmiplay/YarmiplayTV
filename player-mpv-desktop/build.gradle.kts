@@ -59,6 +59,7 @@ tasks.test {
     systemProperty("yarmiplaytv.testClip", testClip)
     // The integration tests need a display and libmpv; set YARMIPLAYTV_SKIP_MPV_TESTS=1 to skip them.
     environment("YARMIPLAYTV_SKIP_MPV_TESTS", System.getenv("YARMIPLAYTV_SKIP_MPV_TESTS") ?: "")
+    environment("YARMIPLAYTV_NETWORK_TESTS", System.getenv("YARMIPLAYTV_NETWORK_TESTS") ?: "")
     testLogging {
         events("passed", "skipped", "failed")
         showStandardStreams = true

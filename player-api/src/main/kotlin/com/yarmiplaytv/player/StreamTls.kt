@@ -32,8 +32,8 @@ object StreamTls {
     }
 
     /**
-     * A player log line saying the server's certificate failed the check: mpv's libcurl stream (Windows build),
-     * FFmpeg with mbedTLS (Android), GnuTLS or OpenSSL (Linux and macOS libmpv).
+     * A player log line saying the server's certificate failed the check: FFmpeg with Windows' Schannel (the bundled
+     * Windows libmpv), mbedTLS (Android), GnuTLS or OpenSSL (Linux and macOS libmpv), or mpv's libcurl stream.
      */
     fun isCertificateFailure(line: String): Boolean {
         val l = line.lowercase()
@@ -63,6 +63,25 @@ object StreamTls {
         "certificate's owner does not match hostname",
         // FFmpeg + OpenSSL ("error:0A000086:SSL routines::certificate verify failed").
         "certificate verify failed",
+        // FFmpeg + Schannel. A wrong host has its own message; the rest name the SSPI/CryptoAPI status, and only the
+        // ones about the certificate count (another failed handshake, like a protocol mismatch, has nothing to play anyway).
+        "tls: sni or certificate check failed",
+        "security context failed (0x80090325)", // SEC_E_UNTRUSTED_ROOT: self-signed or unknown issuer
+        "security context failed (0x80090328)", // SEC_E_CERT_EXPIRED
+        "security context failed (0x80090327)", // SEC_E_CERT_UNKNOWN
+        "security context failed (0x80090322)", // SEC_E_WRONG_PRINCIPAL: the name doesn't match
+        "security context failed (0x80090349)", // SEC_E_CERT_WRONG_USAGE
+        "security context failed (0x80092010)", // CRYPT_E_REVOKED
+        "security context failed (0x80092012)", // CRYPT_E_NO_REVOCATION_CHECK
+        "security context failed (0x80092013)", // CRYPT_E_REVOCATION_OFFLINE
+        "security context failed (0x800b0101)", // CERT_E_EXPIRED
+        "security context failed (0x800b0109)", // CERT_E_UNTRUSTEDROOT
+        "security context failed (0x800b010a)", // CERT_E_CHAINING
+        "security context failed (0x800b010c)", // CERT_E_REVOKED
+        "security context failed (0x800b010f)", // CERT_E_CN_NO_MATCH
+        "security context failed (0x800b0110)", // CERT_E_WRONG_USAGE
+        "security context failed (0x800b0111)", // TRUST_E_EXPLICIT_DISTRUST
+        "security context failed (0x800b0112)", // CERT_E_UNTRUSTEDCA
     )
 
     private val TRUST_STORE_FAILURES = listOf(

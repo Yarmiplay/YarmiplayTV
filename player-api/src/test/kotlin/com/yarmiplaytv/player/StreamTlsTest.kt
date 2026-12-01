@@ -45,7 +45,15 @@ class StreamTlsTest {
         assertTrue(StreamTls.isCertificateFailure("Peer certificate failed verification"))
         assertTrue(StreamTls.isCertificateFailure("The certificate's owner does not match hostname example.com"))
         assertTrue(StreamTls.isCertificateFailure("error:0A000086:SSL routines::certificate verify failed"))
+        // FFmpeg with Schannel, the bundled Windows libmpv (self-signed, expired, revoked and wrong-host badssl.com).
+        assertTrue(StreamTls.isCertificateFailure("tls: Creating security context failed (0x80090325)"))
+        assertTrue(StreamTls.isCertificateFailure("tls: Creating security context failed (0x80090328)"))
+        assertTrue(StreamTls.isCertificateFailure("tls: Creating security context failed (0x80092010)"))
+        assertTrue(StreamTls.isCertificateFailure("tls: Creating security context failed (0x800b0109)"))
+        assertTrue(StreamTls.isCertificateFailure("tls: SNI or certificate check failed"))
         // Not about the certificate.
+        assertFalse(StreamTls.isCertificateFailure("tls: Creating security context failed (0x80090331)"))
+        assertFalse(StreamTls.isCertificateFailure("tls: Creating security context failed (0x80090326)"))
         assertFalse(StreamTls.isCertificateFailure("error: SSL connect error"))
         assertFalse(StreamTls.isCertificateFailure("Failed to open https://example.com/a.mkv."))
         assertFalse(StreamTls.isCertificateFailure("mbedtls_ssl_handshake returned -0x7780"))
