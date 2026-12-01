@@ -1,0 +1,14 @@
+diff --git a/player/audio.c b/player/audio.c
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -477,6 +477,10 @@ static int reinit_audio_filters_and_output(struct MPContext *mpctx)
+                 goto init_error;
+             reset_audio_state(mpctx);
+             mp_output_chain_reset_harder(ao_c->filter);
++            // The ao filter still holds the request made before the fallback,
++            // so the new PCM decoder is never asked for data and playback
++            // never starts (mpv PR #18813).
++            mp_filter_reset(ao_c->ao_filter);
+             mp_wakeup_core(mpctx); // reinit with new format next time
+             return 0;
+         }

@@ -40,6 +40,38 @@ class PlaybackStallTest {
     }
 
     @Test
+    fun aStartThatNeverEndsIsAStallToo() {
+        // Issue #59: mpv waited for a passthrough decoder that produced nothing, so it said "seeking" forever.
+        val stall = PlaybackStall(stallMs = 6_000, seekStallMs = 10_000)
+        assertFalse(stall.check(0, 0.0, running = true, seeking = true))
+        assertFalse(stall.check(9_999, 0.0, running = true, seeking = true))
+        assertTrue(stall.check(10_000, 0.0, running = true, seeking = true))
+        // A seek that finishes and plays on is not one.
+        assertFalse(stall.check(11_000, 120.0, running = true, seeking = true))
+        assertFalse(stall.check(14_000, 123.0, running = true))
+        assertFalse(stall.check(20_000, 129.0, running = true))
+    }
+
+    @Test
+    fun passthroughThatNeverOpenedAnOutputIsGivenUpFirst() {
+        // audio-spdif is set but no audio output opened: the passthrough decoder may be what produced nothing.
+        assertEquals(
+            PlaybackFallback.DECODE_AUDIO,
+            PlaybackFallback.next(null, null, null, "mediacodec", emptySet(), passthrough = true),
+        )
+        // Passthrough set, but this track is decoded to PCM anyway (a codec not in the list): nothing to give up.
+        assertEquals(
+            PlaybackFallback.INT16_AUDIO,
+            PlaybackFallback.next("float", 2, "audiotrack", "mediacodec", emptySet(), passthrough = true),
+        )
+        // Once given up, the next stage applies.
+        assertEquals(
+            PlaybackFallback.COPY_VIDEO,
+            PlaybackFallback.next(null, null, null, "mediacodec", setOf(PlaybackFallback.DECODE_AUDIO), passthrough = true),
+        )
+    }
+
+    @Test
     fun resetForgetsTheWindow() {
         val stall = PlaybackStall(stallMs = 6_000)
         stall.check(0, 0.0, running = true)

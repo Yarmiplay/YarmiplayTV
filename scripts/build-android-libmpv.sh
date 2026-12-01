@@ -3,6 +3,9 @@
 # mpv 0.42.0, FFmpeg 9.1) with:
 #   - FFmpeg 9.1 (matching desktop/Flatpak)
 #   - the visualizer filters enabled in libavfilter (asplit, showfreqs, showspectrum, aresample, ...)
+#   - FFmpeg's spdif (IEC 61937) muxer, which mpv's passthrough decoder (ad_spdif) wraps every bitstream with;
+#     libmpv-android disables all muxers, and without this one passthrough never starts (issue #59)
+#   - mpv PR #18813 (0106): when the output refuses a bitstream, the fallback to PCM actually starts playing
 #   - Android AudioTrack raw bitstream passthrough (AC3/E-AC3/DTS), multichannel IEC 61937,
 #     route-change AO reload, passthrough playhead smoothing, and channel masks/IEC fallback matched to
 #     the route's direct profiles (scripts/patches/mpv/010*.patch).
@@ -84,7 +87,7 @@ sed -i \
     "$SRC/libmpv/build.gradle.kts"
 
 sed -i \
-    -e "s/--disable-{muxers,encoders,devices,filters}/--disable-{muxers,encoders,devices,filters} --enable-filter=${VIS_FILTERS}/" \
+    -e "s/--disable-{muxers,encoders,devices,filters}/--disable-{muxers,encoders,devices,filters} --enable-filter=${VIS_FILTERS} --enable-muxer=spdif/" \
     "$SRC/buildscripts/scripts/ffmpeg.sh"
 
 # Link our prepared SDK and download gas-preprocessor
@@ -153,6 +156,9 @@ with zipfile.ZipFile(aar) as z:
             assert flt in avf_bytes, f"{avf} missing filter {flt!r}"
         avu_bytes = z.read(avu)
         assert b"9.1" in avu_bytes, f"{avu} does not look like FFmpeg 9.1"
+        # mpv's passthrough decoder needs the spdif muxer; the spdif demuxer alone doesn't do.
+        avfmt = f"jni/{abi}/libavformat.so"
+        assert b"IEC 61937 (used on S/PDIF" in z.read(avfmt), f"{avfmt} lacks the spdif muxer"
     meta = z.read("META-INF/com/android/build/gradle/aar-metadata.properties").decode()
     print("AAR metadata:\n" + meta.strip())
     jni_entries = sorted(n for n in names if n.startswith("jni/"))

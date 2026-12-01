@@ -7,22 +7,27 @@ package com.yarmiplaytv.player
  * audio, so the picture then sits on its first frame with the position stuck at 0:00, and seeking only moves the
  * stuck point (issue #59, a Hisense PX3-Pro in front of a Denon receiver). [PlaybackFallback] says what to give up
  * next when that happens.
+ *
+ * Playback that never starts looks different: mpv waits for the audio before it ends the start (or a seek), so it
+ * keeps saying it is seeking. In issue #59 that wait never ended, because the passthrough decoder produced nothing,
+ * and a watchdog that skipped seeking never saw it. Seeking counts as running here, with a longer window.
  */
-internal class PlaybackStall(private val stallMs: Long = STALL_MS) {
+internal class PlaybackStall(private val stallMs: Long = STALL_MS, private val seekStallMs: Long = SEEK_STALL_MS) {
     private var anchorAt = -1L
     private var anchorPosition = 0.0
 
     /**
-     * [running] is true while the file is loaded, unpaused, not seeking, not waiting for the cache and not at its
-     * end. True when the position has moved less than [MIN_PROGRESS] seconds for [stallMs] while running; the
-     * window then starts over, so the next stage is judged on its own.
+     * [running] is true while the file is loaded, unpaused, not waiting for the cache and not at its end; [seeking]
+     * while mpv is still starting or finishing a seek. True when the position has moved less than [MIN_PROGRESS]
+     * seconds for [stallMs] ([seekStallMs] while seeking) while running; the window then starts over, so the next
+     * stage is judged on its own.
      */
-    fun check(now: Long, position: Double, running: Boolean): Boolean {
+    fun check(now: Long, position: Double, running: Boolean, seeking: Boolean = false): Boolean {
         if (!running || anchorAt < 0 || kotlin.math.abs(position - anchorPosition) >= MIN_PROGRESS) {
             restart(now, position)
             return false
         }
-        if (now - anchorAt < stallMs) return false
+        if (now - anchorAt < if (seeking) seekStallMs else stallMs) return false
         restart(now, position)
         return true
     }
@@ -39,6 +44,8 @@ internal class PlaybackStall(private val stallMs: Long = STALL_MS) {
     companion object {
         /** Long enough for a slow start of a 4K stream; short enough not to look like a hang. */
         const val STALL_MS = 6_000L
+        /** A start or seek over a slow network can take a while before mpv says it is waiting for the cache. */
+        const val SEEK_STALL_MS = 10_000L
         const val MIN_PROGRESS = 0.5
     }
 }
@@ -74,7 +81,10 @@ internal enum class PlaybackFallback(val message: String) {
         /**
          * The first stage that applies to what mpv is playing. [audioFormat] is `audio-out-params/format` ("spdif-ac3"
          * for passthrough, "float" or "s16" for PCM), [audioChannels] its channel count, [audioOutput] `current-ao`
-         * and [hwdec] `hwdec-current`. [debug] adds [NO_AUDIO] at the end. Null when nothing is left.
+         * and [hwdec] `hwdec-current`. [passthrough] is whether `audio-spdif` names any codec: when it does and no
+         * audio output has opened at all, the passthrough decoder may be what never produced anything (issue #59:
+         * a libmpv without FFmpeg's spdif muxer), so passthrough goes first then too. [debug] adds [NO_AUDIO] at
+         * the end. Null when nothing is left.
          */
         fun next(
             audioFormat: String?,
@@ -83,10 +93,11 @@ internal enum class PlaybackFallback(val message: String) {
             hwdec: String?,
             applied: Set<PlaybackFallback>,
             debug: Boolean = false,
+            passthrough: Boolean = false,
         ): PlaybackFallback? {
             val playsAudio = !audioFormat.isNullOrEmpty() && audioOutput != "null"
             val candidates = buildList {
-                if (audioFormat?.startsWith("spdif") == true) add(DECODE_AUDIO)
+                if (audioFormat?.startsWith("spdif") == true || (passthrough && audioFormat.isNullOrEmpty())) add(DECODE_AUDIO)
                 if ((audioChannels ?: 0) > 2) add(STEREO_AUDIO)
                 if (playsAudio && audioOutput == "audiotrack") {
                     if (audioFormat?.startsWith("float") == true) add(INT16_AUDIO)

@@ -242,13 +242,16 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
      */
     private fun checkStall() {
         val s = _state.value
-        val running = s.fileLoaded && !openingLatest && !cachedPaused && !s.seeking && !s.buffering && !s.eofReached
-        if (!stall.check(SystemClock.elapsedRealtime(), cachedPosition, running)) return
+        val running = s.fileLoaded && !openingLatest && !cachedPaused && !s.buffering && !s.eofReached
+        if (!stall.check(SystemClock.elapsedRealtime(), cachedPosition, running, seeking = s.seeking)) return
         val audioFormat = mpv.getPropertyString("audio-out-params/format")
         val audioChannels = mpv.getPropertyInt("audio-out-params/channel-count")
         val audioOutput = mpv.getPropertyString("current-ao")
         val hwdec = mpv.getPropertyString("hwdec-current")
-        val fallback = PlaybackFallback.next(audioFormat, audioChannels, audioOutput, hwdec, fallbacks, debug = debugMode)
+        val passthrough = !mpv.getPropertyString("audio-spdif").isNullOrEmpty()
+        val fallback = PlaybackFallback.next(
+            audioFormat, audioChannels, audioOutput, hwdec, fallbacks, debug = debugMode, passthrough = passthrough,
+        )
         warn(
             "Playback stalled at ${"%.2f".format(cachedPosition)}s (audio=$audioFormat/${audioChannels}ch via $audioOutput, hwdec=$hwdec); " +
                 (fallback?.let { "falling back: ${it.name}" } ?: "nothing left to fall back on"),
