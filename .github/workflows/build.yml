@@ -4,9 +4,27 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: [web/**, .github/workflows/web.yml, .github/actions/web-libav/**]
+    paths-ignore:
+      - web/**
+      - .github/workflows/web.yml
+      - .github/actions/web-libav/**
+      - codegraph/**
+      - .github/workflows/code-graph.yml
+      - scripts/update-codegraph.sh
+      - scripts/graphify-requirements.txt
+      - scripts/graphify-requirements.in
+      - .graphifyignore
   pull_request:
-    paths-ignore: [web/**, .github/workflows/web.yml, .github/actions/web-libav/**]
+    paths-ignore:
+      - web/**
+      - .github/workflows/web.yml
+      - .github/actions/web-libav/**
+      - codegraph/**
+      - .github/workflows/code-graph.yml
+      - scripts/update-codegraph.sh
+      - scripts/graphify-requirements.txt
+      - scripts/graphify-requirements.in
+      - .graphifyignore
   workflow_dispatch:
 
 concurrency:

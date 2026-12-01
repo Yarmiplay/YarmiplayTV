@@ -1,0 +1,3 @@
+# Official Graphify CLI (PyPI project graphifyy). No extras: the base install is the
+# local tree-sitter extractor. Do not add the mcp, leiden, pdf, video, or model extras.
+graphifyy==0.9.124

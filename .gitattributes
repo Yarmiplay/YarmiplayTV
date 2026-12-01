@@ -1,4 +1,5 @@
 * text=auto
+codegraph/** linguist-generated=true -diff
 gradlew text eol=lf
 *.sh text eol=lf
 *.py text eol=lf
