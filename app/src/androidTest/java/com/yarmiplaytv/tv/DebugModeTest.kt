@@ -2,7 +2,10 @@ package com.yarmiplaytv.tv
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -96,7 +99,14 @@ class DebugModeTest {
         compose.runOnUiThread { container.player.setPaused(true) }
         Thread.sleep(2_500)
         // The panel follows the player: it shows the surface the video is drawn on, which only exists once playing.
-        compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasText("surface=1920x1080", substring = true), 5_000)
+        // Its size is the emulator's screen (1920x1080 on a TV, something else on CI's phone), so any size will do.
+        val surfaceSize = Regex("surface=\\d+x\\d+")
+        compose.waitUntilAtLeastOneExists(
+            SemanticsMatcher("shows the video surface's size") { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { surfaceSize.containsMatchIn(it.text) }
+            },
+            5_000,
+        )
         val shown = container.player.debugInfo.value
         File(TestSupport.app.getExternalFilesDir(null), "debug-mode-tv.txt").writeText(
             (shown?.facts.orEmpty().map { "${it.first}: ${it.second}" } + "--- log ${shown?.log?.size}" + shown?.log.orEmpty())
