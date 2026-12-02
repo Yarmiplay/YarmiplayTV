@@ -22,6 +22,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 const utf8 = new TextDecoder();
 
+/** Sidecar files use a negative id. They are listed before the tracks inside the video, as Kodi does. */
+export function externalSubtitlesFirst<T extends { id: number }>(tracks: T[]): T[] {
+  if (!tracks.some((track) => track.id < 0)) return tracks;
+  return [...tracks.filter((track) => track.id < 0), ...tracks.filter((track) => track.id >= 0)];
+}
+
 /** SRT/WebVTT markup as ASS overrides: <i>, <b>, <u> and line breaks. */
 export function plainToAss(text: string): string {
   return text

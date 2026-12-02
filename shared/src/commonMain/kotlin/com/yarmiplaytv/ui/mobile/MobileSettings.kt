@@ -75,6 +75,7 @@ import com.yarmiplaytv.DevicePlatform
 import com.yarmiplaytv.data.PlaybackPrefs
 import com.yarmiplaytv.data.VoiceNoiseMode
 import com.yarmiplaytv.media.subtitles.SubtitleLanguages
+import com.yarmiplaytv.player.SubtitleStyleOverride
 import com.yarmiplaytv.syncplay.SyncSettings
 import com.yarmiplaytv.syncplay.UnpauseMode
 import com.yarmiplaytv.ui.nav.Navigator
@@ -939,6 +940,20 @@ private fun PlaybackSettings(container: AppContainer) {
         "Preferred subtitle languages", "eng,en", "Applies after restarting the app",
         Modifier.testTag("subtitle_languages"),
     )
+    ValueSetting(
+        "Override ASS/SSA styles",
+        when (pb.subtitleOverride) {
+            SubtitleStyleOverride.OFF -> "Off"
+            SubtitleStyleOverride.POSITION -> "Position"
+            SubtitleStyleOverride.STYLE -> "Style"
+            SubtitleStyleOverride.BOTH -> "Position and style"
+        },
+        Modifier.testTag("subtitle_override"),
+    ) {
+        val order = SubtitleStyleOverride.entries
+        val index = order.indexOf(pb.subtitleOverride).let { if (it < 0) 0 else it }
+        savePlayback { it.copy(subtitleOverride = order[(index + 1) % order.size]) }
+    }
     SettingsToggle(
         "Online subtitles search",
         "Search OpenSubtitles.com and Subdl from the player's Subtitles menu. Off makes no requests",

@@ -410,9 +410,15 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         target
     }.onFailure { Log.w(TAG, "Streams play without certificate checks: ${it.message}") }.getOrNull()
 
-    /** libass needs at least one font file; copy a system font next to the config. */
+    /**
+     * libass needs the real italic and bold faces. The bundled Roboto family is copied next to the config;
+     * a system font is only a fallback when those files are missing.
+     */
     private fun prepareFonts(configDir: File): File {
-        val dir = File(configDir, "fonts").apply { mkdirs() }
+        val dir = File(configDir, "fonts")
+        val installed = runCatching { RobotoFonts.install(dir) }.getOrNull()
+        if (installed != null && File(dir, "Roboto-Italic.ttf").isFile) return dir
+        dir.mkdirs()
         val target = File(dir, "Roboto-Regular.ttf")
         if (!target.exists()) {
             val candidates = listOf("/system/fonts/Roboto-Regular.ttf", "/system/fonts/RobotoStatic-Regular.ttf", "/system/fonts/DroidSans.ttf")
@@ -939,8 +945,9 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
 
     /** Publishes the track list after AC-4 rows and the fallback choice have been applied. */
     private fun showTracks(list: List<Track>) {
-        latestTracks = list
-        publishTracks(list)
+        val ordered = list.withExternalSubtitlesFirst()
+        latestTracks = ordered
+        publishTracks(ordered)
         val only = AudioOnly.isAudioOnly(list)
         val title = if (only) MediaTags.title { mpv.getPropertyString(it) } else null
         val artist = if (only) MediaTags.artist { mpv.getPropertyString(it) } else null

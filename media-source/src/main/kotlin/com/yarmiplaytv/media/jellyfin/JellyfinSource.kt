@@ -18,6 +18,8 @@ import com.yarmiplaytv.media.PlaybackReport
 import com.yarmiplaytv.media.ReportState
 import com.yarmiplaytv.media.ResolveResult
 import com.yarmiplaytv.media.SkipSegment
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -49,9 +51,18 @@ class JellyfinSource(
 
     @Volatile private var cachedLibraries: Pair<Long, List<MediaItem>>? = null
 
+    /**
+     * Startup validation and the library screen both change [requestBase]. One runs at a time, so a reset cannot
+     * undo a fallback in the middle of the other request.
+     */
+    private val probe = Mutex()
+
+    suspend fun <T> withProbe(block: suspend () -> T): T = probe.withLock { block() }
+
     /** Prefer HTTPS again (e.g. on reconnect); next call will fall back to HTTP only if TLS still fails. */
     fun resetToPreferredProbe() {
         requestBase = JellyfinClient.preferredProbeUrl(session)
+        cachedLibraries = null
     }
 
     /**
@@ -71,18 +82,18 @@ class JellyfinSource(
             query()
         }.items
 
-    override suspend fun libraries(): List<MediaItem> {
+    override suspend fun libraries(): List<MediaItem> = withProbe {
         val cached = cachedLibraries
         val now = clock()
         if (cached != null && now - cached.first < 60_000) {
-            return cached.second
+            return@withProbe cached.second
         }
         val views = fetchViews()
         val result = views.items
             .filter { it.collectionType == null || it.collectionType in VIDEO_COLLECTIONS }
             .map { it.toMediaItem(forceType = MediaItemType.LIBRARY) }
         cachedLibraries = now to result
-        return result
+        result
     }
 
     private suspend fun fetchViews(): ItemsResult {
@@ -194,7 +205,7 @@ class JellyfinSource(
         }.map { it.toMediaItem() }
     }
 
-    override suspend fun recent(limit: Int): List<MediaItem> {
+    override suspend fun recent(limit: Int): List<MediaItem> = withProbe {
         val resume = runCatching {
             client.get<ItemsResult>(base, token, "UserItems/Resume") {
                 addQueryParameter("userId", session.userId)
@@ -218,7 +229,7 @@ class JellyfinSource(
             addQueryParameter("limit", limit.toString())
             addQueryParameter("fields", LIST_FIELDS)
         }
-        return (resume + latest).distinctBy { it.id }.take(limit).map { it.toMediaItem() }
+        (resume + latest).distinctBy { it.id }.take(limit).map { it.toMediaItem() }
     }
 
     override suspend fun playable(item: MediaItem): PlayableMedia {

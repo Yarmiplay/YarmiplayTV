@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.4.5" date="2026-12-02">
+      <description>
+        <p>Desktop pointer movement no longer rebuilds the player or the home screen. Files on this device no longer includes Network shares. A saved Jellyfin login loads again after a restart, and an expired session asks you to sign in. Closing an FTP video releases the connection so the next file can play. Subtitle files beside an FTP video are loaded, external tracks are listed first, and subtitle position applies to plain text unless ASS override is turned on. Italic and bold subtitles use the real Roboto faces.</p>
+      </description>
+    </release>
     <release version="3.4.4" date="2026-12-02">
       <description>
         <p>Fix voice chat staying connected after the media socket drops, a TCP fallback socket leak, AniList crashes on null GraphQL fields, doubled Jellyfin subtitle paths behind a reverse proxy, loopback streams that could release during a read or advertise a one-byte empty file, and player log errors that ended playback early.</p>

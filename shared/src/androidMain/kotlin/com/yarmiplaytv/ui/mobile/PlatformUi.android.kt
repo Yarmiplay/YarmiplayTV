@@ -58,6 +58,8 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandl
 
 actual val controlsHideMillis = 5000L
 
+actual fun noteScreenComposition(screen: String) = Unit
+
 actual val hideControlsButton = false
 
 /** Fingers need more than the mouse's 24 dp to catch the thin track. */

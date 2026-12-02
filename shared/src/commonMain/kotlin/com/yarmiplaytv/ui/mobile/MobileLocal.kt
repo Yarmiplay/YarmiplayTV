@@ -22,8 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderShared
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
@@ -86,7 +84,6 @@ fun MobileLocalFilesScreen(container: AppContainer, nav: Navigator) {
     // The media folder being browsed and the path inside it; none shows the media folders themselves.
     var openUri by rememberSaveable { mutableStateOf<String?>(null) }
     var path by rememberSaveable { mutableStateOf("") }
-    val shares by container.shares.locations.collectAsStateWithLifecycle()
     val open = folders.firstOrNull { it.uri == openUri }
     fun up() {
         if (path.isEmpty()) openUri = null else path = path.substringBeforeLast('/', "")
@@ -134,23 +131,11 @@ fun MobileLocalFilesScreen(container: AppContainer, nav: Navigator) {
                     }
                     Text(
                         "Media folders work like Syncplay's media directories: when the room's playlist moves to a file, " +
-                            "YarmiplayTV looks for it here first (subfolders included), then on Jellyfin and Plex.",
+                            "YarmiplayTV looks for it here first, including subfolders.",
                         color = AppColors.TextDim,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
-                }
-                item {
-                    // SMB and FTP have their own screen; this leads there from Files (and from the player's Browse).
-                    HomeCard(
-                        Icons.Filled.FolderShared,
-                        "Network shares",
-                        if (shares.isEmpty()) "Play videos from a PC or NAS over SMB or FTP" else shares.joinToString { it.name },
-                        { nav.push(Screen.NetworkShares) },
-                        Modifier.padding(horizontal = HomeCardSidePadding, vertical = 8.dp).fillMaxWidth().testTag("open_network_shares"),
-                    ) {
-                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.TextDim)
-                    }
                 }
                 if (folders.isNotEmpty()) {
                     item { SectionHeader("Media folders", Modifier.padding(top = 8.dp)) }
@@ -231,7 +216,7 @@ internal fun LocalFileActions(container: AppContainer, uri: String, file: LocalF
         OutlinedButton({ container.playlist.playLocal(uri, inRoom = false); onDone() }, Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null); Text("  Play only on this device")
         }
-        Text("Others need the same file (same name) in their Syncplay media folders, Jellyfin or Plex.", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+        Text("Others need the same file (same name) in their Syncplay media folders.", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
     }
 }
 

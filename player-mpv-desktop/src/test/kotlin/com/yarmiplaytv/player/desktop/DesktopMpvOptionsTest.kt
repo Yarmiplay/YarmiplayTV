@@ -3,6 +3,7 @@ package com.yarmiplaytv.player.desktop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class DesktopMpvOptionsTest {
     @Test
@@ -18,6 +19,11 @@ class DesktopMpvOptionsTest {
         assertEquals("bilinear", normal["scale"])
         assertEquals("128MiB", normal["demuxer-max-bytes"])
         assertEquals("64MiB", low["demuxer-max-bytes"])
+        val fonts = DesktopMpvPlayer.mpvOptions(DesktopMpvPlayer.effective(DesktopMpvOptions()), File("fonts"))
+        assertEquals("Roboto", fonts["sub-font"])
+        assertEquals("Roboto", fonts["osd-font"])
+        assertEquals("yes", fonts["embeddedfonts"])
+        assertEquals(File("fonts").absolutePath, fonts["sub-fonts-dir"])
         assertEquals("4", low["vd-lavc-threads"])
         // Certificates are checked unless load() turns it off for a file.
         assertEquals("yes", normal["tls-verify"])

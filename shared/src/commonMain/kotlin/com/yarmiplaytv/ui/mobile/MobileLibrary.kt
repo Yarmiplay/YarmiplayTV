@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.MediaItem
+import com.yarmiplaytv.media.libraryLoadFailure
 import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.ui.browse.openItem
 import com.yarmiplaytv.ui.browse.serverNameOf
@@ -103,18 +104,26 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
     var sections by remember { mutableStateOf<List<LibrarySection>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var needsSignIn by remember { mutableStateOf(false) }
+    val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
     var selectedKey by rememberSaveable { mutableStateOf(focusKey) }
     var sortName by rememberSaveable { mutableStateOf(LibrarySort.TitleAsc.name) }
     val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.TitleAsc
 
     LaunchedEffect(focusKey) { selectedKey = focusKey }
-    LaunchedEffect(source) {
-        val s = source ?: run { sections = emptyList(); loading = false; error = null; return@LaunchedEffect }
+    LaunchedEffect(source, serverChecks) {
+        val s = source ?: run { sections = emptyList(); loading = false; error = null; needsSignIn = false; return@LaunchedEffect }
         loading = true
         error = null
+        needsSignIn = false
         runCatching { loadLibrarySections(s) }
             .onSuccess { sections = it }
-            .onFailure { error = it.message; sections = emptyList() }
+            .onFailure {
+                val failure = libraryLoadFailure(it)
+                error = failure.message
+                needsSignIn = failure.needsSignIn
+                sections = emptyList()
+            }
         loading = false
     }
 
@@ -126,7 +135,14 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
             when {
                 source == null -> EmptyMessage("Connect Jellyfin or Plex first")
                 loading && sections.isEmpty() -> EmptyMessage("Loading…")
-                error != null && sections.isEmpty() -> EmptyMessage("Couldn't load libraries: $error")
+                error != null && sections.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    EmptyMessage(error ?: "Couldn't load libraries")
+                    if (needsSignIn) {
+                        TextButton({ nav.push(Screen.Servers) }, Modifier.testTag("library_sign_in")) {
+                            Text("Sign in")
+                        }
+                    }
+                }
                 sections.isEmpty() -> EmptyMessage("No libraries on this server")
                 else -> {
                     val current = source

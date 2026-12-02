@@ -53,6 +53,8 @@ import com.yarmiplaytv.ui.mobile.DesktopBack
 import com.yarmiplaytv.ui.mobile.DesktopPip
 import com.yarmiplaytv.ui.mobile.DesktopPlayerInput
 import com.yarmiplaytv.ui.mobile.MobilePlayerScreen
+import com.yarmiplaytv.ui.mobile.resetScreenCompositions
+import com.yarmiplaytv.ui.mobile.screenCompositionCount
 import com.yarmiplaytv.ui.mobile.MobileTheme
 import com.yarmiplaytv.ui.mobile.PipContent
 import com.yarmiplaytv.ui.mobile.PlayerInput
@@ -414,6 +416,19 @@ class PlayerControlsUiTest {
         mainClock.advanceTimeBy(5_000)
         waitForIdle()
         assertTrue("kept while the mouse is on the bar", controlsShowing())
+    }
+
+    @Test
+    fun `moving the pointer does not rebuild the player`() = runComposeUiTest {
+        showPlayer()
+        waitForIdle()
+        resetScreenCompositions()
+        onNodeWithTag("player").performMouseInput {
+            repeat(12) { i -> moveTo(Offset(40f + i * 30f, 80f)) }
+        }
+        waitForIdle()
+        val rebuilt = screenCompositionCount("player")
+        assertTrue("pointer moves rebuilt the player $rebuilt times", rebuilt <= 1)
     }
 
     @Test

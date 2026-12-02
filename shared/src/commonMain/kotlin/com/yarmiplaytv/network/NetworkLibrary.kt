@@ -82,6 +82,9 @@ class NetworkLibrary(
         val name = path.substringAfterLast('/').ifEmpty { throw IllegalArgumentException("Choose a file") }
         val place = location(id) ?: throw IllegalArgumentException("That network place is no longer saved")
         Logger.i(TAG, "Opening ${place.protocol} ${place.host} ${place.share} $path")
+        // The previous file's connection has to be gone before this one logs in. A server that allows one
+        // session per address otherwise keeps the old transfer and the new file dies after its first buffer.
+        backend.releasePublished()
         val remote = backend.open(place, path)
         val playbackUrl = backend.publish(name, remote.size, remote.reader) { remote.close() }
         val sidecars = writeSidecars(remote.sidecars)

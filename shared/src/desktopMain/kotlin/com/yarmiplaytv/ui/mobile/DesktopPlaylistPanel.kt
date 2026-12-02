@@ -1,7 +1,6 @@
 package com.yarmiplaytv.ui.mobile
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.focusable
@@ -348,7 +347,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 }
             }
             if (playlist.isNotEmpty()) {
-                TooltipArea(tooltip = { Tooltip("Empty playlist") }) {
+                StableTooltip(tooltip = { Tooltip("Empty playlist") }) {
                     IconButton({ confirmEmpty = true }, Modifier.testTag("playlist_empty")) {
                         Icon(Icons.Filled.Delete, contentDescription = "Empty playlist", tint = AppColors.Error)
                     }
@@ -388,14 +387,14 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TooltipArea(tooltip = { Tooltip("Queue next episode") }) {
+                StableTooltip(tooltip = { Tooltip("Queue next episode") }) {
                     androidx.compose.material3.OutlinedButton(
                         onClick = { container.playlist.queueNextEpisodeForCurrent() },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier.height(32.dp).testTag("playlist_queue_next"),
                     ) { Text("Queue next", style = MaterialTheme.typography.labelMedium) }
                 }
-                TooltipArea(tooltip = { Tooltip("Queue rest of season") }) {
+                StableTooltip(tooltip = { Tooltip("Queue rest of season") }) {
                     androidx.compose.material3.OutlinedButton(
                         onClick = { container.playlist.queueRestOfSeasonForCurrent() },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -744,7 +743,7 @@ private fun PlaylistActionButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    TooltipArea(tooltip = { Tooltip(label) }, modifier = modifier) {
+    StableTooltip(tooltip = { Tooltip(label) }, modifier = modifier) {
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
@@ -913,7 +912,7 @@ private fun PlaylistRow(
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TooltipArea(tooltip = { Tooltip(file) }) {
+            StableTooltip(tooltip = { Tooltip(file) }) {
                 Text(
                     title,
                     fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
@@ -965,7 +964,7 @@ private fun PlaylistRow(
                 }
                 val source = playlistSourceLabel(meta.source)
                 if (source.isNotEmpty()) {
-                    TooltipArea(tooltip = { Tooltip(playlistSourceHint(meta.source)) }) {
+                    StableTooltip(tooltip = { Tooltip(playlistSourceHint(meta.source)) }) {
                         Text(
                             source,
                             color = accent,
@@ -989,12 +988,12 @@ private fun PlaylistRow(
                     )
                 }
                 if (sizeWarning != null) {
-                    TooltipArea(tooltip = { Tooltip(sizeWarning) }) {
+                    StableTooltip(tooltip = { Tooltip(sizeWarning) }) {
                         Icon(Icons.Filled.Warning, sizeWarning, tint = AppColors.NotReady, modifier = Modifier.size(18.dp).testTag("playlist_size_warning_$index"))
                     }
                 }
                 if (!available) {
-                    TooltipArea(tooltip = { Tooltip("Not in your media folders; looked up on media servers when picked") }) {
+                    StableTooltip(tooltip = { Tooltip("Not in your media folders; looked up on media servers when picked") }) {
                         Icon(Icons.Filled.SearchOff, "Not found here", tint = AppColors.TextDim, modifier = Modifier.size(18.dp))
                     }
                 }

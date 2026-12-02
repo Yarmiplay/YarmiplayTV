@@ -1,6 +1,7 @@
 package com.yarmiplaytv.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +64,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.CompositeMediaSource
+import com.yarmiplaytv.media.libraryLoadFailure
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
@@ -113,13 +115,20 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var needsSignIn by remember { mutableStateOf(false) }
+    val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
     val firstFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
 
-    LaunchedEffect(source) {
-        val s = source ?: run { libraries = emptyList(); recent = emptyList(); serverRecents = emptyList(); return@LaunchedEffect }
+    LaunchedEffect(source, serverChecks) {
+        val s = source ?: run { libraries = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false; return@LaunchedEffect }
         loadError = null
-        runCatching { libraries = s.libraries() }.onFailure { loadError = it.message }
+        needsSignIn = false
+        runCatching { libraries = s.libraries() }.onFailure {
+            val failure = libraryLoadFailure(it)
+            loadError = failure.message
+            needsSignIn = failure.needsSignIn
+        }
         if (s is CompositeMediaSource) {
             recent = emptyList()
             serverRecents = recentByServer(s.sources)
@@ -184,7 +193,18 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
             }
         }
         if (loadError != null) {
-            item(key = "load_error") { Text("Couldn't load libraries: $loadError", color = AppColors.Error, modifier = Modifier.padding(horizontal = 48.dp)) }
+            item(key = "load_error") {
+                Column(Modifier.padding(horizontal = 48.dp)) {
+                    Text(loadError ?: "Couldn't load libraries", color = AppColors.Error)
+                    if (needsSignIn) {
+                        Text(
+                            "Sign in",
+                            color = AppColors.Accent,
+                            modifier = Modifier.clickable { nav.push(Screen.Servers) }.testTag("library_sign_in"),
+                        )
+                    }
+                }
+            }
         }
         if (libraries.isNotEmpty()) {
             item(key = "libraries") {

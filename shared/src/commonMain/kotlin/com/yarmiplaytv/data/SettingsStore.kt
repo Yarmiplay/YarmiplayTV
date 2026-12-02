@@ -25,6 +25,7 @@ import com.yarmiplaytv.media.plex.PlexSource
 import com.yarmiplaytv.media.subtitles.OpenSubtitlesAccount
 import com.yarmiplaytv.media.subtitles.SubtitleLanguages
 import com.yarmiplaytv.player.SubtitleScale
+import com.yarmiplaytv.player.SubtitleStyleOverride
 import com.yarmiplaytv.sync.TrustedDomains
 import com.yarmiplaytv.syncplay.Constants
 import com.yarmiplaytv.syncplay.SyncSettings
@@ -235,6 +236,8 @@ data class PlaybackPrefs(
      * `adb logcat` would show), and a debug report to save, for bug reports without a computer.
      */
     val debugMode: Boolean = false,
+    /** ASS/SSA only. Off leaves the script's position and style. SRT placement is unchanged. */
+    val subtitleOverride: SubtitleStyleOverride = SubtitleStyleOverride.OFF,
 )
 
 data class AppSettings(
@@ -552,6 +555,7 @@ class SettingsStore(
         val detectSkips = booleanPreferencesKey("pb_detect_skips")
         val detectAnyNetwork = booleanPreferencesKey("pb_detect_any_network")
         val subScale = doublePreferencesKey("pb_sub_scale")
+        val subOverride = stringPreferencesKey("pb_sub_override")
         val lowEndPerformance = booleanPreferencesKey("pb_low_end")
         val showPlaybackStats = booleanPreferencesKey("pb_show_stats")
         val debugMode = booleanPreferencesKey("pb_debug_mode")
@@ -679,6 +683,8 @@ class SettingsStore(
                 detectSkips = p[Keys.detectSkips] ?: defaults.playback.detectSkips,
                 detectOnAnyNetwork = p[Keys.detectAnyNetwork] ?: defaults.playback.detectOnAnyNetwork,
                 subtitleScale = p[Keys.subScale] ?: defaults.playback.subtitleScale,
+                subtitleOverride = p[Keys.subOverride]?.let { runCatching { SubtitleStyleOverride.valueOf(it) }.getOrNull() }
+                    ?: defaults.playback.subtitleOverride,
                 lowEndPerformance = p[Keys.lowEndPerformance] ?: false,
                 showPlaybackStats = p[Keys.showPlaybackStats] ?: false,
                 debugMode = p[Keys.debugMode] ?: false,
@@ -1219,6 +1225,7 @@ class SettingsStore(
             it[Keys.detectSkips] = prefs.detectSkips
             it[Keys.detectAnyNetwork] = prefs.detectOnAnyNetwork
             it[Keys.subScale] = prefs.subtitleScale
+            it[Keys.subOverride] = prefs.subtitleOverride.name
             it[Keys.lowEndPerformance] = prefs.lowEndPerformance
             it[Keys.showPlaybackStats] = prefs.showPlaybackStats
             it[Keys.debugMode] = prefs.debugMode

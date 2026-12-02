@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import org.jetbrains.skia.Rect
@@ -15,7 +16,8 @@ import org.jetbrains.skia.SamplingMode
  */
 @Composable
 fun VideoSurface(renderer: VideoRenderer?, modifier: Modifier = Modifier) {
-    Canvas(modifier.onSizeChanged { renderer?.setSize(it.width, it.height) }) {
+    // A cached layer: pointer moves elsewhere in the window must not re-record this frame.
+    Canvas(modifier.graphicsLayer().onSizeChanged { renderer?.setSize(it.width, it.height) }) {
         val r = renderer ?: return@Canvas
         r.frameTick.longValue
         val frame = r.frames.acquire() ?: return@Canvas

@@ -5,6 +5,7 @@ import com.yarmiplaytv.player.Chapter
 import com.yarmiplaytv.player.PlaybackState
 import com.yarmiplaytv.player.Player
 import com.yarmiplaytv.player.PlayerEvent
+import com.yarmiplaytv.player.SubtitleStyleOverride
 import com.yarmiplaytv.player.Track
 import com.yarmiplaytv.player.TrackType
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -62,6 +63,41 @@ class PlaybackTest {
     }
 
     @Test
+    fun subtitlePositionStaysOffAssAndImageTracks() {
+        val ass = RecordingPlayer()
+        ass.tracks.value = listOf(sub(1, "ass", selected = true))
+        val off = controller(ass, inRoom = false)
+        off.perform(PlaybackAction.Adjust("sub-pos", -10.0, "Subtitle position"))
+        assertEquals(listOf("text This subtitle keeps its own position"), ass.log)
+        ass.log.clear()
+        off.syncSubtitlePlacement()
+        assertTrue(ass.log.contains("set sub-pos 100.0"))
+        assertTrue(ass.log.contains("set sub-ass-override no"))
+
+        val moved = RecordingPlayer()
+        moved.tracks.value = listOf(sub(2, "ass", selected = true))
+        controller(moved, inRoom = false, override = { SubtitleStyleOverride.BOTH }).syncSubtitlePlacement()
+        assertTrue(moved.log.contains("set sub-ass-override yes"))
+
+        val styled = RecordingPlayer()
+        styled.tracks.value = listOf(sub(3, "ssa", selected = true))
+        controller(styled, inRoom = false, override = { SubtitleStyleOverride.STYLE }).syncSubtitlePlacement()
+        assertTrue(styled.log.contains("set sub-pos 100.0"))
+        assertTrue(styled.log.contains("set sub-ass-override scale"))
+
+        val bitmap = RecordingPlayer()
+        bitmap.tracks.value = listOf(sub(4, "hdmv_pgs_subtitle", selected = true))
+        controller(bitmap, inRoom = false, override = { SubtitleStyleOverride.BOTH }).syncSubtitlePlacement()
+        assertTrue(bitmap.log.contains("set sub-pos 100.0"))
+        assertTrue(bitmap.log.contains("set sub-ass-override no"))
+
+        val text = RecordingPlayer()
+        text.tracks.value = listOf(sub(5, "subrip", selected = true))
+        controller(text, inRoom = false).syncSubtitlePlacement()
+        assertTrue(text.log.contains("set sub-pos 100.0"))
+    }
+
+    @Test
     fun seeksGoThroughThePlayer() {
         val player = RecordingPlayer()
         controller(player, inRoom = true).perform(PlaybackAction.SeekBy(5.0))
@@ -83,7 +119,11 @@ class PlaybackTest {
         assertFalse(controller(RecordingPlayer(), inRoom = false).perform(PlaybackAction.ToggleMic))
     }
 
-    private fun controller(player: RecordingPlayer, inRoom: Boolean) = PlaybackController(
+    private fun controller(
+        player: RecordingPlayer,
+        inRoom: Boolean,
+        override: () -> SubtitleStyleOverride = { SubtitleStyleOverride.OFF },
+    ) = PlaybackController(
         player = player,
         inRoom = { inRoom },
         skip = { player.log += "skip $it" },
@@ -91,6 +131,18 @@ class PlaybackTest {
         setSubtitleScale = { player.log += "scale $it" },
         playlistText = { "" },
         trackText = { "" },
+        subtitleOverride = override,
+    )
+
+    private fun sub(id: Int, codec: String, selected: Boolean) = Track(
+        id = id,
+        type = TrackType.SUBTITLE,
+        title = codec,
+        language = "en",
+        codec = codec,
+        selected = selected,
+        isDefault = false,
+        isExternal = false,
     )
 
     private class RecordingPlayer : Player {

@@ -95,8 +95,7 @@ fun SubtitleTimingControls(container: AppContainer, modifier: Modifier = Modifie
             onDecrease = { container.playback.perform(PlaybackAction.Adjust("sub-pos", -1.0, "Subtitle position")); position.refresh() },
             onIncrease = { container.playback.perform(PlaybackAction.Adjust("sub-pos", 1.0, "Subtitle position")); position.refresh() },
             onReset = {
-                container.player.command("set", "sub-pos", "100")
-                container.player.showText("Subtitle position: 100")
+                container.playback.resetSubtitlePosition()
                 position.refresh()
             },
             decreaseDescription = "Move subtitles up",

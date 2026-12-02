@@ -28,6 +28,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.yarmiplaytv.ui.mobile.resetScreenCompositions
+import com.yarmiplaytv.ui.mobile.screenCompositionCount
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -273,6 +275,19 @@ class HomeUiTest {
     }
 
     @Test
+    fun `moving the pointer does not rebuild the home screen`() = runDesktopComposeUiTest(1280, 800) {
+        show(1280, 800)
+        waitForIdle()
+        resetScreenCompositions()
+        onNodeWithTag("home").performMouseInput {
+            repeat(12) { i -> moveTo(Offset(80f + i * 40f, 40f)) }
+        }
+        waitForIdle()
+        val rebuilt = screenCompositionCount("home")
+        assertTrue("pointer moves rebuilt home $rebuilt times", rebuilt <= 1)
+    }
+
+    @Test
     fun `every home card still opens its screen`() = runDesktopComposeUiTest(1280, 800) {
         show(1280, 800)
         onNodeWithTag("card_room").performClick()
@@ -306,11 +321,14 @@ class HomeUiTest {
     @Test
     fun `a network share is added, fails to open with a reason, and is removed`() = runDesktopComposeUiTest(1280, 800) {
         show(1280, 800)
-        // Files on this device only points to the shares now.
+        // Files on this device no longer opens network shares. Home and Settings still do.
         onNodeWithTag("card_local").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("open_network_shares").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("local_list").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("open_network_shares").fetchSemanticsNodes().isEmpty())
         assertTrue(onAllNodesWithText("FTP and SMB").fetchSemanticsNodes().isEmpty())
-        onNodeWithTag("open_network_shares").performScrollTo().performClick()
+        onNodeWithTag("tab_Home").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card_network").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("card_network").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("add_share").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Play videos from your network").assertIsDisplayed()
         screenshot("network_shares_empty")
