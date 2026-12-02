@@ -71,6 +71,15 @@ class SafLocalLibrary(
         } else if (parsed.scheme == "file") {
             parsed.path?.let { java.io.File(it) }?.let { f -> name = f.name; size = f.length() }
         }
+        // A document id is not the file's name, so a subtitle beside the video would not match it.
+        val indexed = files.value.firstOrNull { it.uri == uri }
+        if (indexed != null) {
+            val weak = name.isNullOrBlank() || name!!.contains('/') || name!!.contains(':') || name == parsed.lastPathSegment
+            if (weak) {
+                name = indexed.name
+                if (size <= 0L) size = indexed.sizeBytes
+            }
+        }
         LocalFile(name ?: parsed.lastPathSegment?.substringAfterLast('/') ?: uri, size, uri)
     }
 
@@ -200,7 +209,7 @@ class SafLocalLibrary(
         val chosen = subtitleSiblings(videoName, rows.map { it.second }).toSet()
         return rows.filter { it.second in chosen }.mapNotNull { (id, name) ->
             val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString()
-            val playable = if (name.endsWith(".idx", ignoreCase = true)) stageVobSub(uri, name, rows, treeUri) else uri
+            val playable = if (name.endsWith(".idx", ignoreCase = true)) stageVobSub(uri, name, rows, treeUri) else stageText(uri, name)
             playable?.let { ExternalSubtitle(it, name.substringBeforeLast('.'), sidecarLanguage(name)) }
         }
     }
@@ -243,7 +252,7 @@ class SafLocalLibrary(
                 val subId = rows.firstOrNull { it.second.equals(subName, ignoreCase = true) }?.first
                 subId?.let { stageVobSubUris(subUri, name, DocumentsContract.buildDocumentUri(authority, it).toString(), subName) }
             } else {
-                subUri
+                stageText(subUri, name)
             }
             playable?.let { ExternalSubtitle(it, name.substringBeforeLast('.'), sidecarLanguage(name)) }
         }
@@ -317,10 +326,30 @@ class SafLocalLibrary(
         }.getOrNull()
     }
 
-    private fun readLimited(uri: String): ByteArray? = runCatching {
+    /**
+     * Copies a text subtitle into the cache and returns that file. mpv opens one descriptor for a content
+     * subtitle; a plain file is what external SRT and SSA files beside a picked video actually play from.
+     * The content URI is kept when the copy fails.
+     */
+    private fun stageText(uri: String, name: String): String {
+        if (!uri.startsWith("content://")) return uri
+        val bytes = readLimited(uri, MAX_TEXT_SUB) ?: return uri
+        val safe = name.substringAfterLast('/').substringAfterLast('\\')
+        if (safe.isBlank() || safe == "." || safe == ".." || safe.any { it == '\u0000' }) return uri
+        val folder = File(app.cacheDir, "sidecars/" + Integer.toHexString(uri.hashCode()))
+        if (!folder.mkdirs() && !folder.isDirectory) return uri
+        val file = File(folder, safe)
+        if (file.parentFile != folder) return uri
+        return runCatching {
+            file.writeBytes(bytes)
+            Uri.fromFile(file).toString()
+        }.getOrDefault(uri)
+    }
+
+    private fun readLimited(uri: String, maxBytes: Int = MAX_VOBSUB): ByteArray? = runCatching {
         resolver.openInputStream(Uri.parse(uri))?.use { input ->
             val bytes = input.readBytes()
-            if (bytes.size > MAX_VOBSUB) null else bytes
+            if (bytes.size > maxBytes) null else bytes
         }
     }.getOrNull()
 
@@ -370,5 +399,6 @@ class SafLocalLibrary(
     private companion object {
         const val TAG = "LocalLibrary"
         const val MAX_VOBSUB = 32 * 1024 * 1024
+        const val MAX_TEXT_SUB = 8 * 1024 * 1024
     }
 }

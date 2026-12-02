@@ -49,7 +49,11 @@ class SeekThumbsTest {
     fun sidecarNamesMatchTheVideoAndOneLanguageTag() {
         assertEquals(true, sidecarMatches("Episode.mkv", "Episode.srt"))
         assertEquals(true, sidecarMatches("Episode.mkv", "episode.en.ass"))
-        assertEquals(false, sidecarMatches("Episode.mkv", "Episode.extra.en.srt"))
+        assertEquals(true, sidecarMatches("Episode.mkv", "Episode.extra.en.srt"))
+        assertEquals(true, sidecarMatches("Episode.mkv", "Episode.en.hi.srt"))
+        assertEquals(true, sidecarMatches("Episode.mkv", "Episode.he-IL.ass"))
+        assertEquals(true, sidecarMatches("Episode.mkv", "Episode.eng.forced.ssa"))
+        assertEquals(false, sidecarMatches("Episode.mkv", "Episode.2020.srt"))
         assertEquals(false, sidecarMatches("Episode.mkv", "Other.srt"))
         assertEquals(
             listOf("Episode.srt", "Episode.idx"),
@@ -58,6 +62,8 @@ class SeekThumbsTest {
         assertEquals(emptyList<String>(), subtitleSiblings("Episode.mkv", listOf("Episode.idx", "Lone.sub")))
         assertEquals(listOf("Episode.sub"), subtitleSiblings("Episode.mkv", listOf("Episode.sub", "Other.idx")))
         assertEquals("en", sidecarLanguage("Episode.en.srt"))
+        assertEquals("he-IL", sidecarLanguage("Episode.he-IL.srt"))
+        assertEquals("forced", sidecarLanguage("Episode.eng.forced.ssa"))
         assertNull(sidecarLanguage("Episode.srt"))
         assertEquals("b", preferredSidecar(
             listOf(ExternalSubtitle("a", "A", "en"), ExternalSubtitle("b", "B", "ja")),

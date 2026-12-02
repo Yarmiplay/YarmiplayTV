@@ -157,6 +157,14 @@ internal fun Context.findActivity(): Activity? {
     return null
 }
 
+/**
+ * A single video picked with the system document picker can't see the subtitle files beside it until the
+ * activity offers the folder. Set from the activity; absent in tests that play the URI directly.
+ */
+object LocalVideoOpener {
+    var open: ((uri: String, play: () -> Unit) -> Unit)? = null
+}
+
 /** Keeps read access to the picked file across restarts when possible. */
 @Composable
 actual fun rememberVideoPicker(onPicked: (String) -> Unit): () -> Unit {
@@ -164,7 +172,9 @@ actual fun rememberVideoPicker(onPicked: (String) -> Unit): () -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            onPicked(uri.toString())
+            val play = { onPicked(uri.toString()) }
+            val opener = LocalVideoOpener.open
+            if (opener != null) opener(uri.toString(), play) else play()
         }
     }
     return { launcher.launch(arrayOf("video/*", "audio/*")) }

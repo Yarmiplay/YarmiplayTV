@@ -758,8 +758,10 @@ private fun ManagedRoomActions(container: AppContainer, room: RoomState) {
     val clipboard = LocalClipboardManager.current
     var newManaged by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    // Subscribed while the sheet is open, including before this room is managed. The password is often saved in
+    // the same moment the room becomes one we operate; a collector that starts only then misses that update.
+    val savedPasswords by container.sync.savedOperatorPasswords.collectAsStateWithLifecycle()
     if (room.inManagedRoom) {
-        val savedPasswords by container.sync.savedOperatorPasswords.collectAsStateWithLifecycle()
         val saved = if (room.isOperator) container.sync.savedOperatorPassword(room.room, savedPasswords) else null
         Surface(color = AppColors.SurfaceHigh, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("managed_room_info")) {
             Column(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp)) {

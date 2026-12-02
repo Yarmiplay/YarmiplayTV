@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
     /** Attached to the mic-permission bridge in onCreate; results arrive via [onRequestPermissionsResult]. */
     private val androidMicPermissions = AndroidMicPermissions(this)
 
-    private data class PendingExternalVideo(val uri: String, val name: String)
+    private class PendingExternalVideo(val uri: String, val name: String, val play: () -> Unit)
     private var pendingExternalVideo: PendingExternalVideo? = null
 
     // MainActivity extends ComponentActivity (no Fragment dependency); androidx.activity's lint check flags
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                     container.playlist.rememberSidecars(pending.uri, sidecars, select = false)
                 }
             }
-            container.playlist.playLocal(pending.uri, inRoom = false)
+            pending.play()
         }
     }
 
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     container.playlist.rememberSidecars(pending.uri, sidecars, select = false)
                 }
             }
-            container.playlist.playLocal(pending.uri, inRoom = false)
+            pending.play()
         }
     }
 
@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
         deviceKind = DeviceUi.kind(this, intent)
         container.deviceKind = deviceKind
         container.micPermissions.delegate = androidMicPermissions
+        com.yarmiplaytv.ui.mobile.LocalVideoOpener.open = { uri, play -> openExternalVideo(android.net.Uri.parse(uri), play) }
         val app = application as YarmiplayTvApp
         val underTest = System.getProperty("yarmiplaytv.noUpdateCheck") != null
         // Intents are handled below whether or not the intro plays, so open-with and stream links aren't held back.
@@ -304,6 +305,7 @@ class MainActivity : ComponentActivity() {
         runCatching { unregisterReceiver(pipPlayPauseReceiver) }
         if (activeActivity == this) {
             activeActivity = null
+            com.yarmiplaytv.ui.mobile.LocalVideoOpener.open = null
         }
     }
 
@@ -359,14 +361,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Plays a single video opened from another app ("Open with"). When the app cannot yet see sibling
-     * subtitle files beside it, offers to grant access to its folder (SAF folder picker on Google Play,
-     * all-files access on the website APK) before starting playback.
+     * Plays a single video opened from another app ("Open with") or from Open a video. When the app cannot
+     * yet see sibling subtitle files beside it, offers to grant access to its folder (SAF folder picker on
+     * Google Play, all-files access on the website APK) before starting playback.
      */
-    private fun openExternalVideo(uri: Uri) {
+    private fun openExternalVideo(uri: Uri, play: () -> Unit = { container.playlist.playLocal(uri.toString(), inRoom = false) }) {
         val videoUri = uri.toString()
         if (System.getProperty("yarmiplaytv.noUpdateCheck") != null) {
-            container.playlist.playLocal(videoUri, inRoom = false)
+            play()
             return
         }
         lifecycleScope.launch {
@@ -375,10 +377,10 @@ class MainActivity : ComponentActivity() {
                 container.local.needsSidecarFolderAccess(videoUri, video.name)
             }
             if (!needsAccess) {
-                container.playlist.playLocal(videoUri, inRoom = false)
+                play()
                 return@launch
             }
-            val pending = PendingExternalVideo(videoUri, video.name)
+            val pending = PendingExternalVideo(videoUri, video.name, play)
             pendingExternalVideo = pending
             val useAllFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && declaresAllFilesAccess()
             AlertDialog.Builder(this@MainActivity)
@@ -400,7 +402,7 @@ class MainActivity : ComponentActivity() {
                             allFilesAccessSettings.launch(settingsIntent)
                         } catch (_: ActivityNotFoundException) {
                             pendingExternalVideo = null
-                            container.playlist.playLocal(videoUri, inRoom = false)
+                            play()
                         }
                     } else {
                         try {
@@ -408,18 +410,18 @@ class MainActivity : ComponentActivity() {
                         } catch (_: ActivityNotFoundException) {
                             pendingExternalVideo = null
                             Toast.makeText(this@MainActivity, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
-                            container.playlist.playLocal(videoUri, inRoom = false)
+                            play()
                         }
                     }
                 }
                 .setNegativeButton("Play without subtitles") { _, _ ->
                     pendingExternalVideo = null
-                    container.playlist.playLocal(videoUri, inRoom = false)
+                    play()
                 }
                 .setOnCancelListener {
                     if (pendingExternalVideo == pending) {
                         pendingExternalVideo = null
-                        container.playlist.playLocal(videoUri, inRoom = false)
+                        play()
                     }
                 }
                 .show()

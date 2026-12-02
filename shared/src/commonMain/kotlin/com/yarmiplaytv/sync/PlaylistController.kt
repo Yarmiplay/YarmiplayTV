@@ -320,6 +320,9 @@ class PlaylistController(
                 // In a room the sync engine places the player (and keeps what it reports in step with it).
                 if (savedPos > 0.0 && !sync.isActive) player.seek(savedPos)
                 if (p.fromRoom && autoReady && sync.isActive) sync.setReady(true)
+                // Sidecars remembered before the file opened (FTP, a dropped file) are added on this event.
+                // The wait in attachSidecars covers anything discovered after the file is already open.
+                if (queuedSubs.isNotEmpty()) flushSubs()
                 val isAudio = FileNames.isAudio(p.media.fileName)
                 val isEpisodeSwitch = previousMedia != null && (
                     previousMedia?.episode != null ||
@@ -1090,6 +1093,10 @@ class PlaylistController(
                 episode = episodeFromFile(opened.fileName),
             )
         }
+        // A file already in a media folder keeps the name from that scan. describe() can fall back to a
+        // document id, and then the subtitle beside it no longer matches.
+        val indexed = local.files.value.firstOrNull { it.uri == uri }
+        if (indexed != null) return indexed.toPlayable()
         return local.describe(uri).also(local::rememberOpened).toPlayable()
     }
 

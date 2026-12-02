@@ -436,13 +436,14 @@ private fun RoomPanelBottom(container: AppContainer, room: RoomState, settings: 
 private fun ManagedRoomActions(container: AppContainer, room: RoomState) {
     var newManaged by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    // Subscribed while the sheet is open, including before this room is managed. See the phone copy.
+    val savedPasswords by container.sync.savedOperatorPasswords.collectAsStateWithLifecycle()
     if (room.inManagedRoom) {
         Text(
             if (room.isOperator) "Managed room · you're an operator" else "Managed room · only operators control playback and the playlist",
             color = AppColors.TextDim,
             style = MaterialTheme.typography.bodySmall,
         )
-        val savedPasswords by container.sync.savedOperatorPasswords.collectAsStateWithLifecycle()
         val saved = if (room.isOperator) container.sync.savedOperatorPassword(room.room, savedPasswords) else null
         Text(room.room + (saved?.let { " · operator password $it" } ?: ""), color = AppColors.Accent, style = MaterialTheme.typography.labelMedium)
         if (!room.isOperator) {

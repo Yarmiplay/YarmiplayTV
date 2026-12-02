@@ -252,8 +252,10 @@ openings and endings** in the room (see [In the room](#in-the-room)), or, watchi
 Settings > Playback can also stop showing the button.
 
 - **Audio and subtitles:** pick a track in the player. Subtitle files beside a video (`.srt`, `.ass`, `.ssa`, `.vtt`,
-  the same name or that name plus a language, like `Episode.en.ass`) are loaded too, and so are the sidecar files
-  Jellyfin and Plex already know. **Open subtitle file** in the subtitles menu picks one on a computer, a phone, or
+  the same name or that name plus language and flag tags, like `Episode.en.ass` or `Episode.eng.forced.srt`) are
+  loaded too, including files beside an FTP or SMB video and files beside a video opened from a folder on the
+  device, and so are the sidecar files Jellyfin and Plex already know. **Settings > Playback** has **Override
+  ASS/SSA styles** (ASS override) on a phone, a TV, and a computer. Off keeps the file's own position and style. **Open subtitle file** in the subtitles menu picks one on a computer, a phone, or
   in the browser. On a computer you can also drop a subtitle onto the window: it attaches to the video that's
   playing, or to a video dropped with it, and it is not added to the shared playlist. A file you open or drop is
   selected. One found automatically is selected only when nothing else is, preferring the languages in

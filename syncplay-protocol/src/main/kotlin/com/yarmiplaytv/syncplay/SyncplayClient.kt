@@ -140,6 +140,12 @@ class SyncplayClient(
      */
     var savedOperatorPassword: (room: String) -> String? = { null }
 
+    /**
+     * Stores an operator password before room state can say we're the operator. The banner and the password
+     * row are one composition, so the password has to be saved first or that row never appears.
+     */
+    var rememberOperatorPassword: ((room: String, password: String) -> Unit)? = null
+
     /** What this device offers to the room's relay, and what the server currently holds (null: nothing). */
     private var offer: List<RelayOffer> = emptyList()
     private var offerSent: List<RelayOffer>? = null
@@ -286,6 +292,7 @@ class SyncplayClient(
         val success = auth["success"]?.jsonPrimitive?.booleanOrNull ?: return
         val mine = user == state.value.username
         if (success && room == state.value.room) {
+            if (mine) sentPasswords[room]?.let { rememberOperatorPassword?.invoke(room, it) }
             val known = users[user] ?: if (mine) RoomUser(user, room, currentFile, myReady) else null
             known?.let { users[user] = it.copy(isController = true) }
             publishUsers()
@@ -299,6 +306,7 @@ class SyncplayClient(
         // Only the answer to our own request; the server sends it to the creator alone.
         if (password != pendingCreatePassword) return
         pendingCreatePassword = null
+        rememberOperatorPassword?.invoke(room, password)
         applyRoomChange(room)
         identifiedRoom = room
         sendControllerAuth(room, password)

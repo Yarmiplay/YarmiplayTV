@@ -44,6 +44,9 @@ internal class FtpClient(
             throw java.io.IOException("FTP login failed")
         }
         command("TYPE I")
+        // Names in LIST are otherwise whatever charset the server prefers, so a subtitle beside the video
+        // does not match the name we browsed. A server that doesn't know the option just refuses it.
+        runCatching { command("OPTS UTF8 ON") }
     }
 
     fun list(path: String): List<FtpListEntry> = synchronized(lock) {
@@ -300,11 +303,15 @@ internal class FtpClient(
         }
 
         private fun parseUnix(line: String): FtpListEntry? {
-            val match = Regex("""^([dl\-])[A-Za-z\-]+\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(.+)$""").matchEntire(line)
+            // Nine permission letters, then an optional SELinux '.' or ACL '+'. Symlinks are listed too:
+            // the name is the link, not the target, so it can match the file that was opened.
+            val match = Regex("""^([dl\-l])[A-Za-z\-]{9}[+.]?\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(.+)$""").matchEntire(line)
                 ?: return null
-            val name = match.groupValues[3].substringAfter(" -> ").trim()
+            val raw = match.groupValues[3].trim()
+            val name = raw.substringBefore(" -> ").trim().trimEnd('*', '@', '|', '/')
             if (name.isEmpty()) return null
-            return FtpListEntry(name, match.groupValues[1] == "d", match.groupValues[2].toLongOrNull() ?: 0L)
+            val directory = match.groupValues[1] == "d"
+            return FtpListEntry(name, directory, match.groupValues[2].toLongOrNull() ?: 0L)
         }
 
         private fun parseWindows(line: String): FtpListEntry? {

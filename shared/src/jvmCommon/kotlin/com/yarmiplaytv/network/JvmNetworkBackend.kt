@@ -30,10 +30,11 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                 val file = entries.firstOrNull { !it.directory && it.name == name }
                     ?: run { client.close(); throw java.io.IOException("That file isn't there") }
                 val files = entries.filter { !it.directory }.map { it.name to it.size }
-                val reader = client.reader(path, file.size)
+                // Download sidecars before the video transfer exists. One data connection at a time.
                 val sidecars = sidecarBytes(files, name) { sidecar, listed ->
                     client.readFully(join(directory, sidecar), MAX_SUBTITLE, listed)
                 }
+                val reader = client.reader(path, file.size)
                 OpenedRemote(file.size, reader, sidecars) {
                     (reader as? java.io.Closeable)?.close()
                     client.close()
@@ -48,10 +49,10 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                 val file = entries.firstOrNull { !it.directory && it.name == name }
                     ?: run { files.close(); throw java.io.IOException("That file isn't there") }
                 val listed = entries.filter { !it.directory }.map { it.name to it.size }
-                val reader = files.reader(path)
                 val sidecars = sidecarBytes(listed, name) { sidecar, _ ->
                     files.readFully(join(directory, sidecar), MAX_SUBTITLE)
                 }
+                val reader = files.reader(path)
                 OpenedRemote(file.size, reader, sidecars) {
                     reader.cancel()
                     files.close()

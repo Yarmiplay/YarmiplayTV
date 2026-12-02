@@ -43,6 +43,10 @@ class FtpStreamTest {
         assertEquals(FtpListEntry("Season 1", true, 4096), dir)
         val windows = FtpClient.parseListLine("01-02-23  03:04PM             1234 clip.mp4")
         assertEquals(FtpListEntry("clip.mp4", false, 1234), windows)
+        val selinux = FtpClient.parseListLine("-rw-r--r--. 1 owner group 20 Dec  2 18:00 movie.en.hi.srt")
+        assertEquals(FtpListEntry("movie.en.hi.srt", false, 20), selinux)
+        val link = FtpClient.parseListLine("lrwxrwxrwx 1 owner group 11 Dec  2 18:00 movie.ssa -> /other/movie.ssa")
+        assertEquals(FtpListEntry("movie.ssa", false, 11), link)
     }
 
     @Test
@@ -187,6 +191,36 @@ class FtpStreamTest {
                 assertEquals(1, remote.sidecars.size)
                 assertEquals("movie.srt", remote.sidecars[0].name)
                 assertEquals(String(text), String(remote.sidecars[0].bytes))
+            }
+        }
+    }
+
+    @Test
+    fun anFtpVideoPicksUpLanguageAndFlagSidecars() {
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nHi\n".toByteArray()
+        val server = MiniFtp(
+            mapOf(
+                "movie.mkv" to "0123456789".toByteArray(),
+                "movie.en.hi.srt" to text,
+                "movie.eng.forced.ssa" to text,
+                "movie.2020.srt" to text,
+            ),
+            rejectSize = true,
+        )
+        server.use {
+            val backend = JvmNetworkBackend(File("."))
+            val place = NetworkLocation(
+                id = "share",
+                protocol = NetworkLocations.FTP,
+                host = it.host,
+                port = it.port,
+                username = "guest",
+                password = "secret",
+                name = "Films",
+            )
+            val opened = runBlocking { backend.open(place, "movie.mkv") }
+            opened.use { remote ->
+                assertEquals(setOf("movie.en.hi.srt", "movie.eng.forced.ssa"), remote.sidecars.map { it.name }.toSet())
             }
         }
     }
