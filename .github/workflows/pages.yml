@@ -28,11 +28,12 @@ env:
 jobs:
   build:
     # A Release run counts even when it failed: its Play bundle can fail after the Windows installers were
-    # released, and without new installers the page comes out the same.
+    # released, and without new installers the page comes out the same. A main Build counts when it failed
+    # too: the APK job can succeed while a desktop job is cancelled before any runner takes it, and the page
+    # then publishes that APK instead of leaving the previous version's file under the new version.
     if: >-
       github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' &&
-      (github.event.workflow_run.name == 'Release' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')))
+      (github.event.workflow_run.name == 'Release' || github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     # Long enough to build the player's FFmpeg when its cache is gone.
     timeout-minutes: 30
@@ -75,6 +76,12 @@ jobs:
           RUN_ID=
           RUN_SHA=
           # Prefer a successful Build of the release commit so the APK matches the tagged version.
+          # A run whose workflow failed can still hold that APK: the build job uploads it before a later
+          # desktop job is cancelled for lack of a runner.
+          apk_job_ok() {
+            gh run view "$1" -R "$GITHUB_REPOSITORY" --json jobs \
+              --jq '.jobs[] | select(.name=="build" and .conclusion=="success") | .name' | grep -q .
+          }
           if [ -n "$REL_SHA" ]; then
             MATCH=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --commit "$REL_SHA" \
               --status success -L 10 --json databaseId,headSha,event \
@@ -82,6 +89,18 @@ jobs:
             if [ -n "$MATCH" ]; then
               RUN_ID=$(printf '%s' "$MATCH" | jq -r .databaseId)
               RUN_SHA=$(printf '%s' "$MATCH" | jq -r .headSha)
+            else
+              while read -r cand_id cand_sha cand_event; do
+                [ "$cand_event" = "push" ] || [ "$cand_event" = "workflow_dispatch" ] || continue
+                if apk_job_ok "$cand_id"; then
+                  RUN_ID=$cand_id
+                  RUN_SHA=$cand_sha
+                  echo "Build $RUN_ID produced the APK; the workflow itself did not succeed"
+                  break
+                fi
+              done < <(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --commit "$REL_SHA" \
+                -L 10 --json databaseId,headSha,event,conclusion \
+                --jq '.[] | select(.conclusion != "success") | "\(.databaseId) \(.headSha) \(.event)"')
             fi
           fi
           # Else a later green Build on main that still ships the same appVersion (tag Build often fails first).
