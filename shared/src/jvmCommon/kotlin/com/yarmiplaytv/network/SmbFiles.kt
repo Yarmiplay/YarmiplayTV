@@ -92,9 +92,17 @@ internal class SmbFiles(
 
     fun reader(path: String): RemoteReader {
         val file = open(path)
-        return RemoteReader { offset, buffer, length ->
-            val read = file.read(buffer, offset, 0, length)
-            if (read <= 0) 0 else read
+        return object : RemoteReader {
+            override fun read(offset: Long, buffer: ByteArray, length: Int): Int = try {
+                val read = file.read(buffer, offset, 0, length)
+                if (read <= 0) 0 else read
+            } catch (_: Exception) {
+                0
+            }
+
+            override fun cancel() {
+                runCatching { file.close() }
+            }
         }
     }
 

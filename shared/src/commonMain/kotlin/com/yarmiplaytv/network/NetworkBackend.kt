@@ -6,6 +6,12 @@ import java.io.File
 fun interface RemoteReader {
     /** Reads up to [length] bytes at [offset] into the start of [buffer]. Zero means end of file. */
     fun read(offset: Long, buffer: ByteArray, length: Int): Int
+
+    /**
+     * Unblocks a [read] that is waiting on the server, so closing a file does not wait out the socket timeout.
+     * The following [read] may return zero.
+     */
+    fun cancel() {}
 }
 
 /** A remote file opened for streaming, plus subtitle files small enough to keep beside it. */

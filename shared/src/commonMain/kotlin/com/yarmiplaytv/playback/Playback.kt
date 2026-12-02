@@ -4,6 +4,11 @@ import androidx.compose.ui.input.key.Key
 import com.yarmiplaytv.player.Chapter
 import com.yarmiplaytv.player.Player
 import com.yarmiplaytv.player.SubtitleScale
+import com.yarmiplaytv.player.SubtitleStyleOverride
+import com.yarmiplaytv.player.TrackType
+import com.yarmiplaytv.player.subtitleAssOverride
+import com.yarmiplaytv.player.subtitleKind
+import com.yarmiplaytv.player.subtitlePositionApplies
 import com.yarmiplaytv.ui.player.formatClock
 import kotlin.math.abs
 import kotlin.math.pow
@@ -305,8 +310,32 @@ class PlaybackController(
     private val playlistText: () -> String,
     private val trackText: () -> String,
     private val screenshot: (Boolean) -> Unit = {},
+    private val subtitleOverride: () -> SubtitleStyleOverride = { SubtitleStyleOverride.OFF },
 ) {
     private var seekMark: Double? = null
+    /** Placement the user picked. ASS and image tracks ignore it unless the override setting says otherwise. */
+    private var userSubPos = 100.0
+
+    /** Applies [userSubPos] only when this subtitle allows it, and sets libass override to match the setting. */
+    fun syncSubtitlePlacement() {
+        val selected = player.tracks.value.firstOrNull { it.type == TrackType.SUBTITLE && it.selected }
+        val kind = subtitleKind(selected?.codec)
+        val override = subtitleOverride()
+        val pos = if (selected == null || subtitlePositionApplies(kind, override)) userSubPos else 100.0
+        player.command("set", "sub-pos", formatNumber(pos))
+        if (selected != null) player.command("set", "sub-ass-override", subtitleAssOverride(kind, override))
+    }
+
+    fun resetSubtitlePosition() {
+        userSubPos = 100.0
+        syncSubtitlePlacement()
+        player.showText("Subtitle position: 100")
+    }
+
+    private fun subtitlePositionAllowed(): Boolean {
+        val selected = player.tracks.value.firstOrNull { it.type == TrackType.SUBTITLE && it.selected } ?: return true
+        return subtitlePositionApplies(subtitleKind(selected.codec), subtitleOverride())
+    }
 
     /** False when the action is refused (a skip that is not offered is handled by the caller). */
     fun perform(action: PlaybackAction): Boolean {
@@ -391,8 +420,13 @@ class PlaybackController(
                 player.showText("Audio delay: ${signedMillis(next)}")
             }
             is PlaybackAction.Adjust -> {
+                if (action.property == "sub-pos" && !subtitlePositionAllowed()) {
+                    player.showText("This subtitle keeps its own position")
+                    return true
+                }
                 player.add(action.property, action.delta)
                 val value = player.propertyDouble(action.property)
+                if (action.property == "sub-pos" && value != null) userSubPos = value
                 player.showText(if (value == null) action.label else "${action.label}: ${formatNumber(value)}")
             }
             is PlaybackAction.SetProperty -> {
@@ -476,12 +510,13 @@ class PlaybackController(
         player.command("set", "ab-loop-b", "no")
         player.command("set", "loop-file", "no")
         player.command("set", "sub-delay", "0")
+        userSubPos = 100.0
         player.command("set", "sub-pos", "100")
         player.command("set", "sub-visibility", "yes")
         player.command("set", "secondary-sub-visibility", "yes")
         player.command("set", "secondary-sid", "no")
         setSubtitleScale(SubtitleScale.DEFAULT)
-        player.command("set", "sub-ass-override", "yes")
+        syncSubtitlePlacement()
         player.command("set", "sub-ass-use-video-data", "yes")
         player.command("set", "sub-forced-events-only", "no")
         player.setUserAudioDelay(0.0)

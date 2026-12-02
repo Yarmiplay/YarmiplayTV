@@ -29,10 +29,15 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                 }
                 val file = entries.firstOrNull { !it.directory && it.name == name }
                     ?: run { client.close(); throw java.io.IOException("That file isn't there") }
-                val sidecars = sidecarBytes(entries.filter { !it.directory }.map { it.name }, name) { sidecar ->
-                    client.readFully(join(directory, sidecar), MAX_SUBTITLE)
+                val files = entries.filter { !it.directory }.map { it.name to it.size }
+                val reader = client.reader(path, file.size)
+                val sidecars = sidecarBytes(files, name) { sidecar, listed ->
+                    client.readFully(join(directory, sidecar), MAX_SUBTITLE, listed)
                 }
-                OpenedRemote(file.size, client.reader(path, file.size), sidecars) { client.close() }
+                OpenedRemote(file.size, reader, sidecars) {
+                    (reader as? java.io.Closeable)?.close()
+                    client.close()
+                }
             }
             NetworkLocations.SMB -> {
                 val files = smb(location)
@@ -42,10 +47,15 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                 }
                 val file = entries.firstOrNull { !it.directory && it.name == name }
                     ?: run { files.close(); throw java.io.IOException("That file isn't there") }
-                val sidecars = sidecarBytes(entries.filter { !it.directory }.map { it.name }, name) { sidecar ->
+                val listed = entries.filter { !it.directory }.map { it.name to it.size }
+                val reader = files.reader(path)
+                val sidecars = sidecarBytes(listed, name) { sidecar, _ ->
                     files.readFully(join(directory, sidecar), MAX_SUBTITLE)
                 }
-                OpenedRemote(file.size, files.reader(path), sidecars) { files.close() }
+                OpenedRemote(file.size, reader, sidecars) {
+                    reader.cancel()
+                    files.close()
+                }
             }
             else -> throw IllegalArgumentException("Unknown network type")
         }
@@ -74,7 +84,12 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
     private fun join(directory: String, name: String): String =
         if (directory.isEmpty()) name else "$directory/$name"
 
-    private fun sidecarBytes(names: List<String>, videoName: String, read: (String) -> ByteArray): List<NamedBytes> {
+    private fun sidecarBytes(
+        files: List<Pair<String, Long>>,
+        videoName: String,
+        read: (String, Long) -> ByteArray,
+    ): List<NamedBytes> {
+        val names = files.map { it.first }
         val indexes = subtitleSiblings(videoName, names)
         val bitmaps = indexes.mapNotNull { name ->
             if (!name.endsWith(".idx", ignoreCase = true)) return@mapNotNull null
@@ -83,7 +98,8 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
         }
         val matching = indexes + bitmaps
         return matching.mapNotNull { name ->
-            runCatching { NamedBytes(name, read(name)) }.getOrNull()
+            val listed = files.firstOrNull { it.first == name }?.second ?: -1L
+            runCatching { NamedBytes(name, read(name, listed)) }.getOrNull()
         }
     }
 

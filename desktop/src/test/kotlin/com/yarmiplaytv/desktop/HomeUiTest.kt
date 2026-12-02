@@ -28,6 +28,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.yarmiplaytv.ui.mobile.resetScreenCompositions
+import com.yarmiplaytv.ui.mobile.screenCompositionCount
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -270,6 +272,19 @@ class HomeUiTest {
         waitForIdle()
         screenshot("home_card_focus")
         assertTrue("cut off: ${cutOff()}", cutOff().isEmpty())
+    }
+
+    @Test
+    fun `moving the pointer does not rebuild the home screen`() = runDesktopComposeUiTest(1280, 800) {
+        show(1280, 800)
+        waitForIdle()
+        resetScreenCompositions()
+        onNodeWithTag("home").performMouseInput {
+            repeat(12) { i -> moveTo(Offset(80f + i * 40f, 40f)) }
+        }
+        waitForIdle()
+        val rebuilt = screenCompositionCount("home")
+        assertTrue("pointer moves rebuilt home $rebuilt times", rebuilt <= 1)
     }
 
     @Test

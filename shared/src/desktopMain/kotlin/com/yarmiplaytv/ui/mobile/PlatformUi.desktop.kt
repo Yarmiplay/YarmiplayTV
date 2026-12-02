@@ -144,6 +144,18 @@ private val hiddenCursor: PointerIcon by lazy {
 
 actual val controlsHideMillis = 2000L
 
+private val screenCompositions = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+
+actual fun noteScreenComposition(screen: String) {
+    screenCompositions.computeIfAbsent(screen) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+}
+
+fun screenCompositionCount(screen: String): Int = screenCompositions[screen]?.get() ?: 0
+
+fun resetScreenCompositions() {
+    screenCompositions.clear()
+}
+
 actual val hideControlsButton = true
 
 actual val playerTrackTouchHeight = 24.dp

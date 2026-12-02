@@ -37,6 +37,9 @@ class PlayerInput(
 /** How long the player controls stay up without input while a video plays and the pointer isn't on them. */
 expect val controlsHideMillis: Long
 
+/** Counts a screen's compositions. Desktop tests read it; other platforms ignore it. */
+expect fun noteScreenComposition(screen: String)
+
 /** Desktop: the player's top bar has a Hide button (and H hides), since a click on the video pauses instead. */
 expect val hideControlsButton: Boolean
 

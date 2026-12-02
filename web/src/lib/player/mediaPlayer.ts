@@ -6,7 +6,7 @@ import { Demuxer, type Chapter, type StreamInfo, type TimedPacket } from "./demu
 import { createLibAV, type LibAV } from "./libav";
 import { Renderer } from "./renderer";
 import { isMotionVideo } from "./spectrum";
-import { externalScript, PGS, PgsLayer, ScriptSubtitles, SubtitleLayer, TEXT_SUBTITLES } from "./subtitles";
+import { externalScript, externalSubtitlesFirst, PGS, PgsLayer, ScriptSubtitles, SubtitleLayer, TEXT_SUBTITLES } from "./subtitles";
 import { sidecarLanguage } from "../media/seekThumbs";
 import { openSoftwareVideo, openVideoDecoding, type VideoDecoding } from "./video";
 
@@ -350,7 +350,7 @@ export class MediaPlayer implements PlayerAdapter {
         video: this.video ? { codec: this.video.codec, decoder: this.video.kind, width, height } : null,
         audioDecoder: this.audioKind(),
         audioTracks: audios.map((s) => toTrack(s, "audio")),
-        subtitleTracks: subtitles.map((s) => toTrack(s, "subtitle")),
+        subtitleTracks: externalSubtitlesFirst(subtitles.map((s) => toTrack(s, "subtitle"))),
         audioTrack: this.audioStream?.index ?? null,
         subtitleTrack: subtitle?.index ?? null,
         chapters: demuxer.chapters.map((c) => ({ ...c, start: c.start - this.origin, end: c.end - this.origin })),
@@ -406,7 +406,7 @@ export class MediaPlayer implements PlayerAdapter {
       isDefault: false,
       playable: true,
     };
-    this.update({ subtitleTracks: [...this.state.subtitleTracks, track] });
+    this.update({ subtitleTracks: externalSubtitlesFirst([...this.state.subtitleTracks, track]) });
     if (select) await this.showScript(id);
   }
 

@@ -63,8 +63,12 @@ internal class LoopbackStream {
         current.getAndSet(null)?.let(::releasePublished)
     }
 
-    /** Runs [Published.release] only after in-flight [RemoteReader.read] calls on that file have left the lock. */
+    /**
+     * Unblocks a read that is waiting on the remote server, then runs [Published.release] only after that read
+     * has left the lock. Closing the socket first is what lets the read return; the release still waits for it.
+     */
     private fun releasePublished(published: Published) {
+        runCatching { published.reader.cancel() }
         synchronized(published.reader) {
             published.released = true
             published.release.invoke()

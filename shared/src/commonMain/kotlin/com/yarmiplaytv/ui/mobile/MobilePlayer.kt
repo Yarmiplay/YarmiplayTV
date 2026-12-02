@@ -85,6 +85,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -141,6 +142,7 @@ import com.yarmiplaytv.voice.micControlDescription
 import com.yarmiplaytv.voice.micControlLive
 import com.yarmiplaytv.voice.voiceMembershipDescription
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -167,6 +169,7 @@ val LocalShowRoomWindow = compositionLocalOf<(() -> Unit)?> { null }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
+    noteScreenComposition("player")
     val player = container.player
     // Without the clock: the seek bar polls the position itself, so its ticks don't rebuild the whole screen.
     val state by player.collectStateWithoutClock()
@@ -179,7 +182,8 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
     val roomElsewhere = LocalRoomElsewhere.current
 
     var controls by remember { mutableStateOf(true) }
-    var interaction by remember { mutableLongStateOf(0L) }
+    // Not read during composition. A pointer move restarts the hide timer without rebuilding the player.
+    val interactionAt = remember { mutableLongStateOf(0L) }
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var lastSheet by remember { mutableStateOf(PlayerSheet.ROOM) }
     var seekFlash by remember { mutableStateOf<String?>(null) }
@@ -196,8 +200,9 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
         }
     }
 
-    LaunchedEffect(controls, interaction, state.paused, sheet, onBars) {
-        if (controls && !state.paused && sheet == null && !onBars) {
+    LaunchedEffect(controls, state.paused, sheet, onBars) {
+        if (!controls || state.paused || sheet != null || onBars) return@LaunchedEffect
+        snapshotFlow { interactionAt.longValue }.collectLatest {
             delay(controlsHideMillis)
             controls = false
         }
@@ -213,7 +218,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
         }
     }
 
-    fun touch() { interaction = System.currentTimeMillis() }
+    fun touch() { interactionAt.longValue = System.currentTimeMillis() }
     fun togglePause() { player.setPaused(!player.isPaused); touch() }
     fun seekBy(delta: Double) {
         val to = (player.currentPosition() + delta).coerceIn(0.0, player.duration.takeIf { it > 0 } ?: Double.MAX_VALUE)

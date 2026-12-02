@@ -1163,6 +1163,8 @@ class PlaylistController(
         _nowPlaying.value = null
         _status.value = PlaylistStatus.Idle
         player.stop()
+        // Drop the FTP or SMB transfer. Leaving it open holds the server's session until the process is killed.
+        shares?.releasePlayback()
         sync.reportFile(null, resetPosition = false)
     }
 

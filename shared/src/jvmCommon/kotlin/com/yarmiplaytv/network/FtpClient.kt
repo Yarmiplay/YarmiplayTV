@@ -2,11 +2,14 @@ package com.yarmiplaytv.network
 
 import java.io.BufferedReader
 import java.io.BufferedWriter
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 internal data class FtpListEntry(val name: String, val directory: Boolean, val size: Long)
 
@@ -55,25 +58,53 @@ internal class FtpClient(
         text.lineSequence().mapNotNull(::parseListLine).filter { it.name != "." && it.name != ".." }.take(MAX_LIST).toList()
     }
 
-    fun readFully(path: String, maxBytes: Long): ByteArray = synchronized(lock) {
-        val known = size(path)
-        if (known > maxBytes) throw java.io.IOException("Subtitle is too large")
+    /**
+     * Reads a whole small file, such as a subtitle. [listedSize] is the size from LIST, used when the server
+     * has no SIZE command. The read still stops at [maxBytes] if that listing was wrong.
+     */
+    fun readFully(path: String, maxBytes: Long, listedSize: Long = -1L): ByteArray = synchronized(lock) {
+        val known = runCatching { quotedSize(path) }.getOrNull()
+        val expected = known ?: listedSize.takeIf { it >= 0 }
+        if (expected != null && expected > maxBytes) throw java.io.IOException("Subtitle is too large")
         val data = openData()
         val reply = command("RETR ${sanitize(path)}")
         if (reply.code != 150 && reply.code != 125) {
             data.close()
             throw java.io.IOException("FTP can't read that file")
         }
-        val bytes = data.use { it.getInputStream().readBytes() }
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0L
+        var overflow = false
+        data.getInputStream().use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (total + n > maxBytes) {
+                    val room = (maxBytes - total).toInt()
+                    if (room > 0) out.write(buf, 0, room)
+                    overflow = true
+                    break
+                }
+                out.write(buf, 0, n)
+                total += n
+            }
+        }
+        if (overflow) {
+            runCatching { abandonTransfer() }
+            throw java.io.IOException("Subtitle is too large")
+        }
         finishTransfer()
-        if (bytes.size > maxBytes) throw java.io.IOException("Subtitle is too large")
-        bytes
+        out.toByteArray()
     }
 
-    fun size(path: String): Long = synchronized(lock) {
+    fun size(path: String): Long = synchronized(lock) { quotedSize(path) }
+
+    private fun quotedSize(path: String): Long {
         val reply = command("SIZE ${sanitize(path)}")
         if (reply.code != 213) throw java.io.IOException("FTP can't tell how big that file is")
-        reply.message.trim().substringBefore(' ').toLongOrNull() ?: throw java.io.IOException("FTP can't tell how big that file is")
+        return reply.message.trim().substringBefore(' ').toLongOrNull()
+            ?: throw java.io.IOException("FTP can't tell how big that file is")
     }
 
     /**
@@ -82,31 +113,46 @@ internal class FtpClient(
      */
     fun reader(path: String, size: Long): RemoteReader {
         val client = this
-        return object : RemoteReader {
+        return object : RemoteReader, Closeable {
             private var stream: InputStream? = null
+            private val socket = AtomicReference<Socket?>(null)
+            private val transfer = AtomicBoolean(false)
             private var position = -1L
+
+            override fun cancel() {
+                runCatching { socket.get()?.close() }
+            }
+
+            override fun close() {
+                synchronized(lock) { endTransfer() }
+            }
 
             override fun read(offset: Long, buffer: ByteArray, length: Int): Int = synchronized(lock) {
                 if (offset >= size) return 0
                 val current = stream
                 if (current == null || offset != position) {
-                    if (current != null) {
-                        current.close()
-                        abandonTransfer()
-                    }
+                    if (current != null) endTransfer()
                     stream = openRetr(path, offset)
                     position = offset
                 }
                 val input = stream ?: return 0
                 var got = 0
-                while (got < length) {
-                    val n = input.read(buffer, got, length - got)
-                    if (n < 0) {
-                        input.close()
-                        stream = null
-                        break
+                try {
+                    while (got < length) {
+                        val n = input.read(buffer, got, length - got)
+                        if (n < 0) {
+                            stream = null
+                            transfer.set(false)
+                            socket.set(null)
+                            runCatching { input.close() }
+                            finishTransfer()
+                            break
+                        }
+                        got += n
                     }
-                    got += n
+                } catch (_: java.io.IOException) {
+                    endTransfer()
+                    return if (got > 0) got else 0
                 }
                 position += got
                 got
@@ -114,19 +160,37 @@ internal class FtpClient(
 
             private fun openRetr(path: String, offset: Long): InputStream {
                 val data = client.openData()
+                socket.set(data)
                 if (offset > 0) {
                     val rest = client.command("REST $offset")
                     if (rest.code != 350) {
                         data.close()
+                        socket.set(null)
                         throw java.io.IOException("FTP server can't resume")
                     }
                 }
                 val reply = client.command("RETR ${sanitize(path)}")
                 if (reply.code != 150 && reply.code != 125) {
                     data.close()
+                    socket.set(null)
                     throw java.io.IOException("FTP can't read that file")
                 }
+                transfer.set(true)
                 return data.getInputStream()
+            }
+
+            /** Closes the data socket and reads the server's 426, once. A finished file already consumed its 226. */
+            private fun endTransfer() {
+                if (!transfer.compareAndSet(true, false)) {
+                    runCatching { stream?.close() }
+                    stream = null
+                    socket.set(null)
+                    return
+                }
+                runCatching { stream?.close() }
+                stream = null
+                socket.set(null)
+                runCatching { abandonTransfer() }
             }
         }
     }

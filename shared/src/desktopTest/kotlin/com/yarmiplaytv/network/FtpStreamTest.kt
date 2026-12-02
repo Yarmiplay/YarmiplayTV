@@ -1,10 +1,13 @@
 package com.yarmiplaytv.network
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.BufferedWriter
+import java.io.Closeable
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -119,6 +122,89 @@ class FtpStreamTest {
         assertTrue(released.get())
     }
 
+    @Test(timeout = 15_000)
+    fun closingATransferLetsTheNextFileOpen() {
+        val server = MiniFtp(
+            mapOf("a.mkv" to ByteArray(64) { 1 }, "b.mkv" to ByteArray(32) { 2 }),
+            sessions = 2,
+            holdRetr = true,
+        )
+        server.use {
+            val first = FtpClient(it.host, it.port, "guest", "secret")
+            val remote = first.reader("a.mkv", 64)
+            val started = CountDownLatch(1)
+            val finished = CountDownLatch(1)
+            Thread {
+                started.countDown()
+                remote.read(0, ByteArray(16), 16)
+                finished.countDown()
+            }.apply { isDaemon = true; start() }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertTrue(it.retrStarted.await(5, TimeUnit.SECONDS))
+            remote.cancel()
+            assertTrue("the stuck transfer did not end", finished.await(5, TimeUnit.SECONDS))
+            (remote as Closeable).close()
+            first.close()
+            val second = FtpClient(it.host, it.port, "guest", "secret")
+            second.use { ftp ->
+                assertEquals(32, ftp.readFully("b.mkv", 1000).size)
+            }
+        }
+    }
+
+    @Test
+    fun aSubtitleIsReadWhenTheServerHasNoSizeCommand() {
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nHi\n".toByteArray()
+        val server = MiniFtp(mapOf("movie.srt" to text), rejectSize = true)
+        server.use {
+            val client = FtpClient(it.host, it.port, "guest", "secret")
+            client.use { ftp ->
+                assertEquals(String(text), String(ftp.readFully("movie.srt", 1000, listedSize = text.size.toLong())))
+            }
+        }
+    }
+
+    @Test
+    fun anFtpVideoPicksUpTheSubtitleBesideItWithoutSize() {
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nHi\n".toByteArray()
+        val server = MiniFtp(
+            mapOf("movie.mkv" to "0123456789".toByteArray(), "movie.srt" to text),
+            rejectSize = true,
+        )
+        server.use {
+            val backend = JvmNetworkBackend(File("."))
+            val place = NetworkLocation(
+                id = "share",
+                protocol = NetworkLocations.FTP,
+                host = it.host,
+                port = it.port,
+                username = "guest",
+                password = "secret",
+                name = "Films",
+            )
+            val opened = runBlocking { backend.open(place, "movie.mkv") }
+            opened.use { remote ->
+                assertEquals(1, remote.sidecars.size)
+                assertEquals("movie.srt", remote.sidecars[0].name)
+                assertEquals(String(text), String(remote.sidecars[0].bytes))
+            }
+        }
+    }
+
+    @Test
+    fun releaseCancelsTheReaderBeforeClosingIt() {
+        val stream = LoopbackStream()
+        val cancelled = AtomicBoolean(false)
+        stream.publish("a.bin", 1, object : RemoteReader {
+            override fun read(offset: Long, buffer: ByteArray, length: Int) = 0
+            override fun cancel() { cancelled.set(true) }
+        }) {
+            assertTrue(cancelled.get())
+        }
+        stream.release()
+        assertTrue(cancelled.get())
+    }
+
     private fun http(url: String, range: String?): String {
         val parsed = java.net.URI(url)
         Socket().use { socket ->
@@ -136,13 +222,27 @@ class FtpStreamTest {
  * One-connection FTP server. PASV advertises 203.0.113.9, which is not this machine; a client that followed
  * that address would miss the transfer.
  */
-private class MiniFtp(private val files: Map<String, ByteArray>) : AutoCloseable {
+private class MiniFtp(
+    private val files: Map<String, ByteArray>,
+    private val sessions: Int = 1,
+    private val rejectSize: Boolean = false,
+    private val holdRetr: Boolean = false,
+) : AutoCloseable {
     private val control = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
     val port: Int = control.localPort
     val host: String = "127.0.0.1"
+    val retrStarted = CountDownLatch(1)
+    private var heldRetr = false
     private val thread = Thread {
-        val socket = control.accept()
-        socket.use { serve(it) }
+        repeat(sessions) {
+            if (control.isClosed) return@Thread
+            val socket = try {
+                control.accept()
+            } catch (_: Exception) {
+                return@Thread
+            }
+            socket.use { serve(it) }
+        }
     }.apply { isDaemon = true; start() }
 
     private fun serve(socket: Socket) {
@@ -176,8 +276,12 @@ private class MiniFtp(private val files: Map<String, ByteArray>) : AutoCloseable
                     reply(writer, "226 done")
                 }
                 "SIZE" -> {
-                    val bytes = files[argument]
-                    if (bytes == null) reply(writer, "550 missing") else reply(writer, "213 ${bytes.size}")
+                    if (rejectSize) {
+                        reply(writer, "502 no")
+                    } else {
+                        val bytes = files[argument]
+                        if (bytes == null) reply(writer, "550 missing") else reply(writer, "213 ${bytes.size}")
+                    }
                 }
                 "REST" -> {
                     restart = argument.toIntOrNull() ?: 0
@@ -188,6 +292,18 @@ private class MiniFtp(private val files: Map<String, ByteArray>) : AutoCloseable
                     val bytes = files[argument]
                     if (bytes == null) {
                         reply(writer, "550 missing")
+                    } else if (holdRetr && !heldRetr) {
+                        heldRetr = true
+                        reply(writer, "150 file")
+                        val accepted = server.accept()
+                        retrStarted.countDown()
+                        try {
+                            accepted.getInputStream().read()
+                        } catch (_: Exception) {
+                        }
+                        accepted.close()
+                        reply(writer, "426 closed")
+                        reply(writer, "226 done")
                     } else {
                         reply(writer, "150 file")
                         val from = restart.coerceIn(0, bytes.size)

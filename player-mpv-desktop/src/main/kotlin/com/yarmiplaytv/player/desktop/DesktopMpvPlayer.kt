@@ -13,7 +13,9 @@ import com.yarmiplaytv.player.PlaybackState
 import com.yarmiplaytv.player.Player
 import com.yarmiplaytv.player.PlayerEvent
 import com.yarmiplaytv.player.StreamRoutes
+import com.yarmiplaytv.player.RobotoFonts
 import com.yarmiplaytv.player.SubtitleScale
+import com.yarmiplaytv.player.withExternalSubtitlesFirst
 import com.yarmiplaytv.player.TlsCheck
 import com.yarmiplaytv.player.Track
 import com.yarmiplaytv.player.TrackType
@@ -69,7 +71,7 @@ class DesktopMpvPlayer(
     private val effectiveOptions = effective(options)
 
     private val core = MpvCore(
-        mpvOptions(effectiveOptions),
+        mpvOptions(effectiveOptions, RobotoFonts.install(File(System.getProperty("java.io.tmpdir"), "yarmiplaytv-roboto"))),
         logLevel = effectiveOptions.logLevel,
     )
 
@@ -612,8 +614,9 @@ class DesktopMpvPlayer(
                 image = (core.getFlag("track-list/$i/albumart") ?: false) || (core.getFlag("track-list/$i/image") ?: false),
             )
         }
-        latestTracks = list
-        _tracks.value = list
+        val ordered = list.withExternalSubtitlesFirst()
+        latestTracks = ordered
+        _tracks.value = ordered
         val only = AudioOnly.isAudioOnly(list)
         val title = if (only) MediaTags.title { core.getString(it) } else null
         val artist = if (only) MediaTags.artist { core.getString(it) } else null
@@ -656,7 +659,7 @@ class DesktopMpvPlayer(
          * Local-only stutter comes from higher native res under auto-copy and competing secondary mpv,
          * not from a forked profile here.
          */
-        fun mpvOptions(options: DesktopMpvOptions): Map<String, String> = buildMap {
+        fun mpvOptions(options: DesktopMpvOptions, fontsDir: File? = null): Map<String, String> = buildMap {
             put("hwdec", options.hwdec)
             put("hwdec-codecs", "h264,hevc,vp9,av1,mpeg2video,mpeg2")
             // load() turns it off for a file whose name mpvTarget replaced with an address, or that the user plays anyway.
@@ -677,6 +680,13 @@ class DesktopMpvPlayer(
             put("save-position-on-quit", "no")
             put("osd-duration", "2500")
             put("sub-scale-with-window", "yes")
+            if (fontsDir != null) {
+                put("sub-fonts-dir", fontsDir.absolutePath)
+                put("osd-fonts-dir", fontsDir.absolutePath)
+                put("sub-font", RobotoFonts.FAMILY)
+                put("osd-font", RobotoFonts.FAMILY)
+                put("embeddedfonts", "yes")
+            }
             put("user-agent", "YarmiplayTV")
             put("audio-client-name", "YarmiplayTV")
             if (options.audioLanguages.isNotBlank()) put("alang", options.audioLanguages)

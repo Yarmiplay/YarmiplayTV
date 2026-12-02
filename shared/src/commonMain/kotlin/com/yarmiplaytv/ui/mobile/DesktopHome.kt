@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.CompositeMediaSource
+import com.yarmiplaytv.media.libraryLoadFailure
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
@@ -95,6 +97,7 @@ private val PosterWidth = 240.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
+    noteScreenComposition("home")
     val room by container.sync.roomView.collectAsStateWithLifecycle()
     val settings by container.settings.collectAsStateWithLifecycle()
     val source by container.mediaSource.collectAsStateWithLifecycle()
@@ -107,12 +110,20 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var needsSignIn by remember { mutableStateOf(false) }
+    val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
 
-    LaunchedEffect(source) {
-        val s = source ?: run { previews = emptyList(); recent = emptyList(); serverRecents = emptyList(); return@LaunchedEffect }
+    LaunchedEffect(source, serverChecks) {
+        val s = source ?: run {
+            previews = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false
+            return@LaunchedEffect
+        }
         loadError = null
+        needsSignIn = false
         previews = runCatching { loadLibrarySections(s) }.getOrElse {
-            loadError = it.message
+            val failure = libraryLoadFailure(it)
+            loadError = failure.message
+            needsSignIn = failure.needsSignIn
             emptyList()
         }
         if (s is CompositeMediaSource) {
@@ -182,7 +193,10 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                         }
                     }
                     loadError?.let { err ->
-                        Text("Couldn't load libraries: $err", color = AppColors.Error, modifier = Modifier.padding(top = 16.dp))
+                        Text(err, color = AppColors.Error, modifier = Modifier.padding(top = 16.dp))
+                        if (needsSignIn) {
+                            TextButton({ nav.push(Screen.Servers) }, Modifier.testTag("library_sign_in")) { Text("Sign in") }
+                        }
                     }
                     val libraryNames = previews.map { it.library }
                     previews.forEach { section ->
@@ -318,6 +332,7 @@ private fun DesktopPoster(poster: PosterModel) {
     }
     Column(
         Modifier
+            .graphicsLayer()
             .width(PosterWidth)
             .border(border, shape)
             .clip(shape)
@@ -381,7 +396,7 @@ private fun DesktopActionCard(
     }
     Card(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 92.dp).pointerHoverIcon(PointerIcon.Hand),
+        modifier = modifier.graphicsLayer().heightIn(min = 92.dp).pointerHoverIcon(PointerIcon.Hand),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = AppColors.Surface, contentColor = AppColors.OnSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, hoveredElevation = 3.dp, focusedElevation = 0.dp),

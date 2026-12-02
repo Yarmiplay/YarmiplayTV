@@ -79,6 +79,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -130,6 +131,10 @@ class AppContainer(
 
     private val initial: AppSettings = runBlocking { settingsStore.current() }
     val settings: StateFlow<AppSettings> = settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, initial)
+    private val serverCheckTicks = MutableStateFlow(0)
+
+    /** Bumps after each saved Jellyfin server finishes its startup check, so a library screen can load again. */
+    val serverChecks: StateFlow<Int> = serverCheckTicks.asStateFlow()
 
     private val clientInfo = ClientInfo(
         deviceName = deviceName,
@@ -274,6 +279,7 @@ class AppContainer(
             }
         },
         screenshot = { subtitles -> screenshots?.take(subtitles) },
+        subtitleOverride = { settings.value.playback.subtitleOverride },
     )
     private val reporter = PlaybackReporter(scope, player, playlist.nowPlaying, servers).apply { enabled = initial.reportPlayback }
     /** MyAnimeList: the account, the playing episode's entry, and list updates. */
@@ -372,6 +378,10 @@ class AppContainer(
                 is PlexSource -> scope.launch { checkPlex(source) }
             }
         }
+        scope.launch {
+            combine(player.tracks, settings.map { it.playback.subtitleOverride }.distinctUntilChanged()) { _, _ -> }
+                .collect { playback.syncSubtitlePlacement() }
+        }
     }
 
     /** Remembers whether the current Syncplay server is a YarmiplayServerTV, and its id and access mode. */
@@ -452,34 +462,59 @@ class AppContainer(
     }
 
     private suspend fun checkJellyfin(source: JellyfinSource) {
-        val session = source.session
-        source.resetToPreferredProbe()
-        val result = runCatching { jellyfinClient.validate(session) }
-        val valid = result.getOrNull()
-        val failure = result.exceptionOrNull()
-        when {
-            failure != null && JellyfinClient.isPlainHttpSslFailure(failure) -> {
-                if (source.adoptPlainHttpFallback(failure)) {
-                    Logger.i(TAG, "Jellyfin at ${session.serverUrl} speaks HTTP this session; saved URL stays HTTPS-preferred")
-                    runCatching { source.refreshIndex() }
-                } else {
-                    Logger.w(TAG, "Jellyfin HTTPS handshake looked like plain HTTP; not using HTTP (declined or failed): ${Redact.tokens(failure.message)}")
-                }
-            }
-            valid == false && session.isShared -> {
-                Logger.w(TAG, "${source.displayName} is no longer shared by its Syncplay host")
-                if (!session.noLongerShared) put(jellyfinSource(session.copy(noLongerShared = true)))
-            }
-            valid == false -> {
-                Logger.w(TAG, "Stored Jellyfin session for ${source.displayName} was revoked")
-                removeServer(source.key)
-            }
-            valid == true && session.noLongerShared -> put(jellyfinSource(session.copy(noLongerShared = false)))
-            valid == null && session.isShared -> movedJellyfin(session)?.let { put(jellyfinSource(it)) }
-            // Another device has its address on this network: kept like an unreachable server, and no token goes there.
-            failure is ServerMismatchException -> Logger.w(TAG, "Jellyfin ${source.displayName} unreachable: ${Redact.tokens(failure.message)}")
-            else -> runCatching { source.refreshIndex() }
+        try {
+            checkJellyfinProbe(source)
+        } finally {
+            serverCheckTicks.value = serverCheckTicks.value + 1
         }
+    }
+
+    private suspend fun checkJellyfinProbe(source: JellyfinSource) {
+        // The address probe is the part that used to race the library request. The filename index is a long
+        // download and stays outside that lock, so the library screen is not stuck behind it.
+        val refresh = source.withProbe {
+            val session = source.session
+            source.resetToPreferredProbe()
+            val result = runCatching { jellyfinClient.validate(session) }
+            val valid = result.getOrNull()
+            val failure = result.exceptionOrNull()
+            when {
+                failure != null && JellyfinClient.isPlainHttpSslFailure(failure) -> {
+                    if (source.adoptPlainHttpFallback(failure)) {
+                        Logger.i(TAG, "Jellyfin at ${session.serverUrl} speaks HTTP this session; saved URL stays HTTPS-preferred")
+                        true
+                    } else {
+                        Logger.w(TAG, "Jellyfin HTTPS handshake looked like plain HTTP; not using HTTP (declined or failed): ${Redact.tokens(failure.message)}")
+                        false
+                    }
+                }
+                valid == false && session.isShared -> {
+                    Logger.w(TAG, "${source.displayName} is no longer shared by its Syncplay host")
+                    if (!session.noLongerShared) put(jellyfinSource(session.copy(noLongerShared = true)))
+                    false
+                }
+                valid == false -> {
+                    Logger.w(TAG, "Stored Jellyfin session for ${source.displayName} was revoked")
+                    removeServer(source.key)
+                    false
+                }
+                valid == true && session.noLongerShared -> {
+                    put(jellyfinSource(session.copy(noLongerShared = false)))
+                    false
+                }
+                valid == null && session.isShared -> {
+                    movedJellyfin(session)?.let { put(jellyfinSource(it)) }
+                    false
+                }
+                // Another device has its address on this network: kept like an unreachable server, and no token goes there.
+                failure is ServerMismatchException -> {
+                    Logger.w(TAG, "Jellyfin ${source.displayName} unreachable: ${Redact.tokens(failure.message)}")
+                    false
+                }
+                else -> true
+            }
+        }
+        if (refresh) runCatching { source.refreshIndex() }
     }
 
     /** A shared Jellyfin whose address stopped answering, at another address its host gave that works. */

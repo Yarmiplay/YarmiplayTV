@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -77,7 +77,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -96,7 +98,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.sync.FeedMessage
@@ -611,10 +620,57 @@ private fun ChatLine(msg: FeedMessage, onBlock: (() -> Unit)?, onTimestampClick:
     }
 }
 
+/**
+ * A tooltip that appears after the pointer rests on [content]. Pointer movement does not write snapshot state,
+ * so hovering a row does not rebuild it on every pixel.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun StableTooltip(
+    tooltip: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var hovering by remember { mutableStateOf(false) }
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(hovering) {
+        if (hovering) {
+            delay(400)
+            show = true
+        } else {
+            show = false
+        }
+    }
+    Box(
+        modifier
+            .onPointerEvent(PointerEventType.Enter) { hovering = true }
+            .onPointerEvent(PointerEventType.Exit) { hovering = false },
+    ) {
+        content()
+        if (show) {
+            Popup(popupPositionProvider = remember { tooltipAboveAnchor() }) { tooltip() }
+        }
+    }
+}
+
+private fun tooltipAboveAnchor() = object : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val above = anchorBounds.top - popupContentSize.height - 4
+        val y = if (above >= 0) above else anchorBounds.bottom + 4
+        val x = anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        return IntOffset(x, y)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TooltipArea(tooltip = { Tooltip(label) }) {
+    StableTooltip(tooltip = { Tooltip(label) }) {
         IconButton(onClick, enabled = enabled, modifier = Modifier.testTag("playlist_$label")) { Icon(icon, contentDescription = label) }
     }
 }

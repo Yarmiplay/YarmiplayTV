@@ -65,4 +65,9 @@ val openSourceComponents = listOf(
         "SIL Open Font License 1.1",
         "https://github.com/rsms/inter",
     ),
+    OpenSourceComponent(
+        "Roboto (subtitle and on-screen display)",
+        "Apache 2.0",
+        "https://github.com/googlefonts/roboto",
+    ),
 )
