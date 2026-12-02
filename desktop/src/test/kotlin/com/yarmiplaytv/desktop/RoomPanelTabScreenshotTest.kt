@@ -11,7 +11,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -97,7 +96,8 @@ class RoomPanelTabScreenshotTest {
         val outDir = File("build/screenshots")
         outDir.mkdirs()
         val file = File(outDir, "$name.png")
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        // A tooltip Popup is a second semantics root, so the picture is the panel, not whichever root is first.
+        ImageIO.write(onNodeWithTag("room_panel").captureToImage().toAwtImage(), "png", file)
         println("SAVED_SCREENSHOT: " + file.absolutePath)
     }
 
