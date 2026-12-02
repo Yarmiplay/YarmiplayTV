@@ -226,6 +226,9 @@ class GrowingRelayTest {
             }
             assertArrayEquals(data.copyOfRange(step, 2 * step), second)
             get("media.ts", "bytes=${grower.length}-").use { assertEquals("past what exists", 416, it.code) }
+            // Stop adding connections before the file finishes, so this race doesn't move the read off the last segment.
+            hammer.join(5_000)
+            assertFalse(hammer.isAlive)
 
             // The server writes the rest and finishes; its last block is only partly filled.
             grower.length = total
@@ -245,8 +248,6 @@ class GrowingRelayTest {
             assertArrayEquals("the end, partial block included", data.copyOfRange(tailAt.toInt(), total), tail)
             assertTrue(grower.fileRequests.all { it.getHeader("Authorization") == "Bearer secret-token" })
             assertEquals("never asked for bytes that weren't written", emptyList<String>(), grower.refused)
-            hammer.join(5_000)
-            assertFalse(hammer.isAlive)
             transfer.stop()
         } finally {
             proxy.close()
