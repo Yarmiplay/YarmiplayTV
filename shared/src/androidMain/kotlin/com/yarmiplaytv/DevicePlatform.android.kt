@@ -20,6 +20,8 @@ actual object DevicePlatform {
 
     internal fun appContextOrNull(): Context? = appContext
 
+    actual val isWindows: Boolean = false
+
     actual val isTv: Boolean
         get() {
             val ctx = appContext ?: return false

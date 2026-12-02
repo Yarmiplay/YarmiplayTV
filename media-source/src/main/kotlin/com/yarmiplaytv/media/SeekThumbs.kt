@@ -105,33 +105,40 @@ fun subtitleSiblings(videoName: String, folderNames: Collection<String>): List<S
     }
 }
 
-private fun stemBelongsTo(videoName: String, subtitleName: String): Boolean {
-    val videoStem = videoName.substringBeforeLast('.').lowercase()
-    val stem = subtitleName.substringBeforeLast('.').lowercase()
-    if (stem == videoStem) return true
-    val lang = stem.substringAfterLast('.', "")
-    val base = stem.substringBeforeLast('.')
-    return base == videoStem && lang.isNotEmpty() && lang.length <= 8 && lang.all { it.isLetter() }
-}
+private fun stemBelongsTo(videoName: String, subtitleName: String): Boolean = sidecarStem(videoName, subtitleName)
 
-/** [subtitleName] belongs beside [videoName]: the same name, or that name plus one language tag. */
+/**
+ * [subtitleName] belongs beside [videoName]: the same name, or that name plus language and flag tags
+ * (`Episode.en.ass`, `Episode.he-IL.srt`, `Episode.eng.forced.ssa`). A bare number is a different file.
+ */
 fun sidecarMatches(videoName: String, subtitleName: String): Boolean {
     val ext = subtitleName.substringAfterLast('.', "").lowercase()
     if (ext !in SUBTITLE_EXTENSIONS) return false
+    return sidecarStem(videoName, subtitleName)
+}
+
+private fun sidecarStem(videoName: String, subtitleName: String): Boolean {
     val videoStem = videoName.substringBeforeLast('.').lowercase()
     val stem = subtitleName.substringBeforeLast('.').lowercase()
     if (stem == videoStem) return true
-    val lang = stem.substringAfterLast('.', "")
-    val base = stem.substringBeforeLast('.')
-    return base == videoStem && lang.isNotEmpty() && lang.length <= 8 && lang.all { it.isLetter() }
+    if (!stem.startsWith("$videoStem.")) return false
+    val tags = stem.removePrefix("$videoStem.").split('.')
+    return tags.isNotEmpty() && tags.all(::sidecarTag)
 }
 
-/** The language tag in `Episode.en.srt`, or null when the file is just `Episode.srt`. */
+/** A language or flag such as `en`, `he-IL`, `forced`. A number on its own is another episode or a year. */
+private fun sidecarTag(tag: String): Boolean {
+    if (tag.isEmpty() || tag.length > 12) return false
+    if (tag.all { it.isDigit() }) return false
+    return tag.all { it.isLetter() || it.isDigit() || it == '-' || it == '_' }
+}
+
+/** The language tag in `Episode.en.srt` or `Episode.he-IL.srt`, or null when the file is just `Episode.srt`. */
 fun sidecarLanguage(fileName: String): String? {
     val stem = fileName.substringBeforeLast('.')
     val lang = stem.substringAfterLast('.', "")
     val base = stem.substringBeforeLast('.')
-    if (base == stem || lang.isEmpty() || lang.length > 8 || lang.any { !it.isLetter() }) return null
+    if (base == stem || !sidecarTag(lang) || lang.any { it.isDigit() }) return null
     return lang
 }
 

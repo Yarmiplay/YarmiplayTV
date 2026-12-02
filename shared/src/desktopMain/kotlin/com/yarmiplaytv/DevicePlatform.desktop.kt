@@ -3,6 +3,8 @@ package com.yarmiplaytv
 import java.net.InetAddress
 
 actual object DevicePlatform {
+    actual val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows")
+
     actual val isTv: Boolean get() = false
     actual val deviceModel: String by lazy {
         System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }

@@ -86,8 +86,12 @@ internal fun runApp(args: List<String>) {
     val configDir = DesktopPaths.portableDir() ?: DesktopPaths.migrateLegacyConfig()
     val boundsFile = File(configDir, "window.properties")
     val store = desktopSettingsStore(configDir)
-    // macOS reads the window appearance once, when AWT starts: before the first window, from the saved theme.
-    System.setProperty("apple.awt.application.appearance", macAppearance(runBlocking { store.current() }.theme))
+    val saved = runBlocking { store.current() }
+    // Skiko reads skiko.renderApi when the first Compose window is created. Every window in this process
+    // (home, classic room, classic player, picture-in-picture) uses it, so it is set before any of them.
+    // macOS and Linux are left on Skiko's own default. macOS also reads the title-bar appearance once, here.
+    applyWindowsSkiaRenderer(saved.windowsRenderer)
+    System.setProperty("apple.awt.application.appearance", macAppearance(saved.theme))
     val updateSource = updateSource(args = args)
     val installer = (updateSource as? UpdateSource.DownloadPage)?.installer
     val failedInstall = loadPendingUpdateFailure(System.getenv(FAILED_INSTALL)?.ifEmpty { null })
@@ -123,6 +127,9 @@ internal fun runApp(args: List<String>) {
         error?.printStackTrace()
         JOptionPane.showMessageDialog(null, message, "YarmiplayTV", JOptionPane.ERROR_MESSAGE)
         exitProcess(1)
+    }
+    resolveInstalledLauncher()?.takeIf { it.isFile }?.let { launcher ->
+        app.relaunchApp = { startPackagedApp(launcher) }
     }
     val player = app.player as DesktopMpvPlayer
     DesktopVideo.surface = { _, modifier -> VideoSurface(player.renderer, modifier) }

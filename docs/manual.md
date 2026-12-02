@@ -252,8 +252,10 @@ openings and endings** in the room (see [In the room](#in-the-room)), or, watchi
 Settings > Playback can also stop showing the button.
 
 - **Audio and subtitles:** pick a track in the player. Subtitle files beside a video (`.srt`, `.ass`, `.ssa`, `.vtt`,
-  the same name or that name plus a language, like `Episode.en.ass`) are loaded too, and so are the sidecar files
-  Jellyfin and Plex already know. **Open subtitle file** in the subtitles menu picks one on a computer, a phone, or
+  the same name or that name plus language and flag tags, like `Episode.en.ass` or `Episode.eng.forced.srt`) are
+  loaded too, including files beside an FTP or SMB video and files beside a video opened from a folder on the
+  device, and so are the sidecar files Jellyfin and Plex already know. **Settings > Playback** has **Override
+  ASS/SSA styles** (ASS override) on a phone, a TV, and a computer. Off keeps the file's own position and style. **Open subtitle file** in the subtitles menu picks one on a computer, a phone, or
   in the browser. On a computer you can also drop a subtitle onto the window: it attaches to the video that's
   playing, or to a video dropped with it, and it is not added to the shared playlist. A file you open or drop is
   selected. One found automatically is selected only when nothing else is, preferring the languages in
@@ -269,6 +271,11 @@ Settings > Playback can also stop showing the button.
   **S** or **F6** saves the frame without the subtitles. On a phone or TV the picture always includes the subtitles.
   Screenshots are PNG files, exactly the picture; Settings > Media > **Screenshot format** switches to smaller JPEGs.
 - **Hardware decoding** is on by default; turn it off in Settings > Playback if a video doesn't play right.
+- **OpenGL renderer** (Windows): Direct3D stutters the mouse while a focused window is moved when G-SYNC is on.
+  **Auto** uses OpenGL when NVIDIA reports G-SYNC is on for a display, and Direct3D otherwise. **On** always uses
+  OpenGL. **Off** always uses Direct3D. The choice applies to every window after a restart; **Restart now** does
+  that when this install can start itself again. Auto does not see AMD FreeSync or Intel Adaptive Sync. If the
+  mouse still lags with Auto, choose **On**.
 
 ### The remote on a TV
 
@@ -449,8 +456,9 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 - **MyAnimeList:** opens the MyAnimeList screen.
 - **Syncing:** when you unpause, catching up and slowing down, when you're ready, remembering playlists, the
   chat and whether new messages show over the video, and your device's name.
-- **Playback:** hardware decoding, picture-in-picture, skipping openings and endings when watching alone, the
-  Skip button and finding them by listening, the seek step and the audio and subtitle languages.
+- **Playback:** hardware decoding, the OpenGL renderer on Windows, picture-in-picture, skipping openings and
+  endings when watching alone, the Skip button and finding them by listening, the seek step and the audio and
+  subtitle languages.
 - **Appearance:** the theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), or **Match the system**
@@ -463,6 +471,16 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   reporting a problem, and open-source licenses. On a TV, these links show a QR code to open on your phone.
 
 ## Troubleshooting
+
+### The mouse lags when the window is focused (Windows)
+
+G-SYNC does this while the window is focused, including over empty space, on the player, home and classic view.
+It stops when the window is in the background or G-SYNC is turned off. **Settings > Playback > OpenGL renderer**
+switches the window's graphics off Direct3D. **Auto** asks the NVIDIA driver (its NvAPI, `NvAPI_Disp_GetVRRInfo`)
+whether variable refresh is enabled on a connected display, and uses OpenGL when it is. That call is the driver's
+own, already installed with it. It does not see AMD FreeSync or Intel Adaptive Sync, and if the driver doesn't
+answer, Auto keeps Direct3D. Choose **On** and restart if the mouse still lags. A `SKIKO_RENDER_API`
+environment variable, if one is set, overrides this setting.
 
 ### I can't connect to the server
 

@@ -18,7 +18,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.util.ArrayDeque
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Where a relayed file can be read right now: the session and the file's id in the room. */
@@ -44,8 +43,12 @@ class RelayTransfer(
 ) {
     /** Where the player reads; the stream loop fills ahead of it. */
     private val readerPos = MutableStateFlow(0L)
-    /** One entry per player connection. mpv asks for several ranges at once, and a single position would cancel the others. */
-    private val readers = ConcurrentHashMap<Int, Long>()
+    /**
+     * One entry per player connection. mpv asks for several ranges at once, and a single position would cancel the others.
+     * A plain map under this lock: iterating [ConcurrentHashMap] values while a connection opens or closes throws
+     * [NoSuchElementException] and kills the download.
+     */
+    private val readers = HashMap<Int, Long>()
     private val readerIds = AtomicInteger()
     private var streamJob: Job? = null
     private var prefetchJob: Job? = null
@@ -112,19 +115,27 @@ class RelayTransfer(
     /** A player connection that needs [offset]; [moveReader] follows it and [closeReader] drops it. */
     fun openReader(offset: Long): Int {
         val id = readerIds.incrementAndGet()
-        readers[id] = offset.coerceIn(0, size)
+        synchronized(readers) { readers[id] = offset.coerceIn(0, size) }
         demand(offset)
         return id
     }
 
     fun moveReader(id: Int, offset: Long) {
         val at = offset.coerceIn(0, size)
-        if (readers.replace(id, at) != null) demand(at)
+        val present = synchronized(readers) {
+            if (!readers.containsKey(id)) false else {
+                readers[id] = at
+                true
+            }
+        }
+        if (present) demand(at)
     }
 
     fun closeReader(id: Int) {
-        readers.remove(id)
+        synchronized(readers) { readers.remove(id) }
     }
+
+    private fun readerPositions(): List<Long> = synchronized(readers) { readers.values.toList() }
 
     /** Waits up to [timeoutMs] for bytes at [offset]; returns how many are there without a gap (0 on timeout). */
     suspend fun awaitAvailable(offset: Long, timeoutMs: Long): Long {
@@ -232,7 +243,7 @@ class RelayTransfer(
 
     /** The earliest player connection that still needs bytes, else the last single demand. */
     private fun focus(): Long {
-        val live = readers.values.toList()
+        val live = readerPositions()
         if (live.isEmpty()) return readerPos.value
         return live.filter { cache.availableFrom(it) == 0L }.minOrNull() ?: live.min()
     }
@@ -244,7 +255,7 @@ class RelayTransfer(
     private fun wanted(first: Int, end: Int): Boolean {
         val from = cache.blockStart(first)
         val to = cache.blockStart(end)
-        val points = readers.values.toList().ifEmpty { listOf(readerPos.value) }
+        val points = readerPositions().ifEmpty { listOf(readerPos.value) }
         return points.any { reader ->
             reader in from until to ||
                 (from >= cache.blockStart(cache.blockOf(reader)) && from < reader + READ_AHEAD)

@@ -875,6 +875,7 @@ private fun PlaybackSettings(container: AppContainer) {
     ) { on ->
         savePlayback { it.copy(hardwareDecoding = on) }
     }
+    if (showWindowsRendererSetting()) WindowsRendererSetting(container)
     if (container.deviceKind != DeviceKind.DESKTOP) {
         SettingsToggle(
             "HDMI audio passthrough",
@@ -949,6 +950,7 @@ private fun PlaybackSettings(container: AppContainer) {
             SubtitleStyleOverride.BOTH -> "Position and style"
         },
         Modifier.testTag("subtitle_override"),
+        subtitle = "ASS override. Off keeps the file's position and style. Position, style, or both use your playback settings on ASS and SSA subtitles.",
     ) {
         val order = SubtitleStyleOverride.entries
         val index = order.indexOf(pb.subtitleOverride).let { if (it < 0) 0 else it }
@@ -1116,9 +1118,16 @@ private fun SettingTextField(
 }
 
 @Composable
-private fun ValueSetting(title: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ValueSetting(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (subtitle != null) Text(subtitle, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
         Text(value, color = AppColors.Accent, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -186,6 +186,7 @@ class SyncController(
             confirmPlainText = confirmPlainText,
         )
         newClient.savedOperatorPassword = { room -> passwordKey(room)?.let { operatorPasswords?.get(it) } }
+        newClient.rememberOperatorPassword = { room, password -> passwordKey(room)?.let { savePassword(it, password) } }
         newClient.lanDiscovery = lanDiscovery
         clientFlow.value = newClient
         // Only on the first join: a reconnect after creating it already goes to the managed room.

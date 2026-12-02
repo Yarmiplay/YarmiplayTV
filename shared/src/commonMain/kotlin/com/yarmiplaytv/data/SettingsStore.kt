@@ -431,6 +431,11 @@ data class AppSettings(
     val anilistQueue: List<AniListQueued> = emptyList(),
     /** Saved rooms (chosen by the user) first, then the rooms joined recently. */
     val savedRooms: List<SavedRoom> = emptyList(),
+    /**
+     * Windows desktop Skiko renderer. Read before the first window; a change applies on the next launch.
+     * Android, macOS and Linux keep this at [WindowsRenderer.AUTO] and never apply it.
+     */
+    val windowsRenderer: WindowsRenderer = WindowsRenderer.AUTO,
 )
 
 
@@ -508,6 +513,7 @@ class SettingsStore(
         val chatOnVideo = booleanPreferencesKey("chat_on_video")
         val classicMode = booleanPreferencesKey("classic_mode")
         val classicCloseTogether = booleanPreferencesKey("classic_close_together")
+        val windowsRenderer = stringPreferencesKey("windows_renderer")
         val voiceChat = booleanPreferencesKey("voice_chat")
         val voiceAutoJoin = booleanPreferencesKey("voice_auto_join")
         val voiceWaitToJoinEmptyRoom = booleanPreferencesKey("voice_wait_to_join_empty_room")
@@ -789,6 +795,7 @@ class SettingsStore(
             anilistIgnoredNames = p[Keys.anilistIgnoredNames]?.associate { it.substringBefore('\t') to it.substringAfter('\t', "") } ?: emptyMap(),
             anilistQueue = p[Keys.anilistQueue]?.let { runCatching { json.decodeFromString(anilistQueueSerializer, it) }.getOrNull() } ?: emptyList(),
             savedRooms = p[Keys.savedRooms]?.let(SavedRooms::decode) ?: emptyList(),
+            windowsRenderer = WindowsRenderer.fromKey(p[Keys.windowsRenderer]),
         )
     }
 
@@ -1072,6 +1079,8 @@ class SettingsStore(
     suspend fun saveClassicMode(on: Boolean) = dataStore.edit { it[Keys.classicMode] = on }
 
     suspend fun saveClassicCloseTogether(on: Boolean) = dataStore.edit { it[Keys.classicCloseTogether] = on }
+
+    suspend fun saveWindowsRenderer(mode: WindowsRenderer) = dataStore.edit { it[Keys.windowsRenderer] = mode.key }
 
     suspend fun saveVoiceChat(on: Boolean) = dataStore.edit { it[Keys.voiceChat] = on }
 

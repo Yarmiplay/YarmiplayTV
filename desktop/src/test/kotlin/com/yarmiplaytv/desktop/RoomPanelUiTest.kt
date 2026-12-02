@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
@@ -140,7 +139,8 @@ class RoomPanelUiTest {
         waitForIdle()
         val file = File(dir, "${System.getProperty("os.name").substringBefore(' ').lowercase()}/$name.png")
         file.parentFile.mkdirs()
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        // A tooltip Popup is a second semantics root, so the whole composition is not a single root while one is open.
+        ImageIO.write(onNodeWithTag("room_panel").captureToImage().toAwtImage(), "png", file)
     }
 
     @Test

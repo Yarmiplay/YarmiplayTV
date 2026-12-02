@@ -279,23 +279,21 @@ class VoiceProcessingUpgradeTest {
                 outRms > inRms * 0.45,
             )
 
-            val noise = ShortArray(960 * 30)
-            var seed = 0x12345678
-            for (i in noise.indices) {
-                seed = seed * 1664525 + 1013904223
-                noise[i] = ((((seed ushr 16) and 0xFFFF) - 32768) * 0.08).toInt().toShort()
-            }
-            var noiseIn = 0.0
-            var noiseOut = 0.0
-            for (f in 0 until 30) {
-                val frame = noise.copyOfRange(f * 960, (f + 1) * 960)
-                val out = dfn.processFrame20ms(frame, channels = 1)
-                if (f >= 18) {
-                    noiseIn += VoicePcm.rms(frame)
-                    noiseOut += VoicePcm.rms(out)
+            // Five frames over the real-time budget shut the model off, and every frame after that is the
+            // input unchanged. Those frames are not an attenuation result, so a stalled runner is measured again.
+            val first = noiseAttenuation(dfn)
+            val (noiseIn, noiseOut) = if (first != null) {
+                first
+            } else {
+                val retry = DeepFilterNetProcessor(onFallback = { fallbackReason = it })
+                try {
+                    noiseAttenuation(retry) ?: error(
+                        "DeepFilterNet3 stopped before the noise measurement finished (${retry.failureReason})",
+                    )
+                } finally {
+                    retry.close()
                 }
             }
-            println("DFN3_NOISE IN=$noiseIn OUT=$noiseOut LSNR=${dfn.lastLocalSnrDb}")
             assertTrue(
                 "DeepFilterNet3 should attenuate noise (in=$noiseIn out=$noiseOut)",
                 noiseOut < noiseIn * 0.55,
@@ -422,6 +420,37 @@ class VoiceProcessingUpgradeTest {
         )
         assertEquals(32_000, VoiceMediaSession.opusBitrate(legacyRelay32, 128_000))
         assertEquals(1, VoiceMediaSession.opusChannels(legacyRelay32, preferredStereo = true))
+    }
+
+    /**
+     * Noise after the model has warmed up. Returns null when the processor shuts down first: the frames
+     * after that are the input unchanged, so they cannot show whether the model attenuates.
+     */
+    private fun noiseAttenuation(processor: DeepFilterNetProcessor): Pair<Double, Double>? {
+        val noise = ShortArray(960 * 30)
+        var seed = 0x12345678
+        for (i in noise.indices) {
+            seed = seed * 1664525 + 1013904223
+            noise[i] = ((((seed ushr 16) and 0xFFFF) - 32768) * 0.08).toInt().toShort()
+        }
+        var noiseIn = 0.0
+        var noiseOut = 0.0
+        var filtered = 0
+        for (f in 0 until 30) {
+            if (!processor.isAvailable) break
+            val frame = noise.copyOfRange(f * 960, (f + 1) * 960)
+            val out = processor.processFrame20ms(frame, channels = 1)
+            if (f >= 18) {
+                noiseIn += VoicePcm.rms(frame)
+                noiseOut += VoicePcm.rms(out)
+                filtered++
+            }
+        }
+        println(
+            "DFN3_NOISE IN=$noiseIn OUT=$noiseOut LSNR=${processor.lastLocalSnrDb} " +
+                "FILTERED=$filtered AVAIL=${processor.isAvailable} LAST_MS=${"%.2f".format(processor.lastFrameTimeMs)}",
+        )
+        return if (filtered == 12) noiseIn to noiseOut else null
     }
 
     /** Harmonic stack with slow amplitude modulation — closer to voiced speech than a pure tone. */

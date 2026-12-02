@@ -328,6 +328,12 @@ class AppContainer(
     /** Called when the person or platform requests shutting down the application. */
     var onExitApp: (() -> Unit)? = null
 
+    /**
+     * Starts a new copy of a packaged desktop install and returns true when that process was started.
+     * Null when this process cannot relaunch itself (Android, a Gradle run). The caller then quits.
+     */
+    var relaunchApp: (() -> Boolean)? = null
+
     fun exitApp() {
         playlist.stop()
         sync.disconnect()

@@ -72,6 +72,11 @@ class ManagedRoomsTest {
     @Test
     fun `creating a managed room asks the server, joins the room it names and identifies there`() {
         val c = client()
+        val remembered = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+        c.rememberOperatorPassword = { room, saved ->
+            assertFalse(c.state.value.isOperator)
+            remembered += room to saved
+        }
         connect(c)
         assertTrue(c.createManagedRoom("  movie night  "))
         val first = eventuallyValue("controllerAuth") { sets().firstOrNull { it.first == "controllerAuth" }?.second }
@@ -94,6 +99,7 @@ class ManagedRoomsTest {
         eventually("operator") { c.state.value.isOperator }
         assertTrue(c.state.value.inManagedRoom)
         eventually("own success event with the password") { SyncplayEvent.ControllerAuth("ana", managed, true, password) in events }
+        assertTrue(remembered.any { it.first == managed && it.second == password })
     }
 
     @Test

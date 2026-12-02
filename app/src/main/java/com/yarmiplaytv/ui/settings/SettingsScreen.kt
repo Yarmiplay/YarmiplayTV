@@ -54,6 +54,7 @@ import com.yarmiplaytv.DevicePlatform
 import com.yarmiplaytv.data.PlaybackPrefs
 import com.yarmiplaytv.data.VoiceNoiseMode
 import com.yarmiplaytv.media.subtitles.SubtitleLanguages
+import com.yarmiplaytv.player.SubtitleStyleOverride
 import com.yarmiplaytv.syncplay.SyncSettings
 import com.yarmiplaytv.syncplay.UnpauseMode
 import com.yarmiplaytv.ui.components.ActionButton
@@ -509,6 +510,22 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     container.scope.launch { container.settingsStore.savePlayback(container.settings.value.playback.copy(subtitleLanguages = text)) }
                 }
                 TvTextField(subtitles, { subtitles = it }, "Preferred subtitle languages (restart to apply)", placeholder = "eng,en")
+                ValueRow(
+                    "Override ASS/SSA styles",
+                    when (pb.subtitleOverride) {
+                        SubtitleStyleOverride.OFF -> "Off"
+                        SubtitleStyleOverride.POSITION -> "Position"
+                        SubtitleStyleOverride.STYLE -> "Style"
+                        SubtitleStyleOverride.BOTH -> "Position and style"
+                    },
+                    {
+                        val order = SubtitleStyleOverride.entries
+                        val index = order.indexOf(pb.subtitleOverride).let { if (it < 0) 0 else it }
+                        savePlayback(pb.copy(subtitleOverride = order[(index + 1) % order.size]))
+                    },
+                    Modifier.testTag("subtitle_override"),
+                    subtitle = "ASS override. Off keeps the file's position and style.",
+                )
                 ToggleRow(
                     "Online subtitles search",
                     pb.onlineSubtitlesSearch,

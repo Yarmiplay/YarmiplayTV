@@ -5,6 +5,9 @@ expect object DevicePlatform {
     /** True on Google TV / Android TV (Leanback / TV UI mode). */
     val isTv: Boolean
 
+    /** Windows desktop. False on Android, macOS and Linux. */
+    val isWindows: Boolean
+
     /** Device model on Android, host name on desktop; part of the default Syncplay name. */
     val deviceModel: String
 
