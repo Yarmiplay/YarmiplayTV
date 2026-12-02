@@ -194,6 +194,14 @@ class GrowingRelayTest {
             val transfer = RelayTransfer("g", "Recording", size, cache, http, scope, index, source)
             transfer.demand(0)
             transfer.start()
+            // Opening and closing connections while a range downloads used to throw from the reader map and stop the fetch.
+            val hammer = Thread {
+                repeat(2_000) { i ->
+                    val id = transfer.openReader((i * 4096L) % (1L shl 20))
+                    transfer.moveReader(id, (i * 8192L) % (1L shl 20))
+                    transfer.closeReader(id)
+                }
+            }.apply { isDaemon = true; start() }
             val url = proxy.url(transfer)
             assertTrue(url.endsWith("/index.m3u8"))
             val client = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build()
@@ -237,6 +245,8 @@ class GrowingRelayTest {
             assertArrayEquals("the end, partial block included", data.copyOfRange(tailAt.toInt(), total), tail)
             assertTrue(grower.fileRequests.all { it.getHeader("Authorization") == "Bearer secret-token" })
             assertEquals("never asked for bytes that weren't written", emptyList<String>(), grower.refused)
+            hammer.join(5_000)
+            assertFalse(hammer.isAlive)
             transfer.stop()
         } finally {
             proxy.close()
