@@ -93,6 +93,11 @@ class NvidiaGsyncTest {
             props.clear()
             applyWindowsSkiaRenderer(WindowsRenderer.OPENGL, windows = true, probe = { error("probe failed") }, setProperty = set)
             assertEquals("OPENGL", props.single().second)
+
+            props.clear()
+            applyWindowsSkiaRenderer(WindowsRenderer.OPENGL, windows = true, arch = "aarch64", probe = { GsyncReport.ON }, setProperty = set)
+            assertEquals("DIRECT3D", props.single().second)
+            assertFalse(WindowsRendererRuntime.openGlSupported)
         } finally {
             WindowsRendererRuntime.gsync = gsync
             WindowsRendererRuntime.usingOpenGl = openGl

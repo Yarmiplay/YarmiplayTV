@@ -31,12 +31,16 @@ import java.io.File
 internal fun applyWindowsSkiaRenderer(
     choice: WindowsRenderer,
     windows: Boolean = isWindows,
+    // A test can pretend to be Windows without being a Windows ARM machine. The host arch only
+    // matters on a real Windows process: GitHub's macOS runners are ARM, and Skiko's Windows
+    // OpenGL rejection is about the Windows build, not the machine running the test.
+    arch: String = if (isWindows) System.getProperty("os.arch").orEmpty() else "amd64",
     probe: () -> GsyncReport = { detectNvidiaGsync() },
     setProperty: (String, String) -> String? = System::setProperty,
 ) {
     if (!windows) return
     val gsync = runCatching(probe).getOrDefault(GsyncReport.UNKNOWN)
-    val openGlSupported = windowsOpenGlSupported(System.getProperty("os.arch").orEmpty())
+    val openGlSupported = windowsOpenGlSupported(arch)
     val api = skiaRenderApiName(choice, gsync, openGlSupported)
     setProperty("skiko.renderApi", api)
     WindowsRendererRuntime.gsync = gsync
