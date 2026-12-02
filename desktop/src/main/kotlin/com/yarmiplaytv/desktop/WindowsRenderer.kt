@@ -31,9 +31,9 @@ import java.io.File
 internal fun applyWindowsSkiaRenderer(
     choice: WindowsRenderer,
     windows: Boolean = isWindows,
-    // A test can pretend to be Windows without being a Windows ARM machine. The host arch only
-    // matters on a real Windows process: GitHub's macOS runners are ARM, and Skiko's Windows
-    // OpenGL rejection is about the Windows build, not the machine running the test.
+    // A test can pretend to be Windows without being a Windows ARM machine. The host architecture
+    // matters only in a real Windows process: GitHub's macOS runners are ARM, and Skiko rejects
+    // OpenGL on Windows ARM, not on the machine that happens to run the test.
     arch: String = if (isWindows) System.getProperty("os.arch").orEmpty() else "amd64",
     probe: () -> GsyncReport = { detectNvidiaGsync() },
     setProperty: (String, String) -> String? = System::setProperty,
