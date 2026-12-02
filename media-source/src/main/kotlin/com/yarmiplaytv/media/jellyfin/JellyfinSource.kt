@@ -19,6 +19,7 @@ import com.yarmiplaytv.media.ReportState
 import com.yarmiplaytv.media.ResolveResult
 import com.yarmiplaytv.media.SkipSegment
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 class JellyfinSource(
@@ -297,10 +298,31 @@ class JellyfinSource(
 
     private fun withToken(delivery: String): String {
         val absolute = if (delivery.startsWith("http://") || delivery.startsWith("https://")) delivery
-        else base.trimEnd('/') + "/" + delivery.trimStart('/')
+        else joinBase(delivery)
         if ("api_key=" in absolute) return absolute
         val key = java.net.URLEncoder.encode(token, "UTF-8")
         return absolute + (if ('?' in absolute) "&" else "?") + "api_key=$key"
+    }
+
+    /**
+     * A reverse proxy serves Jellyfin under a prefix (`https://example.com/jellyfin`). PlaybackInfo's
+     * DeliveryUrl is already an absolute path that includes that prefix (`/jellyfin/Videos/...`).
+     * Prepending [base] again would request `/jellyfin/jellyfin/Videos/...` and the sidecar 404s.
+     * A path that does not include the prefix (`/Videos/...`) is still resolved under [base].
+     */
+    private fun joinBase(delivery: String): String {
+        val trimmedBase = base.trimEnd('/')
+        val baseUrl = trimmedBase.toHttpUrlOrNull()
+        val basePath = baseUrl?.encodedPath?.trimEnd('/').orEmpty()
+        val pathOnly = delivery.substringBefore('?')
+        if (baseUrl != null && pathOnly.startsWith("/") && basePath.isNotEmpty() &&
+            (pathOnly == basePath || pathOnly.startsWith("$basePath/"))
+        ) {
+            val origin = baseUrl.newBuilder().encodedPath("/").query(null).fragment(null).build()
+            return origin.resolve(delivery.trimStart('/'))?.toString()
+                ?: (origin.toString().trimEnd('/') + delivery)
+        }
+        return trimmedBase + "/" + delivery.trimStart('/')
     }
 
     override suspend fun storedSeekFrames(itemId: String): StoredSeekFrames? {

@@ -32,6 +32,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.webrtc.java)
     testRuntimeOnly(variantOf(libs.webrtc.java) { classifier(webrtcClassifier) })
     testImplementation(libs.onnxruntime)

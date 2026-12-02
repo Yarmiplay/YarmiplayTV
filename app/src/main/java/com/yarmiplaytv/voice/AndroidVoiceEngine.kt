@@ -103,6 +103,7 @@ class AndroidVoiceEngine(
     private var previousCallVolume: Int? = null
     private var deviceCallback: AudioDeviceCallback? = null
     override var onDeviceLost: ((input: Boolean) -> Unit)? = null
+    override var onMediaLost: (() -> Unit)? = null
 
     init {
         registerDeviceCallback()
@@ -162,7 +163,7 @@ class AndroidVoiceEngine(
         } else {
             activeDiscord = false
         }
-        val media = VoiceMediaSession(scope)
+        val media = VoiceMediaSession(scope).also { it.onTransportLost = { onMediaLost?.invoke() } }
         media.setPreferredBitrate(preferredBitrateBps)
         media.setPreferredStereo(preferredStereoMode)
         if (!media.connect(params)) {

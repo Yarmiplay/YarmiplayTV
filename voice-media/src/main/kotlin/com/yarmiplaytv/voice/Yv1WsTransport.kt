@@ -35,16 +35,25 @@ class Yv1WsTransport(
     private val scope: CoroutineScope,
     private val onAudio: (sender: Long, opus: ByteArray, sequence: Int, timestamp: Int) -> Unit,
     private val client: OkHttpClient = defaultClient,
+    private val onClosed: () -> Unit = {},
 ) {
     private val seq = AtomicInteger((Math.random() * Int.MAX_VALUE).toInt())
     private val timestampSamples = AtomicInteger(0)
     private val closed = AtomicBoolean(false)
     private val receivedAny = AtomicBoolean(false)
+    /** True once [start] has handed a live socket to the caller. */
+    private val accepted = AtomicBoolean(false)
+    /** Set by [armClosedCallback] once the owner is listening, so a failed dial does not report a drop. */
+    private val armed = AtomicBoolean(false)
     private val sendLock = Mutex()
+    private val life = Any()
     private var socket: WebSocket? = null
     private var keepaliveJob: Job? = null
 
     val receivedInbound: Boolean get() = receivedAny.get()
+
+    /** True after the socket was closed locally or by the peer. */
+    val isClosed: Boolean get() = closed.get()
 
     suspend fun start(): Boolean {
         if (closed.get() || syncplayPort <= 0) return false
@@ -66,14 +75,20 @@ class Yv1WsTransport(
                     handlePacket(bytes.toByteArray())
                 }
 
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    // A peer close arrives here first. onClosed follows only after this side completes it.
+                    noteRemoteClose()
+                    runCatching { webSocket.close(1000, null) }
+                }
+
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     println("Yv1WsTransport failure url=$logUrl error=${t.message}")
                     if (!opened.isCompleted) opened.complete(false)
-                    closed.set(true)
+                    noteRemoteClose()
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    closed.set(true)
+                    noteRemoteClose()
                 }
             },
         )
@@ -92,17 +107,57 @@ class Yv1WsTransport(
                 sendKeepalive()
             }
         }
+        // A drop during open already set [closed]. Report that as a failed start, not as a later drop.
+        val live = synchronized(life) {
+            if (closed.get()) false else {
+                accepted.set(true)
+                true
+            }
+        }
+        if (!live) {
+            keepaliveJob?.cancel()
+            keepaliveJob = null
+            runCatching { ws.cancel() }
+            socket = null
+            return false
+        }
         println("Yv1WsTransport open ok url=$logUrl")
         return true
     }
 
+    /**
+     * After the owner has published this transport as live. A socket that already died, or dies later,
+     * runs [onClosed] exactly once. A failed [start] and a local [close] do not.
+     */
+    fun armClosedCallback() {
+        val notify = synchronized(life) {
+            if (!accepted.get()) return@synchronized false
+            armed.set(true)
+            closed.get()
+        }
+        if (notify) onClosed()
+    }
+
     fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        val first = synchronized(life) { closed.compareAndSet(false, true) }
         keepaliveJob?.cancel()
         keepaliveJob = null
-        runCatching { sendBye() }
-        runCatching { socket?.close(1000, null) }
+        if (first) runCatching { sendBye() }
+        val ws = socket
         socket = null
+        runCatching { ws?.close(1000, null) }
+    }
+
+    /**
+     * Peer failure or close. [onClosed] runs only for a socket [start] already handed to the caller,
+     * so a failed dial and a local [close] stay quiet.
+     */
+    private fun noteRemoteClose() {
+        val notify = synchronized(life) {
+            val first = closed.compareAndSet(false, true)
+            first && accepted.get() && armed.get()
+        }
+        if (notify) onClosed()
     }
 
     suspend fun sendAudio(opus: ByteArray, frameSamples: Int = 960) {

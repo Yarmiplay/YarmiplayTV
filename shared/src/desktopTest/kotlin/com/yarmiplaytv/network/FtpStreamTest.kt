@@ -1,6 +1,7 @@
 package com.yarmiplaytv.network
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.BufferedWriter
@@ -9,6 +10,9 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FtpStreamTest {
     @Test
@@ -54,6 +58,65 @@ class FtpStreamTest {
         assertTrue(body.contains("bcd"))
         val missing = http(url.replace("/t/", "/t/nope"), null)
         assertTrue(missing.startsWith("HTTP/1.1 404"))
+    }
+
+    @Test
+    fun emptyFileIs200WithNoBodyAndAnyRangeIs416() {
+        val stream = LoopbackStream()
+        val url = stream.publish("empty.bin", 0, RemoteReader { _, _, _ -> 0 })
+        val whole = http(url, null)
+        assertTrue(whole, whole.startsWith("HTTP/1.1 200"))
+        assertTrue(whole, whole.contains("Content-Length: 0"))
+        assertFalse(whole, whole.contains("Content-Length: 1"))
+        val ranged = http(url, "bytes=0-0")
+        assertTrue(ranged, ranged.startsWith("HTTP/1.1 416"))
+        val suffix = http(url, "bytes=-1")
+        assertTrue(suffix, suffix.startsWith("HTTP/1.1 416"))
+    }
+
+    @Test
+    fun overflowRangeEndIsUnsatisfiable() {
+        val stream = LoopbackStream()
+        val url = stream.publish("clip.bin", 4, RemoteReader { offset, buffer, length ->
+            val data = "abcd".toByteArray()
+            if (offset >= data.size) return@RemoteReader 0
+            val n = minOf(length, data.size - offset.toInt())
+            data.copyInto(buffer, 0, offset.toInt(), offset.toInt() + n)
+            n
+        })
+        val overflow = http(url, "bytes=0-9999999999999999999")
+        assertTrue(overflow, overflow.startsWith("HTTP/1.1 416"))
+        val ok = http(url, "bytes=1-2")
+        assertTrue(ok, ok.startsWith("HTTP/1.1 206"))
+        assertTrue(ok, ok.contains("bc"))
+    }
+
+    @Test
+    fun releaseDoesNotRunWhileAReadHoldsTheReader() {
+        val stream = LoopbackStream()
+        val entered = CountDownLatch(1)
+        val finishRead = CountDownLatch(1)
+        val released = AtomicBoolean(false)
+        val url = stream.publish("clip.bin", 4, RemoteReader { _, buffer, length ->
+            entered.countDown()
+            assertTrue(finishRead.await(5, TimeUnit.SECONDS))
+            val n = minOf(length, 4)
+            "abcd".toByteArray().copyInto(buffer, 0, 0, n)
+            n
+        }) { released.set(true) }
+        val reader = Thread { http(url, null) }
+        reader.start()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        val releaser = Thread { stream.release() }
+        releaser.start()
+        Thread.sleep(200)
+        assertFalse(released.get())
+        finishRead.countDown()
+        releaser.join(5_000)
+        reader.join(5_000)
+        assertFalse(releaser.isAlive)
+        assertFalse(reader.isAlive)
+        assertTrue(released.get())
     }
 
     private fun http(url: String, range: String?): String {
