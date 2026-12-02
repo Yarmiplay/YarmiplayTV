@@ -433,9 +433,10 @@ data class AppSettings(
     val savedRooms: List<SavedRoom> = emptyList(),
     /**
      * Windows desktop Skiko renderer. Read before the first window; a change applies on the next launch.
-     * Android, macOS and Linux keep this at [WindowsRenderer.AUTO] and never apply it.
+     * Android, macOS and Linux keep this at [WindowsRenderer.OPENGL] and never apply it.
+     * A saved "auto" or "on" from 3.4.6 is read as OpenGL; "off" is Direct3D.
      */
-    val windowsRenderer: WindowsRenderer = WindowsRenderer.AUTO,
+    val windowsRenderer: WindowsRenderer = WindowsRenderer.OPENGL,
 )
 
 

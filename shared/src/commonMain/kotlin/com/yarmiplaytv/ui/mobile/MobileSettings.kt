@@ -740,7 +740,7 @@ private fun VoiceDevicePicker(
 }
 
 @Composable
-private fun <T> SettingsDropdownPicker(
+internal fun <T> SettingsDropdownPicker(
     title: String,
     subtitle: String,
     selected: T,

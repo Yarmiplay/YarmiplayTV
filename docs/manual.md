@@ -271,11 +271,9 @@ Settings > Playback can also stop showing the button.
   **S** or **F6** saves the frame without the subtitles. On a phone or TV the picture always includes the subtitles.
   Screenshots are PNG files, exactly the picture; Settings > Media > **Screenshot format** switches to smaller JPEGs.
 - **Hardware decoding** is on by default; turn it off in Settings > Playback if a video doesn't play right.
-- **OpenGL renderer** (Windows): Direct3D stutters the mouse while a focused window is moved when G-SYNC is on.
-  **Auto** uses OpenGL when NVIDIA reports G-SYNC is on for a display, and Direct3D otherwise. **On** always uses
-  OpenGL. **Off** always uses Direct3D. The choice applies to every window after a restart; **Restart now** does
-  that when this install can start itself again. Auto does not see AMD FreeSync or Intel Adaptive Sync. If the
-  mouse still lags with Auto, choose **On**.
+- **Renderer** (Windows): Direct3D stutters the mouse while a focused window is moved when G-SYNC is on.
+  **OpenGL** does not, and it is the default. **Direct3D** is the other choice. The choice applies to every
+  window after a restart; **Restart now** does that when this install can start itself again.
 
 ### The remote on a TV
 
@@ -456,7 +454,7 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 - **MyAnimeList:** opens the MyAnimeList screen.
 - **Syncing:** when you unpause, catching up and slowing down, when you're ready, remembering playlists, the
   chat and whether new messages show over the video, and your device's name.
-- **Playback:** hardware decoding, the OpenGL renderer on Windows, picture-in-picture, skipping openings and
+- **Playback:** hardware decoding, the renderer on Windows, picture-in-picture, skipping openings and
   endings when watching alone, the Skip button and finding them by listening, the seek step and the audio and
   subtitle languages.
 - **Appearance:** the theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
@@ -475,12 +473,9 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 ### The mouse lags when the window is focused (Windows)
 
 G-SYNC does this while the window is focused, including over empty space, on the player, home and classic view.
-It stops when the window is in the background or G-SYNC is turned off. **Settings > Playback > OpenGL renderer**
-switches the window's graphics off Direct3D. **Auto** asks the NVIDIA driver (its NvAPI, `NvAPI_Disp_GetVRRInfo`)
-whether variable refresh is enabled on a connected display, and uses OpenGL when it is. That call is the driver's
-own, already installed with it. It does not see AMD FreeSync or Intel Adaptive Sync, and if the driver doesn't
-answer, Auto keeps Direct3D. Choose **On** and restart if the mouse still lags. A `SKIKO_RENDER_API`
-environment variable, if one is set, overrides this setting.
+It stops when the window is in the background or G-SYNC is turned off. **Settings > Playback > Renderer**
+switches the window's graphics. **OpenGL** is the default and does not stutter. **Direct3D** is the other
+choice. Restart to apply it. A `SKIKO_RENDER_API` environment variable, if one is set, overrides this setting.
 
 ### I can't connect to the server
 
