@@ -23,7 +23,8 @@ import java.io.File
 /**
  * Sets `skiko.renderApi` before any Compose window. Skiko reads it lazily when the first window's
  * Skia layer is created, and every later window in the process (home, classic room, classic player,
- * picture-in-picture) uses that choice. On macOS and Linux this does nothing: their defaults stay.
+ * picture-in-picture) uses that choice. Skiko 0.9.22 prefers a `SKIKO_RENDER_API` environment
+ * variable over this property. On macOS and Linux this does nothing: their defaults stay.
  *
  * [probe] is NVIDIA's NvAPI. A failure leaves [GsyncReport.UNKNOWN], and Auto then keeps Direct3D.
  */
