@@ -110,6 +110,17 @@ class VoiceController(
                 else settingsStore.saveVoiceOutputDeviceId("")
             }
         }
+        engine.onMediaLost = {
+            scope.launch {
+                val connection = _ui.value.connection
+                if (connection != VoiceConnection.CONNECTED && connection != VoiceConnection.CONNECTING) return@launch
+                lastFailAtMs = System.currentTimeMillis()
+                val client = sync.client
+                tearDown(VoiceConnection.FAILED, "Voice disconnected")
+                client?.leaveVoice()
+                scheduleRetry()
+            }
+        }
         settingsStore.settings.onEach { settings.value = it }.launchIn(scope)
         scope.launch {
             var lastReportedSpeech: Boolean? = null

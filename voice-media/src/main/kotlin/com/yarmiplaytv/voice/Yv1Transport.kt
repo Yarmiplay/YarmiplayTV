@@ -51,7 +51,8 @@ class Yv1Transport(
     private var udpAddress: InetAddress? = null
     private var tcpSocket: SSLSocket? = null
     private var tcpOut: DataOutputStream? = null
-    private var jobs = mutableListOf<Job>()
+    /** Guard for [jobs], [tcpSocket] and [tcpOut]. [close] and the TCP fallback both mutate them. */
+    private val jobs = mutableListOf<Job>()
 
     /** True once send/receive is on the TLS TCP path. */
     val usingTcp: Boolean get() = useTcp.get()
@@ -66,28 +67,43 @@ class Yv1Transport(
         if (forceTcp) {
             openTcpFallback()
             if (!useTcp.get()) return@withContext false
-            jobs += scope.launch {
-                while (isActive && !closed.get()) {
-                    delay(5_000)
-                    sendKeepalive()
+            track {
+                scope.launch {
+                    while (isActive && !closed.get()) {
+                        delay(5_000)
+                        sendKeepalive()
+                    }
                 }
             }
             return@withContext true
         }
         val sock = DatagramSocket().also { it.soTimeout = 0 }
-        udp = sock
-        jobs += scope.launch(Dispatchers.IO) { udpReceiveLoop(sock) }
-        sendKeepalive()
-        jobs += scope.launch {
-            while (isActive && !closed.get()) {
-                delay(5_000)
-                sendKeepalive()
+        val published = synchronized(jobs) {
+            if (closed.get()) false else {
+                udp = sock
+                true
             }
         }
-        jobs += scope.launch {
-            delay(UDP_FALLBACK_MS)
-            if (!closed.get() && !receivedAny.get()) {
-                openTcpFallback()
+        if (!published) {
+            sock.close()
+            return@withContext false
+        }
+        track { scope.launch(Dispatchers.IO) { udpReceiveLoop(sock) } }
+        sendKeepalive()
+        track {
+            scope.launch {
+                while (isActive && !closed.get()) {
+                    delay(5_000)
+                    sendKeepalive()
+                }
+            }
+        }
+        track {
+            scope.launch {
+                delay(UDP_FALLBACK_MS)
+                if (!closed.get() && !receivedAny.get()) {
+                    openTcpFallback()
+                }
             }
         }
         true
@@ -95,14 +111,30 @@ class Yv1Transport(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        jobs.forEach { it.cancel() }
-        jobs.clear()
-        runCatching { sendBye() }
-        runCatching { udp?.close() }
-        udp = null
-        runCatching { tcpSocket?.close() }
-        tcpSocket = null
-        tcpOut = null
+        val (running, tcp, udpSock) = synchronized(jobs) {
+            val copy = jobs.toList()
+            jobs.clear()
+            // Bye while the TCP stream is still the one [openTcpFallback] published.
+            runCatching { sendBye() }
+            val tcp = tcpSocket
+            tcpSocket = null
+            tcpOut = null
+            val udpSock = udp
+            udp = null
+            Triple(copy, tcp, udpSock)
+        }
+        running.forEach { it.cancel() }
+        runCatching { udpSock?.close() }
+        runCatching { tcp?.close() }
+    }
+
+    /** Adds [job] unless [close] already won the race, in which case the job is cancelled. */
+    private fun track(job: () -> Job) {
+        synchronized(jobs) {
+            if (closed.get()) return
+            val created = job()
+            if (closed.get()) created.cancel() else jobs += created
+        }
     }
 
     suspend fun sendAudio(opus: ByteArray, frameSamples: Int = 960) {
@@ -187,16 +219,34 @@ class Yv1Transport(
             val ssl = factory.createSocket(raw, host, tcpPort, true) as SSLSocket
             // Pin by fingerprint; name on the cert is voice.local.
             ssl.useClientMode = true
-            ssl.startHandshake()
+            // Handshake has no timeout of its own. Bound it, then block again for the media stream.
+            raw.soTimeout = 5_000
+            try {
+                ssl.startHandshake()
+            } finally {
+                runCatching { raw.soTimeout = 0 }
+            }
             val peer = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
             if (peer == null || !fingerprintMatches(peer, fingerprintHex)) {
                 ssl.close()
                 return@withContext
             }
-            tcpSocket = ssl
-            tcpOut = DataOutputStream(ssl.outputStream)
-            useTcp.set(true)
-            jobs += scope.launch(Dispatchers.IO) { tcpReceiveLoop(ssl) }
+            // [close] may have won during the handshake. Do not publish the socket or a receive job after that.
+            val adopted = synchronized(jobs) {
+                if (closed.get()) {
+                    false
+                } else {
+                    tcpSocket = ssl
+                    tcpOut = DataOutputStream(ssl.outputStream)
+                    useTcp.set(true)
+                    jobs += scope.launch(Dispatchers.IO) { tcpReceiveLoop(ssl) }
+                    true
+                }
+            }
+            if (!adopted) {
+                runCatching { ssl.close() }
+                return@withContext
+            }
             sendKeepalive()
         } catch (_: Exception) {
             runCatching { raw.close() }

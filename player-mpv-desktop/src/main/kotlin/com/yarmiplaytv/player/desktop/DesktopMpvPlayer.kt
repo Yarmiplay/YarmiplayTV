@@ -180,6 +180,9 @@ class DesktopMpvPlayer(
         // Per-file options as properties rather than loadfile's option argument, whose position changed in mpv 0.38.
         core.setString("force-media-title", mediaTitle ?: "")
         core.setString("start", if (startPosition > 0) startPosition.toString() else "none")
+        // Drop the capture flag before clearing the message, so a late line from the previous file
+        // cannot refill openError after this load has started.
+        captureOpenError = false
         openError = null
         MpvBackgroundLoad.setPlayerActive(true)
         val target = mpvTarget(url)
@@ -473,10 +476,13 @@ class DesktopMpvPlayer(
      */
     private fun reportOpenFailure(url: String?, reason: String) {
         val issued = loadsIssued
+        // cplayer may log the real reason during this window. It is not an EndFile by itself.
+        captureOpenError = true
         scope.launch {
             delay(LOG_GRACE_MS)
             // Another file (or the same one again) was loaded meanwhile: this failure is no longer news.
             if (issued != loadsIssued) return@launch
+            captureOpenError = false
             val request = lastLoad
             if (tls.retryUnchecked() && request != null && request.url == url) {
                 System.err.println("mpv: the trusted certificates couldn't be loaded; opening without checking certificates")
@@ -484,9 +490,13 @@ class DesktopMpvPlayer(
                 return@launch
             }
             val host = tls.rejectedHost()
-            _events.tryEmit(PlayerEvent.EndFile(url, if (host != null) "$host's certificate can't be verified" else reason, untrustedHost = host))
+            val why = if (host != null) "$host's certificate can't be verified" else (openError ?: reason)
+            _events.tryEmit(PlayerEvent.EndFile(url, why, untrustedHost = host))
         }
     }
+
+    /** True while a file is still opening, or the open-failure grace window is waiting for a cplayer line. */
+    @Volatile private var captureOpenError = false
 
     private var lastLogLine = ""
     private var lastLogAt = 0L
@@ -501,7 +511,11 @@ class DesktopMpvPlayer(
         lastLogAt = now
         System.err.println(MediaUrls.redact("mpv [${event.prefix}] ${event.level}: ${event.text}"))
         _events.tryEmit(PlayerEvent.Log(event.prefix, level, event.text))
-        if (event.prefix == "cplayer" && level <= LOG_ERROR) _events.tryEmit(PlayerEvent.EndFile(currentUrl, event.text))
+        // A cplayer error is not the file ending. sub-add and other mid-playback failures log here too.
+        // While the file is still opening, keep the line so reportOpenFailure can say why after the TLS grace.
+        if (event.prefix == "cplayer" && level <= LOG_ERROR && openError == null && (openingLatest || captureOpenError)) {
+            openError = event.text
+        }
         if (level <= LOG_ERROR && _state.value.audioVisualizer && lavfiRejected(event.text)) giveUpOnVisualizer()
     }
 

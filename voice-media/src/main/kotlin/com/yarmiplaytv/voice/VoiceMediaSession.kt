@@ -68,6 +68,8 @@ class VoiceMediaSession(
     private var loopbackCodec: OpusCodec? = null
     private var transport: Yv1Transport? = null
     private var wsTransport: Yv1WsTransport? = null
+    /** False after the WebSocket drops, so [running] is not stuck true on a dead socket. */
+    private val wsLive = AtomicBoolean(false)
     private var muxTransport: Yv1MuxTransport? = null
     private var decodeJob: Job? = null
     private var playbackJob: Job? = null
@@ -100,7 +102,14 @@ class VoiceMediaSession(
     val activeBitrate: Int get() = codec?.effectiveBitrate ?: preferredBitrate
     /** Output (speaker) channel count for [renderPlayback]; Opus itself is always mono. */
     val activeChannels: Int get() = outputChannels
-    val running: Boolean get() = transport != null || wsTransport != null || muxTransport != null || standaloneLoopback.get()
+    val running: Boolean
+        get() = transport != null || (wsTransport != null && wsLive.get()) || muxTransport != null || standaloneLoopback.get()
+
+    /**
+     * Fires when a live `/yarmiplay/voice` WebSocket drops. Owners leave the CONNECTED state
+     * instead of playing silence on a dead socket. Not invoked for a failed dial or a local [disconnect].
+     */
+    @Volatile var onTransportLost: (() -> Unit)? = null
     val usingTcp: Boolean get() = transport?.usingTcp == true
     /** True when media is on Syncplay mux or the Syncplay-port `/yarmiplay/voice` WebSocket. */
     val usingSyncplayWs: Boolean get() = wsTransport != null || muxTransport != null
@@ -335,11 +344,15 @@ class VoiceMediaSession(
                 key = key,
                 scope = scope,
                 onAudio = onAudio,
+                onClosed = { onWsDropped() },
             )
             if (ws.start()) {
                 wsTransport = ws
+                wsLive.set(true)
                 decodeJob = scope.launch { ingestLoop(frames) }
                 playbackJob = startTimerPlayout()
+                // A socket that died while start() returned still reports here, once the session is live.
+                ws.armClosedCallback()
                 return true
             }
             ws.close()
@@ -385,6 +398,11 @@ class VoiceMediaSession(
         return true
     }
 
+    private fun onWsDropped() {
+        if (!wsLive.compareAndSet(true, false)) return
+        onTransportLost?.invoke()
+    }
+
     fun disconnect() {
         decodeJob?.cancel()
         decodeJob = null
@@ -393,6 +411,7 @@ class VoiceMediaSession(
         inbound.close()
         transport?.close()
         transport = null
+        wsLive.set(false)
         wsTransport?.close()
         wsTransport = null
         muxTransport?.close()

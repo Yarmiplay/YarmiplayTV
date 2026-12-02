@@ -55,12 +55,20 @@ internal class LoopbackStream {
         val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "video" }
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
         val previous = current.getAndSet(Published(token, safeName, size.coerceAtLeast(0L), reader, release))
-        previous?.release?.invoke()
+        previous?.let(::releasePublished)
         return "http://127.0.0.1:$port/t/$token/$safeName"
     }
 
     fun release() {
-        current.getAndSet(null)?.release?.invoke()
+        current.getAndSet(null)?.let(::releasePublished)
+    }
+
+    /** Runs [Published.release] only after in-flight [RemoteReader.read] calls on that file have left the lock. */
+    private fun releasePublished(published: Published) {
+        synchronized(published.reader) {
+            published.released = true
+            published.release.invoke()
+        }
     }
 
     private fun handle(socket: Socket) {
@@ -98,7 +106,9 @@ internal class LoopbackStream {
         var left = length
         while (left > 0) {
             val want = minOf(buffer.size.toLong(), left).toInt()
-            val read = synchronized(published.reader) { published.reader.read(offset, buffer, want) }
+            val read = synchronized(published.reader) {
+                if (published.released) -1 else published.reader.read(offset, buffer, want)
+            }
             if (read <= 0) break
             output.write(buffer, 0, read)
             offset += read
@@ -109,7 +119,9 @@ internal class LoopbackStream {
 
     private fun parseRange(header: String?, size: Long): Pair<Long, Long>? {
         if (size < 0) return null
-        if (header == null) return 0L to (size - 1).coerceAtLeast(0L)
+        // A 0-byte file has no byte 0. No Range is an empty 200; any Range is unsatisfiable.
+        if (size == 0L) return if (header == null) 0L to -1L else null
+        if (header == null) return 0L to (size - 1)
         val match = Regex("""bytes=(\d*)-(\d*)""").matchEntire(header) ?: return null
         val from = match.groupValues[1]
         val to = match.groupValues[2]
@@ -119,7 +131,7 @@ internal class LoopbackStream {
             else -> return null
         }
         if (start >= size && size > 0) return null
-        val end = if (from.isNotEmpty() && to.isNotEmpty()) to.toLong() else size - 1
+        val end = if (from.isNotEmpty() && to.isNotEmpty()) to.toLongOrNull() ?: return null else size - 1
         if (end < start) return null
         return start to end.coerceAtMost(size - 1)
     }
@@ -152,7 +164,9 @@ internal class LoopbackStream {
         val size: Long,
         val reader: RemoteReader,
         val release: () -> Unit,
-    )
+    ) {
+        @Volatile var released = false
+    }
 
     private companion object {
         const val MAX_HEADER = 8 * 1024

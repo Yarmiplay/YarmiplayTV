@@ -124,6 +124,14 @@ interface VoiceEngine {
         get() = null
         set(_) = Unit
 
+    /**
+     * Invoked when a live voice media socket drops (the Syncplay-port WebSocket closed or failed).
+     * The controller leaves CONNECTED so the mic does not stay up on dead audio.
+     */
+    var onMediaLost: (() -> Unit)?
+        get() = null
+        set(_) = Unit
+
     /** Play a short UI sound (join/leave/mic). [volume] 0–1. */
     fun playSound(kind: VoiceSound, volume: Float)
 

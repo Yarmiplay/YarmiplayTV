@@ -75,6 +75,7 @@ class DesktopVoiceEngine : VoiceEngine {
         aiNoiseSuppression = true,
     )
     override var onDeviceLost: ((input: Boolean) -> Unit)? = null
+    override var onMediaLost: (() -> Unit)? = null
 
     fun activeProcessingChain(): VoiceProcessingChain = currentChain
 
@@ -103,7 +104,7 @@ class DesktopVoiceEngine : VoiceEngine {
         } else {
             activeDiscord = false
         }
-        val media = VoiceMediaSession(scope)
+        val media = VoiceMediaSession(scope).also { it.onTransportLost = { onMediaLost?.invoke() } }
         if (!media.connect(params)) {
             if (activeDiscord) {
                 discordEngine.disconnect()

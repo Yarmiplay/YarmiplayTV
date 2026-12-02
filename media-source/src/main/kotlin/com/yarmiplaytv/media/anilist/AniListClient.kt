@@ -7,16 +7,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -87,13 +83,13 @@ class AniListClient(
     suspend fun viewer(): AniListAccount {
         val t = tokens ?: throw signedOut()
         val data = graphql(VIEWER_QUERY, JsonObject(emptyMap()), requireAuth = true)
-        val v = data["Viewer"]?.jsonObject ?: throw MediaSourceException("AniList did not return viewer profile")
+        val v = data["Viewer"].asObjectOrNull() ?: throw MediaSourceException("AniList did not return viewer profile")
         return AniListAccount(
             tokens = t,
             userId = v.int("id") ?: 0,
             userName = v.str("name") ?: "AniList user",
-            avatarUrl = v["avatar"]?.jsonObject?.str("medium"),
-            scoreFormat = v["mediaListOptions"]?.jsonObject?.str("scoreFormat") ?: AniListScoreFormat.POINT_10.api,
+            avatarUrl = v["avatar"].asObjectOrNull()?.str("medium"),
+            scoreFormat = v["mediaListOptions"].asObjectOrNull()?.str("scoreFormat") ?: AniListScoreFormat.POINT_10.api,
         )
     }
 
@@ -106,15 +102,15 @@ class AniListClient(
             put("perPage", limit.coerceIn(1, 50))
         }
         val data = graphql(SEARCH_QUERY, vars, requireAuth = false)
-        val media = data["Page"]?.jsonObject?.get("media")?.jsonArray ?: return emptyList()
-        return media.mapNotNull { parseMedia(it.jsonObject) }
+        val media = data["Page"].asObjectOrNull()?.get("media").asArrayOrNull() ?: return emptyList()
+        return media.mapNotNull { it.asObjectOrNull()?.let(::parseMedia) }
     }
 
     /** Full details for one anime including prequel/sequel relations and current list entry. */
     suspend fun anime(id: Int): AniListAnime {
         val vars = buildJsonObject { put("id", id) }
         val data = graphql(DETAIL_QUERY, vars, requireAuth = false)
-        val obj = data["Media"]?.jsonObject ?: throw MediaSourceException("Anime $id not found on AniList", 404)
+        val obj = data["Media"].asObjectOrNull() ?: throw MediaSourceException("Anime $id not found on AniList", 404)
         return parseMedia(obj) ?: throw MediaSourceException("Invalid AniList media response")
     }
 
@@ -125,13 +121,13 @@ class AniListClient(
             put("status", status.api)
         }
         val data = graphql(MY_LIST_QUERY, vars, requireAuth = true)
-        val lists = data["MediaListCollection"]?.jsonObject?.get("lists")?.jsonArray ?: return emptyList()
+        val lists = data["MediaListCollection"].asObjectOrNull()?.get("lists").asArrayOrNull() ?: return emptyList()
         val out = ArrayList<AniListAnime>()
         for (listEl in lists) {
-            val entries = listEl.jsonObject["entries"]?.jsonArray ?: continue
+            val entries = listEl.asObjectOrNull()?.get("entries").asArrayOrNull() ?: continue
             for (entryEl in entries) {
-                val eo = entryEl.jsonObject
-                val mediaObj = eo["media"]?.jsonObject ?: continue
+                val eo = entryEl.asObjectOrNull() ?: continue
+                val mediaObj = eo["media"].asObjectOrNull() ?: continue
                 val parsed = parseMedia(mediaObj) ?: continue
                 out += parsed.copy(listEntry = parseEntry(eo))
             }
@@ -150,7 +146,7 @@ class AniListClient(
             update.completedAt?.let { put("completedAt", encodeDate(it)) }
         }
         val data = graphql(SAVE_ENTRY_MUTATION, vars, requireAuth = true)
-        val saved = data["SaveMediaListEntry"]?.jsonObject
+        val saved = data["SaveMediaListEntry"].asObjectOrNull()
             ?: throw MediaSourceException("AniList did not return the updated entry")
         return parseEntry(saved)
     }
@@ -192,13 +188,14 @@ class AniListClient(
                     }
                     throw MediaSourceException(msg, res.code)
                 }
-                val root = json.parseToJsonElement(text).jsonObject
-                val errors = root["errors"] as? JsonArray
+                val root = json.parseToJsonElement(text).asObjectOrNull()
+                    ?: throw MediaSourceException("Empty AniList response")
+                val errors = root["errors"].asArrayOrNull()
                 if (!errors.isNullOrEmpty()) {
-                    val firstMsg = errors.firstOrNull()?.jsonObject?.str("message") ?: "AniList error"
+                    val firstMsg = errors.firstOrNull().asObjectOrNull()?.str("message") ?: "AniList error"
                     throw MediaSourceException(firstMsg)
                 }
-                root["data"]?.jsonObject ?: throw MediaSourceException("Empty AniList response")
+                root["data"].asObjectOrNull() ?: throw MediaSourceException("Empty AniList response")
             }
         } catch (e: IOException) {
             throw MediaSourceException("Cannot reach AniList (${e.message})", cause = e)
@@ -207,20 +204,22 @@ class AniListClient(
 
     private fun parseMedia(o: JsonObject): AniListAnime? {
         val id = o.int("id") ?: return null
-        val titleObj = o["title"]?.jsonObject
+        val titleObj = o["title"].asObjectOrNull()
         val romaji = titleObj?.str("romaji")
         val english = titleObj?.str("english")
         val native = titleObj?.str("native")
         val preferred = titleObj?.str("userPreferred") ?: romaji ?: english ?: native ?: "Anime #$id"
-        val synonyms = (o["synonyms"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.content.takeIf { s -> s.isNotBlank() } }.orEmpty()
-        val rels = (o["relations"]?.jsonObject?.get("edges") as? JsonArray)?.mapNotNull { edgeEl ->
-            val eo = edgeEl.jsonObject
-            val node = eo["node"]?.jsonObject ?: return@mapNotNull null
+        val synonyms = o["synonyms"].asArrayOrNull()
+            ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content?.takeIf { s -> s.isNotBlank() } }
+            .orEmpty()
+        val rels = o["relations"].asObjectOrNull()?.get("edges").asArrayOrNull()?.mapNotNull { edgeEl ->
+            val eo = edgeEl.asObjectOrNull() ?: return@mapNotNull null
+            val node = eo["node"].asObjectOrNull() ?: return@mapNotNull null
             if (node.str("type") != null && node.str("type") != "ANIME") return@mapNotNull null
             val child = parseMedia(node) ?: return@mapNotNull null
             AniListRelation(eo.str("relationType").orEmpty(), child)
         }.orEmpty()
-        val entry = o["mediaListEntry"]?.takeUnless { it is JsonNull }?.jsonObject?.let(::parseEntry)
+        val entry = o["mediaListEntry"].asObjectOrNull()?.let(::parseEntry)
         return AniListAnime(
             id = id,
             idMal = o.int("idMal"),
@@ -228,8 +227,8 @@ class AniListClient(
             englishTitle = english?.takeIf { it != preferred },
             nativeTitle = native?.takeIf { it != preferred },
             synonyms = (listOfNotNull(romaji?.takeIf { it != preferred }) + synonyms).distinct(),
-            coverUrl = o["coverImage"]?.jsonObject?.str("medium"),
-            seasonYear = o.int("seasonYear") ?: o["startDate"]?.jsonObject?.int("year"),
+            coverUrl = o["coverImage"].asObjectOrNull()?.str("medium"),
+            seasonYear = o.int("seasonYear") ?: o["startDate"].asObjectOrNull()?.int("year"),
             format = o.str("format"),
             episodes = o.int("episodes") ?: 0,
             status = o.str("status"),
@@ -242,11 +241,11 @@ class AniListClient(
     private fun parseEntry(o: JsonObject): AniListEntryStatus = AniListEntryStatus(
         id = o.int("id") ?: 0,
         status = o.str("status"),
-        score = o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+        score = (o["score"] as? JsonPrimitive)?.doubleOrNull ?: 0.0,
         progress = o.int("progress") ?: 0,
         repeat = o.int("repeat") ?: 0,
-        startedAt = o["startedAt"]?.takeUnless { it is JsonNull }?.jsonObject?.let(::parseDate),
-        completedAt = o["completedAt"]?.takeUnless { it is JsonNull }?.jsonObject?.let(::parseDate),
+        startedAt = o["startedAt"].asObjectOrNull()?.let(::parseDate),
+        completedAt = o["completedAt"].asObjectOrNull()?.let(::parseDate),
     )
 
     private fun parseDate(o: JsonObject): AniListDate? {
@@ -261,6 +260,11 @@ class AniListClient(
         d.month?.let { put("month", it) }
         d.day?.let { put("day", it) }
     }
+
+    /** JSON null is a JsonNull element, not a missing value, so a raw object or array cast throws. */
+    private fun JsonElement?.asObjectOrNull(): JsonObject? = this as? JsonObject
+
+    private fun JsonElement?.asArrayOrNull(): JsonArray? = this as? JsonArray
 
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }

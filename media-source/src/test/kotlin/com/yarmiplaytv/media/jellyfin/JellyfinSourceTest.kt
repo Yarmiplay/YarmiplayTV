@@ -101,6 +101,31 @@ class JellyfinSourceTest {
     @After
     fun tearDown() = server.shutdown()
 
+    @Test
+    fun reverseProxyDeliveryUrlIsNotPrefixedTwice() = runBlocking {
+        val proxy = MockWebServer()
+        val body = """{"Items":[{"Id":"subs1","Name":"Film","Type":"Movie","Path":"/m/Film.mkv",
+            "MediaSources":[{"Id":"ms9","Path":"/m/Film.mkv","Protocol":"File","MediaStreams":[
+              {"Type":"Subtitle","Index":6,"Codec":"srt","IsExternal":true,"DisplayTitle":"Prefixed","DeliveryUrl":"/jellyfin/Videos/subs1/ms9/Subtitles/6/Stream.srt"},
+              {"Type":"Subtitle","Index":7,"Codec":"srt","IsExternal":true,"DisplayTitle":"Root","DeliveryUrl":"/Videos/subs1/ms9/Subtitles/7/Stream.srt"}
+            ]}]}],"TotalRecordCount":1}"""
+        proxy.enqueue(MockResponse().setBody(body))
+        proxy.start()
+        try {
+            val base = proxy.url("/jellyfin").toString().trimEnd('/')
+            val source = JellyfinSource(client, JellyfinSession(base, "Benny", "srv", "u1", "yarmi", "tok"))
+            val subs = source.externalSubtitles("subs1")
+            val prefixed = subs.first { it.title == "Prefixed" }.url
+            val root = subs.first { it.title == "Root" }.url
+            val origin = proxy.url("/").toString().trimEnd('/')
+            assertEquals("$origin/jellyfin/Videos/subs1/ms9/Subtitles/6/Stream.srt?api_key=tok", prefixed)
+            assertEquals("$origin/jellyfin/Videos/subs1/ms9/Subtitles/7/Stream.srt?api_key=tok", root)
+            assertFalse(prefixed.contains("/jellyfin/jellyfin/"))
+        } finally {
+            proxy.shutdown()
+        }
+    }
+
     private fun baseUrl() = server.url("/").toString().trimEnd('/')
 
     private fun session() = JellyfinSession(baseUrl(), "Benny", "srv", "u1", "yarmi", "tok")
