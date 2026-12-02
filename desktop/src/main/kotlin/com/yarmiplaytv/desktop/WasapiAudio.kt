@@ -100,6 +100,8 @@ internal class WasapiRender(
 ) {
     val sampleRate: Int get() = format.sampleRate
     private val released = AtomicBoolean(false)
+    private val deviceInvalidated = AtomicBoolean(false)
+    val invalidated: Boolean get() = deviceInvalidated.get()
     private val resampler: StreamingResampler? =
         if (format.sampleRate == VoicePcm.SAMPLE_RATE) null else StreamingResampler(VoicePcm.SAMPLE_RATE, format.sampleRate)
     private var pending = ShortArray(0)
@@ -145,7 +147,10 @@ internal class WasapiRender(
         val padding = IntByReference()
         while (offset < atDevice.size) {
             if (released.get()) return false
-            if (hr(client, SLOT_GET_CURRENT_PADDING, padding) < 0) return false
+            if (hr(client, SLOT_GET_CURRENT_PADDING, padding) < 0) {
+                deviceInvalidated.set(true)
+                return false
+            }
             val room = targetFill - padding.value
             val remaining = atDevice.size - offset
             if (room < minOf(remaining, format.sampleRate / 200)) {
@@ -162,11 +167,17 @@ internal class WasapiRender(
             }
             val frames = minOf(room, remaining)
             val data = PointerByReference()
-            if (hr(render, 3, frames, data) < 0) return false
+            if (hr(render, 3, frames, data) < 0) {
+                deviceInvalidated.set(true)
+                return false
+            }
             val dest = data.value ?: return false
             val chunk = if (offset == 0 && frames == atDevice.size) atDevice else atDevice.copyOfRange(offset, offset + frames)
             writeFrames(dest, chunk, frames)
-            if (hr(render, 4, frames, 0) < 0) return false
+            if (hr(render, 4, frames, 0) < 0) {
+                deviceInvalidated.set(true)
+                return false
+            }
             offset += frames
         }
         return true
@@ -219,6 +230,8 @@ internal class WasapiCapture(
     private val format: WasapiMixFormat,
 ) {
     private val released = AtomicBoolean(false)
+    private val deviceInvalidated = AtomicBoolean(false)
+    val invalidated: Boolean get() = deviceInvalidated.get()
     private val resampler: StreamingResampler? =
         if (format.sampleRate == VoicePcm.SAMPLE_RATE) null else StreamingResampler(format.sampleRate, VoicePcm.SAMPLE_RATE)
     private var pending = ShortArray(0)
@@ -237,8 +250,16 @@ internal class WasapiCapture(
         if (released.get()) return ShortArray(0)
         var size = 0
         repeat(8) {
-            if (hr(capture, 5, next) < 0 || next.value <= 0) return@repeat
-            if (hr(capture, 3, data, frames, flags, Pointer.NULL, Pointer.NULL) < 0) return@repeat
+            val nextHr = hr(capture, 5, next)
+            if (nextHr < 0) {
+                deviceInvalidated.set(true)
+                return@repeat
+            }
+            if (next.value <= 0) return@repeat
+            if (hr(capture, 3, data, frames, flags, Pointer.NULL, Pointer.NULL) < 0) {
+                deviceInvalidated.set(true)
+                return@repeat
+            }
             val n = frames.value
             val silent = flags.value and AUDCLNT_BUFFERFLAGS_SILENT != 0
             if (n > 0 && !silent) {
@@ -251,7 +272,10 @@ internal class WasapiCapture(
                 mono.fill(0, size, size + n)
                 size += n
             }
-            hr(capture, 4, n)
+            if (hr(capture, 4, n) < 0) {
+                deviceInvalidated.set(true)
+                return@repeat
+            }
         }
         if (size == 0 && pending.isEmpty()) return ShortArray(0)
         val raw = mono.copyOf(size)

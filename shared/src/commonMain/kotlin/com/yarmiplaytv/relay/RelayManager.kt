@@ -31,6 +31,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the relay is doing for the file that's playing, for the UI. */
 data class RelayStatus(
@@ -179,18 +180,19 @@ class RelayManager(
     private val offers = RelayOffers(scope, sync, local, sharing)
     private val uploader = RelayUploader(scope, sync, local, offers, http)
 
-    private val transfers = HashMap<String, RelayTransfer>()
-    private var current: RelayTransfer? = null
-    private var currentEntry: RelayFile? = null
-    private var currentUrl: String? = null
+    private val transfers = ConcurrentHashMap<String, RelayTransfer>()
+    private val stateLock = Any()
+    @Volatile private var current: RelayTransfer? = null
+    @Volatile private var currentEntry: RelayFile? = null
+    @Volatile private var currentUrl: String? = null
     private var notReadyByUs = false
     private var lastRoom: String? = null
     /** Refreshes the download bar as blocks land. The stream-or-download choice stays on [tick]. */
     private var progressJob: Job? = null
     /** The playlist's next file, fetched ahead of time ([prefetch]). */
-    private var prefetching: RelayTransfer? = null
+    @Volatile private var prefetching: RelayTransfer? = null
     /** The transfer being saved; it downloads in full whatever the network speed. */
-    private var saving: RelayTransfer? = null
+    @Volatile private var saving: RelayTransfer? = null
     private var saveJob: Job? = null
 
     private val _status = MutableStateFlow<RelayStatus?>(null)
@@ -214,7 +216,16 @@ class RelayManager(
             }
         }
         scope.launch {
-            sync.events.collect { if (it is SyncplayEvent.SessionEnded) current?.let { t -> t.stop(); update() } }
+            sync.events.collect { event ->
+                when (event) {
+                    is SyncplayEvent.SessionEnded -> current?.let { t -> t.stop(); update() }
+                    is SyncplayEvent.SessionStarted -> current?.let { t ->
+                        if (!t.cache.complete || t.growing != null) t.start()
+                        update()
+                    }
+                    else -> Unit
+                }
+            }
         }
         // A growing file's length (and whether it still grows) comes with each new list.
         scope.launch {
@@ -278,11 +289,13 @@ class RelayManager(
         Logger.i(TAG, "Opening ${entry.name}: ${entry.size} bytes, ${entry.sources} source(s), server has ${entry.cachedBytes}")
         val transfer = transferFor(entry)
         // Playing it now: the player's own reads come first.
-        transfer.stopPrefetch()
-        if (prefetching === transfer) prefetching = null
-        if (current !== transfer) detach()
-        current = transfer
-        currentEntry = entry
+        synchronized(stateLock) {
+            transfer.stopPrefetch()
+            if (prefetching === transfer) prefetching = null
+            if (current !== transfer) detach()
+            current = transfer
+            currentEntry = entry
+        }
         transfer.demand(0)
         transfer.start()
         val url = withContext(Dispatchers.IO) { proxy.url(transfer) }
@@ -299,10 +312,6 @@ class RelayManager(
      */
     suspend fun prefetch(entry: RelayFile, order: Int = 1, fullFile: Boolean = false) {
         val transfer = transferFor(entry)
-        if (transfer === current) return
-        if (transfer === prefetching && (!fullFile || transfer.cache.complete)) return
-        prefetching?.stopPrefetch()
-        prefetching = transfer
         val media = entry.media
         val ranges = if (media != null) {
             // Only the start of what exists (in whole blocks): a growing file has no end to read an index from.
@@ -318,14 +327,22 @@ class RelayManager(
             }
         }
         val mode = if (sync.room.value.yarmiplay.capabilities.prefetch) "prefetch" else "download"
-        Logger.i(TAG, "Prefetching ${entry.name} (order=$order, full=$fullFile): $ranges ($mode)")
-        transfer.prefetch(ranges, mode, order = order)
+        synchronized(stateLock) {
+            if (transfer === current) return
+            if (transfer === prefetching && (!fullFile || transfer.cache.complete)) return
+            prefetching?.stopPrefetch()
+            prefetching = transfer
+            Logger.i(TAG, "Prefetching ${entry.name} (order=$order, full=$fullFile): $ranges ($mode)")
+            transfer.prefetch(ranges, mode, order = order)
+        }
     }
 
     /** Pauses active background prefetching without deleting already-cached blocks. */
     fun pausePrefetch() {
-        prefetching?.stopPrefetch()
-        prefetching = null
+        synchronized(stateLock) {
+            prefetching?.stopPrefetch()
+            prefetching = null
+        }
     }
 
     /** True when the currently playing relay file is still incomplete and needs priority. */
@@ -352,11 +369,17 @@ class RelayManager(
             media?.let { t.growing?.update(it) }
             return t
         }
-        return withContext(Dispatchers.IO) {
+        val created = withContext(Dispatchers.IO) {
             val source = { sourceFor(entry.quickHash, entry.size) }
             val index = media?.let { GrowingIndex(it, http, source) }
             RelayTransfer(key, entry.name, entry.size, cache.open(key, entry.size, partialBlocks = media != null), http, scope, index, source)
-        }.also { transfers[key] = it }
+        }
+        return synchronized(stateLock) {
+            transfers[key]?.takeIf { !it.cache.isDeleted && (it.growing != null) == (media != null) }?.let { existing ->
+                media?.let { existing.growing?.update(it) }
+                existing
+            } ?: created.also { transfers[key] = it }
+        }
     }
 
     /** Moves the download bar as each block lands. The stream-or-download choice stays on [tick]. */
@@ -563,15 +586,19 @@ class RelayManager(
      * (it can keep playing from what's cached).
      */
     private fun cleanup(room: String?, playlist: List<String>) {
-        val roomChanged = room != lastRoom
-        lastRoom = room
-        val names = playlist.map { FileNames.baseName(it) }.toSet()
-        val drop = transfers.filter { (_, t) -> t !== current && (roomChanged || t.name !in names) }
-        for ((key, t) in drop) {
-            if (t === prefetching) prefetching = null
-            t.stop()
-            proxy.remove(t)
-            transfers.remove(key)
+        val drop = synchronized(stateLock) {
+            val roomChanged = room != lastRoom
+            lastRoom = room
+            val names = playlist.map { FileNames.baseName(it) }.toSet()
+            val toDrop = transfers.entries.filter { (_, t) -> t !== current && (roomChanged || t.name !in names) }
+                .associate { it.key to it.value }
+            for ((key, t) in toDrop) {
+                if (t === prefetching) prefetching = null
+                t.stop()
+                proxy.remove(t)
+                transfers.remove(key, t)
+            }
+            toDrop
         }
         if (drop.isNotEmpty()) scope.launch(Dispatchers.IO) { drop.keys.forEach(cache::delete) }
     }

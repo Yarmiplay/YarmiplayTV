@@ -621,7 +621,16 @@ class DesktopVoiceEngine : VoiceEngine {
 
                 val render = wasapiRender
                 if (render != null) {
-                    if (!render.writeMono48kBlocking(mono)) Thread.sleep(5)
+                    if (!render.writeMono48kBlocking(mono)) {
+                        if (render.invalidated) {
+                            println("DesktopVoice WASAPI playback invalidated; reopening default device")
+                            render.close()
+                            if (wasapiRender === render) wasapiRender = null
+                            Thread.sleep(150)
+                        } else {
+                            Thread.sleep(5)
+                        }
+                    }
                     continue
                 }
                 val line = playbackLine
@@ -673,14 +682,32 @@ class DesktopVoiceEngine : VoiceEngine {
             runCatching { Thread.currentThread().priority = Thread.NORM_PRIORITY + 1 }
             var id = preferredId
             if (id.isNullOrEmpty() && isWindows) {
-                val cap = WasapiAudio.openCapture()
+                var cap = WasapiAudio.openCapture()
                 if (cap != null) {
                     wasapiCapture = cap
                     println("DesktopVoice capture backend=WASAPI shared")
                     val accumulator = VoicePcm.FrameAccumulator(media.frameSamples)
+                    var fallBackToJavaSound = false
                     try {
                         while (!Thread.currentThread().isInterrupted && session.get() === media) {
-                            val pcm48 = cap.readMono48k()
+                            val active = cap ?: break
+                            val pcm48 = active.readMono48k()
+                            if (active.invalidated) {
+                                println("DesktopVoice WASAPI capture invalidated; reopening default device")
+                                active.close()
+                                if (wasapiCapture === active) wasapiCapture = null
+                                cap = null
+                                Thread.sleep(150)
+                                val reopened = WasapiAudio.openCapture()
+                                if (reopened != null) {
+                                    cap = reopened
+                                    wasapiCapture = reopened
+                                    accumulator.clear()
+                                    continue
+                                }
+                                fallBackToJavaSound = true
+                                break
+                            }
                             if (pcm48.isEmpty()) {
                                 Thread.sleep(4)
                                 continue
@@ -691,10 +718,10 @@ class DesktopVoiceEngine : VoiceEngine {
                         }
                     } catch (_: Exception) {
                     } finally {
-                        cap.close()
+                        cap?.close()
                         if (wasapiCapture === cap) wasapiCapture = null
                     }
-                    return@thread
+                    if (!fallBackToJavaSound) return@thread
                 }
                 println("DesktopVoice capture backend=${javaSoundBackend()} (WASAPI unavailable)")
             }

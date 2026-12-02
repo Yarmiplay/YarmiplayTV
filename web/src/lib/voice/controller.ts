@@ -77,9 +77,6 @@ export class VoiceController {
   stop() {
     for (const u of this.unsubs) u();
     this.unsubs = [];
-    this.playbackUnsub?.();
-    this.playbackUnsub = null;
-    this.lastPlaying = null;
     this.autoMutedByPlayback = false;
     if (this.heardPoll) clearInterval(this.heardPoll);
     this.heardPoll = null;

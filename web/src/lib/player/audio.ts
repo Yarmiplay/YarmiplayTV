@@ -135,20 +135,33 @@ export function downmix(planes: Float32Array[]): [Float32Array, Float32Array] {
   const n = planes[0].length;
   const left = new Float32Array(n);
   const right = new Float32Array(n);
-  const [fl, fr, fc, , bl, br, sl, sr] = planes;
+  // 5-channel (5.0) and 4-channel (4.0) have no LFE slot; map their surround channels directly.
+  const fl = planes[0];
+  const fr = planes[1];
+  const fc = planes.length === 4 ? undefined : planes[2];
+  const bl = planes.length === 4 ? planes[2] : planes.length === 5 ? planes[3] : planes[4];
+  const br = planes.length === 4 ? planes[3] : planes.length === 5 ? planes[4] : planes[5];
+  const sl = planes[6];
+  const sr = planes[7];
   const c = 0.7071;
   // Scaled so a full-scale signal in every channel stays below clipping, as FFmpeg's default stereo downmix does.
-  const gain = 1 / (1 + c + (bl ? c : 0) + (sl ? c : 0));
+  const gain = 1 / (1 + (fc ? c : 0) + (bl || br ? c : 0) + (sl || sr ? c : 0));
   for (let i = 0; i < n; i++) {
     let l = fl[i] + (fc ? c * fc[i] : 0);
     let r = fr[i] + (fc ? c * fc[i] : 0);
-    if (bl) {
+    if (bl && br) {
       l += c * bl[i];
       r += c * br[i];
+    } else if (bl) {
+      l += c * bl[i];
+      r += c * bl[i];
     }
-    if (sl) {
+    if (sl && sr) {
       l += c * sl[i];
       r += c * sr[i];
+    } else if (sl) {
+      l += c * sl[i];
+      r += c * sl[i];
     }
     left[i] = l * gain;
     right[i] = r * gain;
@@ -158,16 +171,18 @@ export function downmix(planes: Float32Array[]): [Float32Array, Float32Array] {
 
 /** One AudioData as stereo float samples. */
 function toPcm(data: AudioData, timeOffset = 0): PcmChunk {
-  const planes: Float32Array[] = [];
-  for (let c = 0; c < data.numberOfChannels; c++) {
-    const plane = new Float32Array(data.numberOfFrames);
-    data.copyTo(plane, { planeIndex: c, format: "f32-planar" });
-    planes.push(plane);
+  try {
+    const planes: Float32Array[] = [];
+    for (let c = 0; c < data.numberOfChannels; c++) {
+      const plane = new Float32Array(data.numberOfFrames);
+      data.copyTo(plane, { planeIndex: c, format: "f32-planar" });
+      planes.push(plane);
+    }
+    const [left, right] = downmix(planes);
+    return { time: data.timestamp / 1e6 + timeOffset, sampleRate: data.sampleRate, left, right };
+  } finally {
+    data.close();
   }
-  const [left, right] = downmix(planes);
-  const chunk = { time: data.timestamp / 1e6 + timeOffset, sampleRate: data.sampleRate, left, right };
-  data.close();
-  return chunk;
 }
 
 /** Decodes one audio stream to stereo PCM, with WebCodecs when the browser can, else with FFmpeg (DTS, AC-3...). */

@@ -13,5 +13,6 @@ class MpvPlayerAdapter(private val player: Player) : PlayerAdapter {
 
     override fun setPaused(paused: Boolean) = player.setPaused(paused)
     override fun seek(position: Double) = player.seekFromSync(position)
+    override fun seekAsUser(position: Double) = player.seek(position)
     override fun setSpeed(speed: Double) = player.setSpeed(speed)
 }

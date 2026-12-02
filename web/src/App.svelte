@@ -39,7 +39,7 @@
     const r = $route;
     if (r.includes("join=") || r.startsWith("#/join")) return "join";
     if (r.startsWith("#/lab/player")) return "lab";
-    return r.replace(/^#\//, "").split("/")[0] || "home";
+    return r.replace(/^#\//, "").split(/[/?]/)[0] || "home";
   });
 
   onMount(() => {

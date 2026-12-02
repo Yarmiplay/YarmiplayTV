@@ -454,9 +454,15 @@ class SyncplayClient(
         lastMessageTime = clock.now()
 
         val writer = launch {
-            for (line in out) {
-                log(">> ${redact(line)}")
-                t.writeLine(line)
+            try {
+                for (line in out) {
+                    log(">> ${redact(line)}")
+                    t.writeLine(line)
+                }
+            } catch (e: Throwable) {
+                // Unblock readInbound() (blocking InputStream.read) immediately when a write fails.
+                runCatching { t.close() }
+                throw e
             }
         }
         sendHello()
@@ -480,6 +486,7 @@ class SyncplayClient(
         } finally {
             writer.cancel()
             voiceMuxListener = null
+            runCatching { t.close() }
         }
     }
 
@@ -1253,7 +1260,7 @@ class SyncplayClient(
             // Not marked as an advance: the engine then sends the rewind and unpause to the room as a seek and play.
             // Like Syncplay, unpause again shortly after, because the room's echo of the end-of-file pause can
             // re-pause the player.
-            player.seek(0.0)
+            player.seekAsUser(0.0)
             player.setPaused(false)
             scope.launch {
                 delay(500)

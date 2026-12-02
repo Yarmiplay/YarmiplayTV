@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.4.3" date="2026-12-02">
+      <description>
+        <p>Reliability fixes across Android, desktop, and web: resume relayed playback after reconnects, recover Windows voice chat after audio device changes, fix single-file loop syncing and episode-switch pause state in rooms, fix Android background playback notification and mic handling, make portable Windows updates roll back safely, and fix web subtitle switching, voice auto-mute, surround audio downmixing, and tracker routing.</p>
+      </description>
+    </release>
     <release version="3.4.2" date="2026-12-01">
       <description>
         <p>Stereo voice is now on by default for room voice chat (falling back to mono on legacy relays or older clients).</p>

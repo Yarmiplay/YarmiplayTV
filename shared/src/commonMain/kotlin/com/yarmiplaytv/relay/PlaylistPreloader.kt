@@ -17,7 +17,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -245,7 +248,7 @@ class PlaylistPreloader(
     private suspend fun runLoop() {
         // Short settle delay so rapid track skips or seeks don't thrash connections.
         delay(SETTLE_DELAY_MS)
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             val gate = currentGate()
             activeGate = gate
             if (gate != PreloadGate.ALLOWED) {
@@ -305,7 +308,7 @@ class PlaylistPreloader(
         mgr.prefetch(loc.file, order = order, fullFile = true)
         var lastFrac = mgr.cachedFraction(loc.file) ?: 0f
         var stagnantTicks = 0
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             delay(RELAY_POLL_MS)
             if (currentGate() != PreloadGate.ALLOWED) {
                 mgr.pausePrefetch()
@@ -340,8 +343,10 @@ class PlaylistPreloader(
         val reqBuilder = Request.Builder().url(url)
         if (offset > 0L) reqBuilder.header("Range", "bytes=$offset-")
 
+        val call = http.newCall(reqBuilder.build())
+        val cancelHandle = currentCoroutineContext().job.invokeOnCompletion { call.cancel() }
         try {
-            http.newCall(reqBuilder.build()).execute().use { resp ->
+            call.execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
                     Logger.w(TAG, "Preload HTTP ${resp.code} for $fileName")
                     return
@@ -353,7 +358,7 @@ class PlaylistPreloader(
                         raf.seek(offset)
                         val buf = ByteArray(CHUNK_BYTES)
                         var written = offset
-                        while (scope.isActive) {
+                        while (currentCoroutineContext().isActive) {
                             if (currentGate() != PreloadGate.ALLOWED) {
                                 Logger.i(TAG, "Yielded preload of $fileName at $written/$expectedSize B for active playback")
                                 return
@@ -366,12 +371,14 @@ class PlaylistPreloader(
                                 refreshState(activeFile = fileName)
                             }
                         }
+                        currentCoroutineContext().ensureActive()
                         if (written >= expectedSize) {
                             raf.setLength(expectedSize)
                         }
                     }
                 }
             }
+            currentCoroutineContext().ensureActive()
             if (partFile.exists() && partFile.length() == expectedSize) {
                 if (finalFile.exists()) finalFile.delete()
                 if (partFile.renameTo(finalFile)) {
@@ -382,8 +389,10 @@ class PlaylistPreloader(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (!currentCoroutineContext().isActive) throw CancellationException("Preload cancelled", e)
             Logger.w(TAG, "Preload failed for $fileName: ${e.message}")
         } finally {
+            cancelHandle.dispose()
             refreshState(activeFile = null)
         }
     }

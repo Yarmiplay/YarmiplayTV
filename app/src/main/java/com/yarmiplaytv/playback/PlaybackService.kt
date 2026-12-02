@@ -34,6 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -44,6 +46,7 @@ class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var wakeLock: PowerManager.WakeLock? = null
     private var mediaSession: MediaSession? = null
+    private var activeForegroundTypes: Int = -1
     private val container get() = (application as YarmiplayTvApp).container
     private val isPhoneOrTablet get() =
         container.deviceKind == DeviceKind.PHONE || container.deviceKind == DeviceKind.TABLET
@@ -95,11 +98,11 @@ class PlaybackService : Service() {
         mediaSession = MediaSession(this, "YarmiplayTV").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
-                    handleTogglePlayPause()
+                    container.player.setPaused(false)
                 }
 
                 override fun onPause() {
-                    handleTogglePlayPause()
+                    container.player.setPaused(true)
                 }
 
                 override fun onSkipToPrevious() {
@@ -137,7 +140,7 @@ class PlaybackService : Service() {
             updatePlaybackState(container.player.state.value, targetPosition = 0.0)
         } else {
             container.player.seekRelative(-10.0)
-            updatePlaybackState(container.player.state.value, targetPosition = (container.player.currentPosition() - 10.0).coerceAtLeast(0.0))
+            updatePlaybackState(container.player.state.value, targetPosition = container.player.currentPosition())
         }
     }
 
@@ -147,9 +150,7 @@ class PlaybackService : Service() {
             container.playlist.skip(forward = true)
         } else {
             container.player.seekRelative(10.0)
-            val dur = container.player.state.value.duration
-            val target = (container.player.currentPosition() + 10.0).let { if (dur > 0) it.coerceAtMost(dur) else it }
-            updatePlaybackState(container.player.state.value, targetPosition = target)
+            updatePlaybackState(container.player.state.value, targetPosition = container.player.currentPosition())
         }
     }
 
@@ -230,38 +231,73 @@ class PlaybackService : Service() {
         val voice = container.voice.ui.value
         updateSession(playerState, room, nowPlaying, voice)
         val notification = buildNotification(playerState, room, nowPlaying, voice)
-        promoteForeground(notification, voice)
+        promoteForeground(notification, voice, forceStartForeground = true)
     }
 
-    private fun promoteForeground(notification: Notification, voice: VoiceUiState) {
+    private fun promoteForeground(notification: Notification, voice: VoiceUiState, forceStartForeground: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val types = foregroundTypes(voice)
+            if (!forceStartForeground && types == activeForegroundTypes) {
+                runCatching { NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification) }
+                return
+            }
             try {
                 startForeground(NOTIFICATION_ID, notification, types)
+                activeForegroundTypes = types
             } catch (_: SecurityException) {
-                // Mic type without RECORD_AUDIO (or OEM quirk): keep media playback notification.
+                // Mic type without RECORD_AUDIO or Android 14+ background restriction: keep media playback notification
+                // and drop background transmit so the UI doesn't claim the mic is live while capturing silence.
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
                 )
+                activeForegroundTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                if ((types and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) != 0 && voice.talking) {
+                    when (voice.talkMode) {
+                        VoiceTalkMode.OPEN_MIC -> container.voice.setSelfMuted(true)
+                        VoiceTalkMode.TOGGLE -> container.voice.setTalkLatched(false)
+                        VoiceTalkMode.PUSH_TO_TALK -> container.voice.setPushToTalkHeld(false)
+                    }
+                }
             }
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            if (forceStartForeground || activeForegroundTypes < 0) {
+                startForeground(NOTIFICATION_ID, notification)
+                activeForegroundTypes = 0
+            } else {
+                runCatching { NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification) }
+            }
         }
     }
 
     private fun observePlayback() {
         scope.launch {
+            val playerSnapshots = container.player.state.map {
+                PlayerNotificationSnapshot(
+                    fileLoaded = it.fileLoaded,
+                    paused = it.paused,
+                    speed = it.speed,
+                    duration = it.duration,
+                    url = it.url,
+                )
+            }.distinctUntilChanged()
+            val roomSnapshots = container.sync.room.map {
+                RoomNotificationSnapshot(
+                    status = it.status,
+                    room = it.room,
+                    userCount = it.users.size,
+                )
+            }.distinctUntilChanged()
             combine(
-                container.settings,
-                container.player.state,
-                container.sync.room,
+                container.settings.map { it.playback.stayConnectedMinimized }.distinctUntilChanged(),
+                playerSnapshots,
+                roomSnapshots,
                 container.playlist.nowPlaying,
                 container.voice.ui,
-            ) { settings, playerState, room, nowPlaying, voice ->
-                StateUpdate(settings.playback.stayConnectedMinimized, playerState, room, nowPlaying, voice)
-            }.collect { update ->
+            ) { stayConnected, playerSnap, roomSnap, nowPlaying, voice ->
+                StateUpdate(stayConnected, playerSnap, roomSnap, nowPlaying, voice)
+            }.distinctUntilChanged().collect { update ->
                 val inRoom = update.room.status == ConnectionStatus.CONNECTED
                 val isLoaded = update.playerState.fileLoaded
                 val voiceKeepsAlive = isPhoneOrTablet &&
@@ -282,13 +318,11 @@ class PlaybackService : Service() {
                         wakeLock?.acquire(10 * 60 * 1000L)
                     }
                 }
-                updateSession(update.playerState, update.room, update.nowPlaying, update.voice)
-                val notification = buildNotification(update.playerState, update.room, update.nowPlaying, update.voice)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    promoteForeground(notification, update.voice)
-                } else {
-                    NotificationManagerCompat.from(this@PlaybackService).notify(NOTIFICATION_ID, notification)
-                }
+                val livePlayer = container.player.state.value
+                val liveRoom = container.sync.room.value
+                updateSession(livePlayer, liveRoom, update.nowPlaying, update.voice)
+                val notification = buildNotification(livePlayer, liveRoom, update.nowPlaying, update.voice)
+                promoteForeground(notification, update.voice)
             }
         }
     }
@@ -529,10 +563,24 @@ class PlaybackService : Service() {
         }
     }
 
+    private data class PlayerNotificationSnapshot(
+        val fileLoaded: Boolean,
+        val paused: Boolean,
+        val speed: Double,
+        val duration: Double,
+        val url: String?,
+    )
+
+    private data class RoomNotificationSnapshot(
+        val status: ConnectionStatus,
+        val room: String,
+        val userCount: Int,
+    )
+
     private data class StateUpdate(
         val stayConnected: Boolean,
-        val playerState: PlaybackState,
-        val room: RoomState,
+        val playerState: PlayerNotificationSnapshot,
+        val room: RoomNotificationSnapshot,
         val nowPlaying: NowPlaying?,
         val voice: VoiceUiState,
     )

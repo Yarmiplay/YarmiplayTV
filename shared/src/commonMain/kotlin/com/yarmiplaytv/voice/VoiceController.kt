@@ -64,6 +64,7 @@ class VoiceController(
     private val settings = MutableStateFlow(AppSettings())
     private var connectJob: Job? = null
     private var retryJob: Job? = null
+    private var joinGeneration = 0L
     private var lastPeers: List<VoicePeer> = emptyList()
     private var pttHeld = false
     private var talkLatched = false
@@ -803,8 +804,8 @@ class VoiceController(
     }
 
     private suspend fun onJoined(event: SyncplayEvent.VoiceJoined) {
+        val gen = ++joinGeneration
         awaitingReplace = false
-        val hostOnly = sync.server?.substringBefore(':')?.takeIf { it.isNotEmpty() } ?: return
         val client = sync.client ?: return
         val room = sync.room.value
         val desc = room.yarmiplay.voice
@@ -813,6 +814,7 @@ class VoiceController(
             ?: client.config.port.takeIf { it > 0 }
             ?: 8999
         val secure = room.tls || client.session.value?.baseUrl?.startsWith("https") == true
+        val hostOnly = resolveVoiceHost(sync.server, client.session.value, secure) ?: return
         val useMux = event.usesSyncplayMux || desc?.usesSyncplayMux == true
         val syncplayMediaOnly = useMux || desc?.let {
             it.version >= 2 || it.transport.equals("yv1-syncplay", ignoreCase = true)
@@ -849,6 +851,11 @@ class VoiceController(
         engine.setAutoGainControl(devices.voiceAgc)
         engine.setAiNoiseSuppression(devices.voiceAiNoiseSuppression)
         val ok = engine.connect(params)
+        if (gen != joinGeneration || leftByUser) {
+            if (ok) engine.disconnect()
+            mux?.setOnPacket(null)
+            return
+        }
         if (!ok) {
             lastFailAtMs = System.currentTimeMillis()
             mux?.setOnPacket(null)
@@ -965,6 +972,7 @@ class VoiceController(
     }
 
     private fun tearDown(connection: VoiceConnection, status: String?) {
+        joinGeneration++
         connectJob?.cancel()
         connectJob = null
         awaitingReplace = false
@@ -991,6 +999,31 @@ class VoiceController(
                 showMicPermissionSettings = false,
                 statusLine = status,
             )
+        }
+    }
+
+    companion object {
+        /**
+         * Extracts the voice host from the active Syncplay session or `sync.server` string, preserving IPv6 literals
+         * (e.g. `[::1]:8999` -> `::1`) and preferring the LAN failover address for non-TLS connections.
+         */
+        internal fun resolveVoiceHost(
+            server: String?,
+            session: com.yarmiplaytv.syncplay.YarmiplaySession?,
+            secure: Boolean,
+        ): String? {
+            if (!secure) {
+                session?.resolveTo?.trim()?.removePrefix("[")?.removeSuffix("]")?.takeIf { it.isNotEmpty() }?.let { return it }
+            }
+            session?.host?.takeIf { it.isNotEmpty() }?.let { return it }
+            val raw = server?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            if (raw.startsWith("[")) {
+                val end = raw.indexOf(']')
+                if (end > 1) return raw.substring(1, end)
+            }
+            // Multiple colons without brackets means a bare IPv6 literal without a port.
+            if (raw.count { it == ':' } > 1) return raw
+            return raw.substringBefore(':').takeIf { it.isNotEmpty() }
         }
     }
 }

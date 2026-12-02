@@ -121,18 +121,37 @@ export class HttpSource implements ByteSource {
     if (position >= end) return new Uint8Array(0);
     const first = Math.floor(position / BLOCK);
     const last = Math.floor((end - 1) / BLOCK);
-    await this.ensure(first, last);
+    const blocks = await this.blocksFor(first, last);
     this.prefetch(last + 1, last + this.readAhead);
     const out = new Uint8Array(end - position);
     for (let b = first; b <= last; b++) {
-      const block = this.cache.get(b)!;
-      this.touch(b, block);
+      const block = blocks[b - first];
       const blockStart = b * BLOCK;
       const from = Math.max(position, blockStart) - blockStart;
       const to = Math.min(end, blockStart + block.length) - blockStart;
       out.set(block.subarray(from, to), blockStart + from - position);
     }
     return out;
+  }
+
+  /** Ensures every block in [first, last] is in memory, retrying if an in-flight prefetch evicted one. */
+  private async blocksFor(first: number, last: number): Promise<Uint8Array[]> {
+    while (true) {
+      await this.ensure(first, last);
+      if (this.closed) throw new DOMException("Aborted", "AbortError");
+      const out: Uint8Array[] = [];
+      let missing = false;
+      for (let b = first; b <= last; b++) {
+        const block = this.cache.get(b);
+        if (!block) {
+          missing = true;
+          break;
+        }
+        this.touch(b, block);
+        out.push(block);
+      }
+      if (!missing) return out;
+    }
   }
 
   close() {
@@ -164,8 +183,10 @@ export class HttpSource implements ByteSource {
       runStart = -1;
     };
     for (let b = first; b <= last; b++) {
+      const cached = this.cache.get(b);
       const pending = this.inflight.get(b);
-      if (this.cache.has(b) || pending) {
+      if (cached || pending) {
+        if (cached) this.touch(b, cached);
         if (runStart >= 0) flush(b);
         if (pending) waits.push(pending);
       } else if (runStart < 0) {

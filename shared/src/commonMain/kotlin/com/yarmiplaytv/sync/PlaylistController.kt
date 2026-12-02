@@ -328,15 +328,17 @@ class PlaylistController(
                 )
                 previousMedia = p.media
                 autoPlayJob?.cancel()
-                if (isAudio) {
-                    player.setPaused(false)
-                } else if (isEpisodeSwitch) {
-                    autoPlayJob = scope.launch {
-                        delay(2000)
+                if (!sync.isActive) {
+                    if (isAudio) {
+                        player.setPaused(false)
+                    } else if (isEpisodeSwitch) {
+                        autoPlayJob = scope.launch {
+                            delay(2000)
+                            player.setPaused(false)
+                        }
+                    } else {
                         player.setPaused(false)
                     }
-                } else if (!sync.isActive) {
-                    player.setPaused(false)
                 }
             }
             is PlayerEvent.EndFile -> {

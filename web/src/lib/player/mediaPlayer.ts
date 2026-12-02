@@ -156,14 +156,54 @@ export class MediaPlayer implements PlayerAdapter {
   private frameRequest = 0;
   private closed = false;
 
+  private subtitleCanvasUsed = false;
+  private readonly subtitleAnchor: Comment | null;
+  private readonly subtitleClass: string;
+  private readonly subtitleAriaHidden: string | null;
+
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly subtitleCanvas: HTMLCanvasElement,
+    private subtitleCanvas: HTMLCanvasElement,
     /** For PGS (picture) subtitles; the text subtitles' canvas belongs to libass's worker. */
     private readonly pictureSubtitleCanvas: HTMLCanvasElement | null = null,
   ) {
+    this.subtitleClass = subtitleCanvas.className;
+    this.subtitleAriaHidden = subtitleCanvas.getAttribute("aria-hidden");
+    if (subtitleCanvas.parentNode) {
+      this.subtitleAnchor = document.createComment("subtitle-canvas");
+      subtitleCanvas.parentNode.insertBefore(this.subtitleAnchor, subtitleCanvas.nextSibling);
+    } else {
+      this.subtitleAnchor = null;
+    }
     this.renderer = new Renderer(canvas);
     this.frameRequest = requestAnimationFrame(this.tick);
+  }
+
+  /**
+   * Returns a clean `<canvas>` for JASSUB. JASSUB permanently transfers control of its canvas via
+   * `transferControlToOffscreen()` and removes it from the DOM on `destroy()`, so every subsequent
+   * subtitle track / external script / subtitled file needs a fresh element mounted in the same slot.
+   */
+  private acquireSubtitleCanvas(): HTMLCanvasElement {
+    if (!this.subtitleCanvasUsed && this.subtitleCanvas.isConnected) {
+      this.subtitleCanvasUsed = true;
+      return this.subtitleCanvas;
+    }
+    const fresh = document.createElement("canvas");
+    fresh.className = this.subtitleClass;
+    if (this.subtitleAriaHidden !== null) fresh.setAttribute("aria-hidden", this.subtitleAriaHidden);
+    const parent = this.subtitleAnchor?.parentNode ?? this.subtitleCanvas.parentNode;
+    if (parent) {
+      if (this.subtitleAnchor && this.subtitleAnchor.parentNode === parent) {
+        parent.insertBefore(fresh, this.subtitleAnchor);
+      } else {
+        parent.insertBefore(fresh, this.subtitleCanvas);
+      }
+    }
+    if (this.subtitleCanvas !== fresh) this.subtitleCanvas.remove();
+    this.subtitleCanvas = fresh;
+    this.subtitleCanvasUsed = true;
+    return fresh;
   }
 
   // --- PlayerAdapter ------------------------------------------------------------
@@ -236,10 +276,18 @@ export class MediaPlayer implements PlayerAdapter {
     this.state = { ...initialState(), name: source.name, volume: this.state.volume, muted: this.state.muted, speed: this.state.speed };
     this.emit();
     try {
-      this.libav ??= await createLibAV();
+      if (!this.libav) {
+        const created = await createLibAV();
+        if (this.closed) {
+          created.terminate();
+          return;
+        }
+        this.libav = created;
+      }
+      if (generation !== this.generation || this.closed) return;
       const libav = this.libav;
       const demuxer = await Demuxer.open(libav, source);
-      if (generation !== this.generation) return void demuxer.close();
+      if (generation !== this.generation || this.closed) return void demuxer.close();
       this.demuxer = demuxer;
       this._source = source;
 
@@ -260,10 +308,21 @@ export class MediaPlayer implements PlayerAdapter {
       this.videoFallback = false;
       this.playSince = 0;
       if (this.videoStream) {
-        this.video = await openVideoDecoding(libav, this.videoStream, this.onFrame, (e) => void this.videoFailed(e));
+        const video = await openVideoDecoding(libav, this.videoStream, this.onFrame, (e) => void this.videoFailed(e));
+        if (generation !== this.generation || this.closed) {
+          await video.close().catch(() => {});
+          return;
+        }
+        this.video = video;
       }
-      if (this.audioStream) await this.openAudio(this.audioStream);
-      if (subtitle) await this.openSubtitles(subtitle);
+      if (this.audioStream) {
+        await this.openAudio(this.audioStream, generation);
+        if (generation !== this.generation || this.closed) return;
+      }
+      if (subtitle) {
+        await this.openSubtitles(subtitle, generation);
+        if (generation !== this.generation || this.closed) return;
+      }
 
       const toTrack = (s: StreamInfo, kind: Track["kind"]): Track => ({
         id: s.index,
@@ -276,7 +335,7 @@ export class MediaPlayer implements PlayerAdapter {
       });
       const width = this.videoStream ? await libav.AVCodecParameters_width(this.videoStream.raw.codecpar) : 0;
       const height = this.videoStream ? await libav.AVCodecParameters_height(this.videoStream.raw.codecpar) : 0;
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || this.closed) return;
 
       this.eof = false;
       this.videoFlushed = false;
@@ -314,13 +373,18 @@ export class MediaPlayer implements PlayerAdapter {
   }
 
   async selectAudio(id: number | null) {
+    const generation = this.generation;
     const stream = this.demuxer?.streams.find((s) => s.index === id && s.kind === "audio") ?? null;
     await this.audio?.close().catch(() => {});
+    if (generation !== this.generation || this.closed) return;
     this.audio = null;
     this.output?.close();
     this.output = null;
     this.audioStream = stream;
-    if (stream) await this.openAudio(stream);
+    if (stream) {
+      await this.openAudio(stream, generation);
+      if (generation !== this.generation || this.closed) return;
+    }
     this.update({ audioTrack: stream?.index ?? null, audioDecoder: this.audioKind() });
     this.seek(this.position);
   }
@@ -347,25 +411,37 @@ export class MediaPlayer implements PlayerAdapter {
   }
 
   async selectSubtitle(id: number | null) {
+    const generation = this.generation;
     if (id !== null && this.scripts.has(id)) {
       await this.showScript(id);
       return;
     }
     await this.subtitles?.destroy();
+    if (generation !== this.generation || this.closed) return;
     this.subtitles = null;
     const stream = this.demuxer?.streams.find((s) => s.index === id && s.kind === "subtitle") ?? null;
-    if (stream && this.canDraw(stream)) await this.openSubtitles(stream);
+    if (stream && this.canDraw(stream)) {
+      await this.openSubtitles(stream, generation);
+      if (generation !== this.generation || this.closed) return;
+    }
     this.update({ subtitleTrack: this.subtitles ? stream!.index : null });
     // Back a little, so a line that started before now is read again.
     if (this.subtitles) this.seek(this.position);
   }
 
   private async showScript(id: number) {
+    const generation = this.generation;
     const script = this.scripts.get(id);
     if (!script) return;
     await this.subtitles?.destroy();
-    this.subtitles = new ScriptSubtitles(this.subtitleCanvas, script);
-    await this.subtitles.ready().catch(() => {});
+    if (generation !== this.generation || this.closed) return;
+    const sub = new ScriptSubtitles(this.acquireSubtitleCanvas(), script);
+    await sub.ready().catch(() => {});
+    if (generation !== this.generation || this.closed) {
+      await sub.destroy();
+      return;
+    }
+    this.subtitles = sub;
     this.update({ subtitleTrack: id });
   }
 
@@ -402,20 +478,32 @@ export class MediaPlayer implements PlayerAdapter {
     return audio ? (audio.hardware ? "hardware" : "software") : null;
   }
 
-  private async openAudio(stream: StreamInfo) {
+  private async openAudio(stream: StreamInfo, generation = this.generation) {
     const libav = this.libav!;
     const sampleRate = (await libav.AVCodecParameters_sample_rate(stream.raw.codecpar)) || 48000;
-    this.output = await AudioOutput.create(sampleRate);
-    this.output.setRate(this.state.speed);
-    this.output.setVolume(this.state.muted ? 0 : this.state.volume);
-    if (this.videoStream) this.output.disableSpectrum();
-    else this.output.enableSpectrum();
+    if (generation !== this.generation || this.closed) return;
+    const output = await AudioOutput.create(sampleRate);
+    if (generation !== this.generation || this.closed) {
+      output.close();
+      return;
+    }
+    output.setRate(this.state.speed);
+    output.setVolume(this.state.muted ? 0 : this.state.volume);
+    if (this.videoStream) output.disableSpectrum();
+    else output.enableSpectrum();
     this.audioFedAt = 0;
     this.pcmSeen = false;
     this.audioHealthy = false;
     this.audioFallback = false;
-    this.audio = await openAudioDecoding(libav, stream, this.bindPcm(), (e) => void this.audioFailed(e));
-    if (!this.state.paused) await this.output.play();
+    const audio = await openAudioDecoding(libav, stream, this.bindPcm(), (e) => void this.audioFailed(e));
+    if (generation !== this.generation || this.closed) {
+      output.close();
+      await audio.close().catch(() => {});
+      return;
+    }
+    this.output = output;
+    this.audio = audio;
+    if (!this.state.paused) await output.play();
   }
 
   /** Whether [stream]'s subtitles can be drawn: text ones always, pictures when there's a canvas for them. */
@@ -423,15 +511,22 @@ export class MediaPlayer implements PlayerAdapter {
     return TEXT_SUBTITLES.has(stream.codec) || (stream.codec === PGS && this.pictureSubtitleCanvas !== null);
   }
 
-  private async openSubtitles(stream: StreamInfo) {
+  private async openSubtitles(stream: StreamInfo, generation = this.generation) {
     if (stream.codec === PGS) {
       this.subtitles = new PgsLayer(this.pictureSubtitleCanvas!, stream);
       return;
     }
-    const demuxer = this.demuxer!;
+    const demuxer = this.demuxer;
+    if (!demuxer) return;
     const [header, fonts] = await Promise.all([demuxer.extradata(stream), demuxer.attachments()]);
-    this.subtitles = new SubtitleLayer(this.subtitleCanvas, stream, header, fonts);
-    await this.subtitles.ready().catch(() => {});
+    if (generation !== this.generation || this.closed) return;
+    const sub = new SubtitleLayer(this.acquireSubtitleCanvas(), stream, header, fonts);
+    await sub.ready().catch(() => {});
+    if (generation !== this.generation || this.closed) {
+      await sub.destroy();
+      return;
+    }
+    this.subtitles = sub;
   }
 
   private async teardown() {
@@ -540,15 +635,25 @@ export class MediaPlayer implements PlayerAdapter {
 
   private async useSoftwareAudio() {
     if (this.switchingAudio || this.audioFallback || !this.audioStream || !this.libav) return;
+    const generation = this.generation;
     this.switchingAudio = true;
     this.audioFallback = true;
     const stream = this.audioStream;
-    await this.audio?.close().catch(() => {});
-    this.audio = await openSoftwareAudio(this.libav, stream, this.bindPcm());
-    this.audioFedAt = 0;
-    this.update({ audioDecoder: "software", error: null });
-    this.switchingAudio = false;
-    this.seek(Math.max(0, this.position));
+    try {
+      await this.audio?.close().catch(() => {});
+      if (generation !== this.generation || this.closed || !this.libav) return;
+      const audio = await openSoftwareAudio(this.libav, stream, this.bindPcm());
+      if (generation !== this.generation || this.closed) {
+        await audio.close().catch(() => {});
+        return;
+      }
+      this.audio = audio;
+      this.audioFedAt = 0;
+      this.update({ audioDecoder: "software", error: null });
+      this.seek(Math.max(0, this.position));
+    } finally {
+      this.switchingAudio = false;
+    }
   }
 
   /** The browser's video decoder reported an error. FFmpeg decodes the same stream, and playback starts again there. */
@@ -563,18 +668,28 @@ export class MediaPlayer implements PlayerAdapter {
 
   private async useSoftwareVideo() {
     if (this.switchingVideo || this.videoFallback || !this.videoStream || !this.libav) return;
+    const generation = this.generation;
     this.switchingVideo = true;
     this.videoFallback = true;
     const stream = this.videoStream;
-    await this.video?.close().catch(() => {});
-    this.video = await openSoftwareVideo(this.libav, stream, this.onFrame);
-    this.heldVideo = [];
-    this.update({
-      error: null,
-      video: this.state.video ? { ...this.state.video, decoder: "software" } : null,
-    });
-    this.switchingVideo = false;
-    this.seek(Math.max(0, this.position));
+    try {
+      await this.video?.close().catch(() => {});
+      if (generation !== this.generation || this.closed || !this.libav) return;
+      const video = await openSoftwareVideo(this.libav, stream, this.onFrame);
+      if (generation !== this.generation || this.closed) {
+        await video.close().catch(() => {});
+        return;
+      }
+      this.video = video;
+      this.heldVideo = [];
+      this.update({
+        error: null,
+        video: this.state.video ? { ...this.state.video, decoder: "software" } : null,
+      });
+      this.seek(Math.max(0, this.position));
+    } finally {
+      this.switchingVideo = false;
+    }
   }
 
   private readonly onPcm = (chunk: PcmChunk) => {

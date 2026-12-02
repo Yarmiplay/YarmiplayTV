@@ -31,7 +31,7 @@ import { Store } from "../lib/store";
 import { episodeFromFile, type NowPlaying } from "../lib/sync/room";
 import { followsOperators, type RoomState } from "../lib/syncplay/client";
 import { isLoopbackHost } from "../lib/syncplay/transport";
-import { library, player, session } from "./context";
+import { library, player, route, session } from "./context";
 import { sessions, sourceByKey, sources } from "./media";
 import { settings } from "./settings";
 
@@ -139,7 +139,9 @@ export const mal = new MalService({
   session: prefixedStorage("ytv:", () => sessionStorage),
 });
 export const anilist = new WebAniListService(buildInfo.anilistClientId);
+const hadAniListHash = typeof location !== "undefined" && location.hash.includes("access_token=");
 void anilist.captureHashRedirect();
+if (hadAniListHash) route.set(location.hash || "#/anilist");
 // 2.8.7+: rewrite MAL keys still stored as jellyfin:<ServerId> to jellyfin:<url>.
 mal.store.migrateJellyfinKeys(sessions.value.jellyfin);
 const tracker = new MalTracker(mal);

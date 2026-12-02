@@ -22,6 +22,8 @@ interface PlayerAdapter {
 
     fun setPaused(paused: Boolean)
     fun seek(position: Double)
+    /** Seeks as a local/user-initiated action so [SyncEngine] broadcasts the new position to the room (e.g. single-file loop). */
+    fun seekAsUser(position: Double) = seek(position)
     fun setSpeed(speed: Double)
 }
 

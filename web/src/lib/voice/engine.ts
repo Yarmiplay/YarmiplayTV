@@ -65,6 +65,7 @@ export class WebVoiceEngine {
   private captureCtx: AudioContext | null = null;
   private captureNode: AudioWorkletNode | ScriptProcessorNode | null = null;
   private captureStream: MediaStream | null = null;
+  private captureGeneration = 0;
   private encoder: AudioEncoder | null = null;
   private readonly decoders = new Map<string, AudioDecoder>();
   private playCtx: AudioContext | null = null;
@@ -129,15 +130,37 @@ export class WebVoiceEngine {
     this.unlistenDeviceChanges();
     if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
     this.keepaliveTimer = null;
-    void this.sendBye();
+    const prevMux = this.mux;
+    const prevWs = this.ws;
+    const prevKey = this.key;
+    const prevToken = this.token;
+    const byeSeq = this.seq++ >>> 0;
+    const byeTs = this.timestamp >>> 0;
     this.mux?.setOnPacket(null);
     this.mux = null;
-    try {
-      this.ws?.close();
-    } catch {
-      /* ignore */
-    }
     this.ws = null;
+    if (prevKey && prevToken !== null && (prevMux || (prevWs && prevWs.readyState === WebSocket.OPEN))) {
+      void seal(prevKey, YV1.TYPE_BYE, prevToken, 0n, byeSeq, byeTs, new Uint8Array(0))
+        .then((packet) => {
+          if (packet.length < YV1.MIN_PACKET || packet.length > YV1.MAX_PACKET) return;
+          if (prevMux) prevMux.send(packet);
+          else if (prevWs && prevWs.readyState === WebSocket.OPEN) prevWs.send(packet);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          try {
+            prevWs?.close();
+          } catch {
+            /* ignore */
+          }
+        });
+    } else {
+      try {
+        prevWs?.close();
+      } catch {
+        /* ignore */
+      }
+    }
     this.stopCapture();
     for (const d of this.decoders.values()) {
       try {
@@ -391,34 +414,31 @@ export class WebVoiceEngine {
   }
 
   private async sendPacket(type: number, plain: Uint8Array) {
-    if (!this.key || this.token === null) return;
-    const canMux = !!this.mux;
-    const canWs = !!this.ws && this.ws.readyState === WebSocket.OPEN;
+    const key = this.key;
+    const token = this.token;
+    if (!key || token === null) return;
+    const mux = this.mux;
+    const ws = this.ws;
+    const canMux = !!mux;
+    const canWs = !!ws && ws.readyState === WebSocket.OPEN;
     if (!canMux && !canWs) return;
     const seq = this.seq++ >>> 0;
-    const packet = await seal(this.key, type, this.token, 0n, seq, this.timestamp >>> 0, plain);
+    const packet = await seal(key, type, token, 0n, seq, this.timestamp >>> 0, plain);
     if (packet.length < YV1.MIN_PACKET || packet.length > YV1.MAX_PACKET) return;
-    if (canMux) this.mux!.send(packet);
-    else this.ws!.send(packet);
+    if (canMux) {
+      if (this.mux === mux && !this.closed) mux.send(packet);
+    } else if (ws && this.ws === ws && ws.readyState === WebSocket.OPEN && !this.closed) {
+      ws.send(packet);
+    }
   }
 
   private async sendKeepalive() {
     await this.sendPacket(YV1.TYPE_KEEPALIVE, new Uint8Array([0]));
   }
 
-  private async sendBye() {
-    if ((!this.mux && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) || !this.key || this.token === null) {
-      return;
-    }
-    try {
-      await this.sendPacket(YV1.TYPE_BYE, new Uint8Array(0));
-    } catch {
-      /* ignore */
-    }
-  }
-
   private async startCapture(bitrate: number) {
     if (typeof AudioEncoder === "undefined") return;
+    const gen = ++this.captureGeneration;
     const audio: MediaTrackConstraints = {
       channelCount: 1,
       sampleRate: 48000,
@@ -447,6 +467,10 @@ export class WebVoiceEngine {
       } else {
         throw err;
       }
+    }
+    if (gen !== this.captureGeneration || this.closed || !this.transmitting || this.selfMuted) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
     }
     this.captureStream = stream;
     const ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
@@ -481,6 +505,10 @@ export class WebVoiceEngine {
     let node: AudioWorkletNode | ScriptProcessorNode;
     try {
       await ctx.audioWorklet.addModule(workletUrl);
+      if (gen !== this.captureGeneration || this.closed || !this.transmitting || this.selfMuted) {
+        this.stopCapture();
+        return;
+      }
       const worklet = new AudioWorkletNode(ctx, "voice-capture", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -490,6 +518,10 @@ export class WebVoiceEngine {
       worklet.port.onmessage = (ev: MessageEvent<Float32Array>) => onFrame(ev.data);
       node = worklet;
     } catch {
+      if (gen !== this.captureGeneration || this.closed || !this.transmitting || this.selfMuted) {
+        this.stopCapture();
+        return;
+      }
       // No AudioWorklet: ScriptProcessor needs a power-of-two size, so re-cut 1024 into 960.
       const proc = ctx.createScriptProcessor(1024, 1, 1);
       let pending = new Float32Array(0);
@@ -534,23 +566,25 @@ export class WebVoiceEngine {
     this.captureRms = this.captureRms * 0.55 + rms * 0.45;
     // Instant clear when this frame is near silence — no hangover for voiceActivity.
     this.reportSpeaking(rms > 0.02);
+    const audioData = new AudioData({
+      format: "f32",
+      sampleRate: 48000,
+      numberOfFrames: frame.length,
+      numberOfChannels: 1,
+      timestamp: this.captureFrames++ * 20_000,
+      data: frame,
+    });
     try {
-      this.encoder.encode(
-        new AudioData({
-          format: "f32",
-          sampleRate: 48000,
-          numberOfFrames: frame.length,
-          numberOfChannels: 1,
-          timestamp: this.captureFrames++ * 20_000,
-          data: frame,
-        }),
-      );
+      this.encoder.encode(audioData);
     } catch {
       /* ignore */
+    } finally {
+      audioData.close();
     }
   }
 
   private stopCapture() {
+    this.captureGeneration++;
     try {
       this.encoder?.close();
     } catch {
@@ -604,11 +638,14 @@ export class WebVoiceEngine {
           const frames = audio.numberOfFrames;
           const data = new Float32Array(frames);
           try {
-            audio.copyTo(data, { planeIndex: 0, format: "f32-planar" });
-          } catch {
-            audio.copyTo(data, { planeIndex: 0 });
+            try {
+              audio.copyTo(data, { planeIndex: 0, format: "f32-planar" });
+            } catch {
+              audio.copyTo(data, { planeIndex: 0 });
+            }
+          } finally {
+            audio.close();
           }
-          audio.close();
           const g = this.currentGain(senderKey);
           let sum = 0;
           for (let i = 0; i < frames; i++) {

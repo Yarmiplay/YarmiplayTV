@@ -37,7 +37,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Android / Android TV capture/playback + `yv1` Opus media (UDP, TLS TCP fallback).
@@ -323,12 +325,20 @@ class AndroidVoiceEngine(
     }
 
     private fun stopCapture() {
-        captureJob?.cancel()
+        val job = captureJob
         captureJob = null
-        releasePlatformEffects()
-        runCatching { audioRecord?.stop() }
-        runCatching { audioRecord?.release() }
+        val record = audioRecord
         audioRecord = null
+        job?.cancel()
+        // Stop recording first to unblock any blocking AudioRecord.read(); release happens in captureJob's finally
+        // so release() never races an in-flight native read().
+        runCatching { record?.stop() }
+        if (job != null && Looper.myLooper() != Looper.getMainLooper()) {
+            runCatching { runBlocking { withTimeoutOrNull(750L) { job.join() } } }
+        } else if (job == null && record != null) {
+            releasePlatformEffects()
+            runCatching { record.release() }
+        }
         if (session.get()?.isTransmitting() != true) restoreAudioMode()
     }
 
@@ -592,34 +602,41 @@ class AndroidVoiceEngine(
         val resampler = if (actualRate == VoicePcm.SAMPLE_RATE) null else StreamingResampler(actualRate)
         val accumulator = VoicePcm.FrameAccumulator(media.frameSamples)
         captureJob = scope.launch(Dispatchers.IO) {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            while (isActive && session.get() === media) {
-                val n = record.read(readBuf, 0, readBuf.size)
-                when {
-                    n < 0 -> {
-                        android.util.Log.w(TAG, "AudioRecord.read error $n")
-                        break
-                    }
-                    n == 0 -> continue
-                    else -> {
-                        val mono = toMono(readBuf, n, format.channels, monoScratch)
-                        val at48k = resampler?.push(mono) ?: mono
-                        for (frame in accumulator.push(at48k)) {
-                            val chain = currentChain
-                            val dfn = deepFilterNet
-                            val outFrame = if (chain.deepFilterNetEnabled && dfn != null && dfn.isAvailable) {
-                                val processed = dfn.processFrame20ms(frame, channels = 1)
-                                if (!dfn.isAvailable) {
-                                    rebuildProcessingChain(logChain = true)
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+                while (isActive && session.get() === media && audioRecord === record) {
+                    val n = record.read(readBuf, 0, readBuf.size)
+                    when {
+                        n < 0 -> {
+                            android.util.Log.w(TAG, "AudioRecord.read error $n")
+                            break
+                        }
+                        n == 0 -> continue
+                        else -> {
+                            val mono = toMono(readBuf, n, format.channels, monoScratch)
+                            val at48k = resampler?.push(mono) ?: mono
+                            for (frame in accumulator.push(at48k)) {
+                                val chain = currentChain
+                                val dfn = deepFilterNet
+                                val outFrame = if (chain.deepFilterNetEnabled && dfn != null && dfn.isAvailable) {
+                                    val processed = dfn.processFrame20ms(frame, channels = 1)
+                                    if (!dfn.isAvailable) {
+                                        rebuildProcessingChain(logChain = true)
+                                    }
+                                    processed
+                                } else {
+                                    frame
                                 }
-                                processed
-                            } else {
-                                frame
+                                media.offerCapturePcm(outFrame)
                             }
-                            media.offerCapturePcm(outFrame)
                         }
                     }
                 }
+            } finally {
+                if (audioRecord === record) audioRecord = null
+                releasePlatformEffects()
+                runCatching { record.stop() }
+                runCatching { record.release() }
             }
         }
     }
