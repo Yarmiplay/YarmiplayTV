@@ -875,6 +875,7 @@ private fun PlaybackSettings(container: AppContainer) {
     ) { on ->
         savePlayback { it.copy(hardwareDecoding = on) }
     }
+    if (showWindowsRendererSetting()) WindowsRendererSetting(container)
     if (container.deviceKind != DeviceKind.DESKTOP) {
         SettingsToggle(
             "HDMI audio passthrough",

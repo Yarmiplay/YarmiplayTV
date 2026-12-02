@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.loadXmlImageVector
 import androidx.compose.ui.unit.dp
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.DevicePlatform
 import com.yarmiplaytv.local.FileLocalLibrary
 import com.yarmiplaytv.player.Player
 import com.yarmiplaytv.relay.SaveTarget
@@ -385,6 +386,9 @@ actual fun appLogoPainter(): Painter {
 }
 
 actual val malSignInInApp = false
+
+actual fun showWindowsRendererSetting(): Boolean =
+    DevicePlatform.isWindows || System.getProperty("yarmiplaytv.windowsRendererSetting") == "true"
 
 @Composable
 actual fun MalSignInPage(url: String, onNavigate: (String) -> Boolean, modifier: Modifier, remotePointer: Boolean) = Unit

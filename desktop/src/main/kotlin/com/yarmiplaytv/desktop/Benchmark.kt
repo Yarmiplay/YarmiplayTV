@@ -99,6 +99,8 @@ private fun switchFocus(window: java.awt.Window, away: Boolean) {
 }
 
 internal fun runBenchmark(options: BenchmarkOptions) {
+    // The benchmark window is Compose too, so it gets the same renderer as the app before it opens.
+    applySavedWindowsSkiaRenderer()
     val core = MpvCore(
         buildMap {
             put("hwdec", options.hwdec)

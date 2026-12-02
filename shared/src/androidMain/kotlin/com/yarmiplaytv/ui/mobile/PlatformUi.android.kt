@@ -328,3 +328,5 @@ actual fun uriFileName(uri: String): String? = Uri.parse(uri).lastPathSegment?.s
 
 @Composable
 actual fun appLogoPainter(): Painter = painterResource(R.drawable.ic_logo)
+
+actual fun showWindowsRendererSetting(): Boolean = false
