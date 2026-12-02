@@ -117,10 +117,18 @@ internal class FtpClient(
             private var stream: InputStream? = null
             private val socket = AtomicReference<Socket?>(null)
             private val transfer = AtomicBoolean(false)
+            private val cancelled = AtomicBoolean(false)
             private var position = -1L
 
+            /**
+             * Ends a transfer another thread is blocked in. Closing the data socket returns at once, but a
+             * blocked read does not always wake up until its own timeout, so the read loop also watches this flag.
+             */
             override fun cancel() {
-                runCatching { socket.get()?.close() }
+                cancelled.set(true)
+                val data = socket.get() ?: return
+                runCatching { data.shutdownInput() }
+                runCatching { data.close() }
             }
 
             override fun close() {
@@ -128,31 +136,48 @@ internal class FtpClient(
             }
 
             override fun read(offset: Long, buffer: ByteArray, length: Int): Int = synchronized(lock) {
-                if (offset >= size) return 0
+                if (cancelled.get() || offset >= size) return 0
                 val current = stream
                 if (current == null || offset != position) {
                     if (current != null) endTransfer()
-                    stream = openRetr(path, offset)
+                    stream = try {
+                        openRetr(path, offset)
+                    } catch (e: java.io.IOException) {
+                        endTransfer()
+                        if (cancelled.get()) return 0
+                        throw e
+                    }
                     position = offset
                 }
                 val input = stream ?: return 0
                 var got = 0
-                try {
-                    while (got < length) {
-                        val n = input.read(buffer, got, length - got)
-                        if (n < 0) {
-                            stream = null
-                            transfer.set(false)
-                            socket.set(null)
-                            runCatching { input.close() }
-                            finishTransfer()
-                            break
-                        }
-                        got += n
+                while (got < length) {
+                    if (cancelled.get()) {
+                        endTransfer()
+                        return if (got > 0) got else 0
                     }
-                } catch (_: java.io.IOException) {
-                    endTransfer()
-                    return if (got > 0) got else 0
+                    val n = try {
+                        input.read(buffer, got, length - got)
+                    } catch (_: java.net.SocketTimeoutException) {
+                        // No bytes arrived. A cancel flag set while this read was blocked is handled on the next check.
+                        continue
+                    } catch (_: java.io.IOException) {
+                        endTransfer()
+                        return if (got > 0) got else 0
+                    }
+                    if (n < 0) {
+                        stream = null
+                        transfer.set(false)
+                        socket.set(null)
+                        runCatching { input.close() }
+                        try {
+                            finishTransfer()
+                        } catch (_: java.io.IOException) {
+                            // A server that answers 426 has already ended the transfer.
+                        }
+                        break
+                    }
+                    got += n
                 }
                 position += got
                 got
@@ -160,6 +185,9 @@ internal class FtpClient(
 
             private fun openRetr(path: String, offset: Long): InputStream {
                 val data = client.openData()
+                // Set the poll timeout before publishing the socket. Cancel can close it the moment it is visible,
+                // and setSoTimeout on a socket that already closed throws.
+                data.soTimeout = DATA_POLL_MS
                 socket.set(data)
                 if (offset > 0) {
                     val rest = client.command("REST $offset")
@@ -254,6 +282,9 @@ internal class FtpClient(
 
     companion object {
         private const val MAX_LIST = 5_000
+
+        /** How long a streaming read waits before it looks again for [cancel]. */
+        private const val DATA_POLL_MS = 500
 
         /** A command argument with no line break, so it can't smuggle a second command. */
         fun sanitize(value: String): String {
