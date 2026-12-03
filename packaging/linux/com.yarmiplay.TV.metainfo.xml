@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.4.7" date="2026-12-02">
+      <description>
+        <p>On Windows, Settings &gt; Playback &gt; Renderer is OpenGL or Direct3D. OpenGL is the default, so a focused window no longer stutters when the pointer moves and G-SYNC is on. Direct3D remains available. A saved Auto or On stays on OpenGL, and a saved Off stays on Direct3D. Restart to apply it.</p>
+      </description>
+    </release>
     <release version="3.4.6" date="2026-12-02">
       <description>
         <p>On Windows, the app uses OpenGL while NVIDIA G-SYNC is on, so a focused window no longer stutters when the pointer moves. Playback settings can force that on or off, and a restart applies it to every window. Creating a managed room shows the operator password. Subtitle files beside a video on FTP, a network share, or a phone folder are picked up when the name adds a language or a flag, and TVs show the ASS/SSA style override. A download that is still being written keeps going when the player opens and closes connections.</p>

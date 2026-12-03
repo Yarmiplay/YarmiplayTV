@@ -30,7 +30,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sun.net.httpserver.HttpServer
 import com.yarmiplaytv.AppContainer
-import com.yarmiplaytv.data.GsyncReport
 import com.yarmiplaytv.data.WindowsRenderer
 import com.yarmiplaytv.data.WindowsRendererRuntime
 import com.yarmiplaytv.data.desktopSettingsStore
@@ -280,38 +279,35 @@ class SettingsUiTest {
     }
 
     @Test
-    fun `windows renderer is auto on or off and restart is offered when the running renderer differs`() = runComposeUiTest {
-        val gsync = WindowsRendererRuntime.gsync
+    fun `windows renderer is a dropdown and restart is offered when the running renderer differs`() = runComposeUiTest {
         val openGl = WindowsRendererRuntime.usingOpenGl
         val supported = WindowsRendererRuntime.openGlSupported
         System.setProperty("yarmiplaytv.windowsRendererSetting", "true")
-        WindowsRendererRuntime.gsync = GsyncReport.ON
         WindowsRendererRuntime.usingOpenGl = false
         var restarted = false
         app.relaunchApp = { restarted = true; false }
         try {
             show(1280, 900)
             onNodeWithTag("settings_category_playback").performClick()
-            onNodeWithTag("renderer_auto").performScrollTo().assertIsDisplayed()
-            onNodeWithTag("renderer_opengl").performScrollTo().assertIsDisplayed().assertTextContains("On", substring = true)
-            onNodeWithTag("renderer_direct3d").performScrollTo().assertTextContains("Off", substring = true)
-            onNodeWithTag("renderer_gsync").assertTextContains("G-SYNC is on", substring = true)
+            onNodeWithTag("renderer").performScrollTo().assertIsDisplayed().assertTextContains("OpenGL", substring = true)
             onNodeWithTag("renderer_restart_note").assertTextContains("Restart YarmiplayTV", substring = true)
             onNodeWithTag("renderer_restart").performScrollTo().performClick()
             waitUntil(timeoutMillis = 5_000) { restarted }
             onNodeWithTag("renderer_restart_failed").assertIsDisplayed()
 
-            onNodeWithTag("renderer_direct3d").performScrollTo().performClick()
+            onNodeWithTag("renderer").performScrollTo().performClick()
+            onNodeWithTag("renderer_direct3d").performClick()
             waitUntil(timeoutMillis = 5_000) { app.settings.value.windowsRenderer == WindowsRenderer.DIRECT3D }
             onNodeWithTag("renderer_restart_note").assertDoesNotExist()
             onNodeWithTag("renderer_active").assertTextContains("Direct3D", substring = true)
+            onNodeWithTag("renderer").assertTextContains("Direct3D", substring = true)
 
-            onNodeWithTag("renderer_opengl").performScrollTo().performClick()
+            onNodeWithTag("renderer").performScrollTo().performClick()
+            onNodeWithTag("renderer_opengl").performClick()
             waitUntil(timeoutMillis = 5_000) { app.settings.value.windowsRenderer == WindowsRenderer.OPENGL }
             onNodeWithTag("renderer_restart_note").assertTextContains("Restart YarmiplayTV", substring = true)
         } finally {
             System.clearProperty("yarmiplaytv.windowsRendererSetting")
-            WindowsRendererRuntime.gsync = gsync
             WindowsRendererRuntime.usingOpenGl = openGl
             WindowsRendererRuntime.openGlSupported = supported
             app.relaunchApp = null

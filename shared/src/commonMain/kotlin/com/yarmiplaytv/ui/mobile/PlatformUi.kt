@@ -188,7 +188,7 @@ expect val malSignInInApp: Boolean
 expect fun MalSignInPage(url: String, onNavigate: (String) -> Boolean, modifier: Modifier = Modifier, remotePointer: Boolean = false)
 
 /**
- * The Windows OpenGL renderer setting. False on Android, macOS and Linux, so those builds never show it.
+ * The Windows renderer setting. False on Android, macOS and Linux, so those builds never show it.
  * A desktop test sets `yarmiplaytv.windowsRendererSetting` to draw it without a Windows machine.
  */
 expect fun showWindowsRendererSetting(): Boolean
