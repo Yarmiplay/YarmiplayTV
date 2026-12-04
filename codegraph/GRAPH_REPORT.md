@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 13992 nodes · 40866 edges · 830 communities (287 shown, 543 thin omitted)
+- 13992 nodes · 40868 edges · 832 communities (289 shown, 543 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 2111 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `777e324f`
+- Built from commit: `dac14c46`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -318,7 +318,7 @@
 - Community 301
 - Community 302
 - Community 303
-- Community 305
+- Community 304
 - Community 306
 - Community 307
 - Community 308
@@ -371,9 +371,9 @@
 - Community 355
 - Community 356
 - Community 357
+- Community 358
 - Community 359
 - Community 361
-- Community 362
 - Community 363
 - Community 364
 - Community 365
@@ -398,12 +398,14 @@
 - Community 384
 - Community 385
 - Community 386
+- Community 387
 - Community 388
-- Community 393
+- Community 390
 - Community 395
-- Community 396
 - Community 397
-- Community 532
+- Community 398
+- Community 399
+- Community 534
 
 ## God Nodes (most connected - your core abstractions)
 1. `AppContainer` - 392 edges
@@ -418,10 +420,10 @@
 10. `MediaSource` - 88 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `SyncplayClient` --calls--> `LinkedHashMap`  [INFERRED]
-  syncplay-protocol/src/main/kotlin/com/yarmiplaytv/syncplay/SyncplayClient.kt → shared/src/commonMain/kotlin/com/yarmiplaytv/ui/mobile/PlayerTrack.kt
 - `FakeSyncplayServer` --calls--> `LinkedHashMap`  [INFERRED]
   app/src/androidTest/java/com/yarmiplaytv/support/FakeSyncplayServer.kt → shared/src/commonMain/kotlin/com/yarmiplaytv/ui/mobile/PlayerTrack.kt
+- `SyncplayClient` --calls--> `LinkedHashMap`  [INFERRED]
+  syncplay-protocol/src/main/kotlin/com/yarmiplaytv/syncplay/SyncplayClient.kt → shared/src/commonMain/kotlin/com/yarmiplaytv/ui/mobile/PlayerTrack.kt
 - `MpvPlayer` --calls--> `PlaybackSignals`  [INFERRED]
   player-mpv/src/main/java/com/yarmiplaytv/player/MpvPlayer.kt → player-api/src/main/kotlin/com/yarmiplaytv/player/AudioVisualizer.kt
 - `MpvPlayer` --calls--> `TlsCheck`  [INFERRED]
@@ -432,23 +434,23 @@
 ## Import Cycles
 - None detected.
 
-## Communities (830 total, 543 thin omitted)
+## Communities (832 total, 543 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.04
-Nodes (28): DeviceAccessDialog(), malShowButtonsFocus(), AvailableEpisode, LabeledIconButton(), MobileDeviceAccessDialog(), back(), focusRing(), Screen (+20 more)
+Nodes (27): DeviceAccessDialog(), malShowButtonsFocus(), AvailableEpisode, MobileDeviceAccessDialog(), back(), focusRing(), Screen, AnimeListIcons (+19 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.03
-Nodes (24): DebugPanelUiTest, LibraryNavUiTest, LifecycleOwner, LocalFilesUiTest, LifecycleOwner, PlaybackAdjustmentsUiTest, PlaylistPanelUiTest, LifecycleOwner (+16 more)
+Nodes (29): DebugPanelUiTest, LibraryNavUiTest, LifecycleOwner, LocalFilesUiTest, LifecycleOwner, PlaylistPanelUiTest, LifecycleOwner, PlaylistToolbarLayoutTest (+21 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.02
-Nodes (105): BrowseScreen(), ensureItemFullyVisible(), ItemActionsDialog(), ItemGrid(), revealRow(), SearchScreen(), ShowGridFocus, MediaItem (+97 more)
-
-### Community 3 - "Community 3"
 Cohesion: 0.06
 Nodes (6): FakePlayer, CountingPlayer, SyncplayConfig, DeviceAuth, VoiceMediaParams, Yarmiplay
+
+### Community 3 - "Community 3"
+Cohesion: 0.03
+Nodes (89): BrowseScreen(), ensureItemFullyVisible(), ItemActionsDialog(), ItemGrid(), revealRow(), SearchScreen(), ShowGridFocus, MediaItem (+81 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.04
@@ -483,60 +485,60 @@ Cohesion: 0.03
 Nodes (10): allowingPlainText(), PlexSession, KnownServer, KnownServers, SettingsStore, Keys, PlaylistAutosave, Snapshot (+2 more)
 
 ### Community 12 - "Community 12"
-Cohesion: 0.05
-Nodes (54): AudioDecoder, DecodedSound, DecodeOptions, EpisodeRef, FingerprintEngine, inlineEngine, EpisodeFields, EpisodeInfo (+46 more)
+Cohesion: 0.04
+Nodes (56): defaultSavedPlaylistName(), formatSavedPlaylistDate(), playbackAction(), AppMark(), DesktopAppMark(), LabeledIconButton(), MobileMalLoginScreen(), PlaylistContent() (+48 more)
 
 ### Community 13 - "Community 13"
 Cohesion: 0.05
-Nodes (4): PingService, SyncplayClient, Route, TransportFactory
+Nodes (54): AudioDecoder, DecodedSound, DecodeOptions, EpisodeRef, FingerprintEngine, inlineEngine, EpisodeFields, EpisodeInfo (+46 more)
 
 ### Community 14 - "Community 14"
+Cohesion: 0.05
+Nodes (4): PingService, SyncplayClient, Route, TransportFactory
+
+### Community 15 - "Community 15"
 Cohesion: 0.03
 Nodes (27): audioDelayMs(), displayRefreshRate(), measure(), refreshRateOf(), Report, runBenchmark(), switchFocus(), LibMpv (+19 more)
 
-### Community 15 - "Community 15"
+### Community 16 - "Community 16"
 Cohesion: 0.04
 Nodes (9): DesktopSyncFollowerTest, PlaybackSignals, MediaUrls, MediaUrlsTest, DesktopMpvOptions, DesktopMpvPlayer, LoadRequest, DesktopMpvOptionsTest (+1 more)
 
-### Community 16 - "Community 16"
+### Community 17 - "Community 17"
 Cohesion: 0.03
 Nodes (85): cachedBlob(), chapterName(), chatInput, controlsShown, decodedSheet(), dragging, drawPreview(), dropSheet() (+77 more)
 
-### Community 17 - "Community 17"
+### Community 18 - "Community 18"
 Cohesion: 0.06
 Nodes (20): isObject(), parseCapabilities(), parseFile(), parseSharedJellyfin(), parseTls(), parseVoiceDescriptor(), parseVoicePeer(), redact() (+12 more)
 
-### Community 18 - "Community 18"
+### Community 19 - "Community 19"
 Cohesion: 0.07
 Nodes (18): MiniBounds, PipPlacement, PipResizeAnchor, PipWindow(), PipWindowDrag, placePip(), PipPlacementTest, PipDrag (+10 more)
 
-### Community 19 - "Community 19"
+### Community 20 - "Community 20"
 Cohesion: 0.05
 Nodes (32): COMPOSITE_KEY, CompositeMediaSource, merge(), FakeSource, lib(), movie(), FakeMediaSource, displayTitle() (+24 more)
 
-### Community 20 - "Community 20"
+### Community 21 - "Community 21"
 Cohesion: 0.04
 Nodes (13): LocalBrowse, LocalListing, LocalSubfolder, LocalFolder, LocalLibrary, LocalFile, LocalMatcher, VideoThumbnails (+5 more)
 
-### Community 21 - "Community 21"
+### Community 22 - "Community 22"
 Cohesion: 0.04
 Nodes (50): getDetector(), unmetered(), languages(), downmix(), openAudioDecoding(), openSoftwareAudio(), PcmChunk, tight() (+42 more)
-
-### Community 22 - "Community 22"
-Cohesion: 0.05
-Nodes (55): PlayerDebugInfo, playbackAction(), MobileMalLoginScreen(), ActionLabel(), BottomControls(), CenterStatus(), Chip(), holdClicks() (+47 more)
 
 ### Community 23 - "Community 23"
 Cohesion: 0.07
 Nodes (12): episodeFromFile(), NowPlaying, PlaylistController, PendingLoad, Prepared, PlaylistStatus, Failed, Idle (+4 more)
 
 ### Community 24 - "Community 24"
-Cohesion: 0.08
-Nodes (5): serverLibrariesVisible(), animeListCards(), HomeCard, homeCards(), settingsUser()
-
-### Community 25 - "Community 25"
 Cohesion: 0.04
 Nodes (62): Settings, PlayerState, CachedEntry, evaluateWebPreloadGate(), upcomingPlaylistIndices(), WebPreloaderDeps, WebPreloadGate, auth() (+54 more)
+
+### Community 25 - "Community 25"
+Cohesion: 0.09
+Nodes (5): serverLibrariesVisible(), animeListCards(), HomeCard, homeCards(), settingsUser()
 
 ### Community 26 - "Community 26"
 Cohesion: 0.04
@@ -563,24 +565,24 @@ Cohesion: 0.05
 Nodes (42): canUndo, episode, picking, query, results, search(), st, startPicking() (+34 more)
 
 ### Community 32 - "Community 32"
+Cohesion: 0.06
+Nodes (39): Panel(), ButtonRow(), CenterStatus(), ControlsBar(), LiveMicRing(), LiveTvMicButton(), MissingFileActions(), MoreArrow() (+31 more)
+
+### Community 33 - "Community 33"
 Cohesion: 0.05
 Nodes (18): PlaybackService, Callback, PlayerNotificationSnapshot, RoomNotificationSnapshot, StateUpdate, VoiceConnection, CONNECTED, CONNECTING (+10 more)
 
-### Community 33 - "Community 33"
+### Community 34 - "Community 34"
 Cohesion: 0.06
 Nodes (36): appNameScript(), assertInstallable(), associationScript(), choicesFor(), copyAppImage(), copyFileWithRetry(), deleteAfterExitScript(), DiscoveredInstall (+28 more)
 
-### Community 34 - "Community 34"
+### Community 35 - "Community 35"
 Cohesion: 0.05
 Nodes (6): DebugLog, DebugLogTest, LogcatTail, MpvPlayer, LoadRequest, number()
 
-### Community 35 - "Community 35"
-Cohesion: 0.06
-Nodes (5): AndroidNativeDeepFilterBackend, AndroidVoiceEngine, AudioDeviceCallback, VoiceCaptureFormat, VoiceProcessingChain
-
 ### Community 36 - "Community 36"
 Cohesion: 0.06
-Nodes (41): Panel(), ButtonRow(), CenterStatus(), ControlsBar(), LiveMicRing(), LiveTvMicButton(), MissingFileActions(), MoreArrow() (+33 more)
+Nodes (5): AndroidNativeDeepFilterBackend, AndroidVoiceEngine, AudioDeviceCallback, VoiceCaptureFormat, VoiceProcessingChain
 
 ### Community 37 - "Community 37"
 Cohesion: 0.07
@@ -619,112 +621,112 @@ Cohesion: 0.06
 Nodes (7): Ac4Session, OpenedAudio, Ac4Transport, Ac4Source, MalSignInPage(), WebViewClient, RemotePointer
 
 ### Community 46 - "Community 46"
-Cohesion: 0.05
-Nodes (19): SeekFrames, AppMark(), DesktopAppMark(), ChapterMarks(), PlayerTrack(), rememberSeekFrame(), SeekBubble(), SkipMarks() (+11 more)
-
-### Community 47 - "Community 47"
 Cohesion: 0.06
 Nodes (43): Answer, fakeServer(), Recorded, buildUrl(), ClientInfo, currentPageProtocol(), defaultFetch(), delay() (+35 more)
 
-### Community 48 - "Community 48"
+### Community 47 - "Community 47"
 Cohesion: 0.07
 Nodes (38): Query, bothSchemesFailed(), httpsUrl(), insecureJellyfinMessage(), isPlainHttpSslFailure(), JellyfinClient, jellyfinSession(), migratePreferHttps() (+30 more)
 
-### Community 49 - "Community 49"
+### Community 48 - "Community 48"
 Cohesion: 0.13
 Nodes (4): Scenarios, TvUi, TvNavigationTest, TvScreenshotTest
 
-### Community 50 - "Community 50"
+### Community 49 - "Community 49"
 Cohesion: 0.05
 Nodes (28): PlayStore, openStoreApp(), SurfacePlayer, appLogoPainter(), declaresAllFilesAccess(), documentSaveTarget(), exposeTestTags(), findActivity() (+20 more)
 
-### Community 51 - "Community 51"
+### Community 50 - "Community 50"
 Cohesion: 0.07
 Nodes (27): AniListAccount, AniListDate, AniListEntryStatus, AniListMatch, AniListQueued, AniListRelation, AniListStatus, COMPLETED (+19 more)
 
-### Community 52 - "Community 52"
+### Community 51 - "Community 51"
 Cohesion: 0.08
 Nodes (13): PlexClient, Identity, Ours, Stranger, Unreachable, PlexLinkState, Linked, WaitingForLink (+5 more)
 
-### Community 53 - "Community 53"
+### Community 52 - "Community 52"
 Cohesion: 0.08
 Nodes (7): UpdateChecker, UpdatesTest, StoreUpdates, UpdateInstaller, FakeInstaller, UpdateInstaller, UpdateInstaller
 
-### Community 54 - "Community 54"
+### Community 53 - "Community 53"
 Cohesion: 0.09
 Nodes (22): MalCatalog, MalMapping, MalMatch, MalMatcher, Reading, MalAlternativeTitles, MalAnime, MalListStatus (+14 more)
 
-### Community 55 - "Community 55"
+### Community 54 - "Community 54"
 Cohesion: 0.06
 Nodes (23): CacheFile, CacheStore, Directory, isNotFound(), MemoryCacheStore, OpfsCacheStore, split(), decodeFingerprint() (+15 more)
 
-### Community 56 - "Community 56"
+### Community 55 - "Community 55"
 Cohesion: 0.06
 Nodes (7): FfmpegAudio, withOpusHeader(), Demuxer, readChapters(), LibAV, FfmpegVideo, openSoftwareVideo()
 
-### Community 57 - "Community 57"
+### Community 56 - "Community 56"
 Cohesion: 0.05
 Nodes (49): sourceByKey(), chooseMalServer(), lowerKind(), malEpisode(), malServer, MalServerChoice, malServerChoices(), malServerStorage (+41 more)
 
-### Community 58 - "Community 58"
+### Community 57 - "Community 57"
 Cohesion: 0.06
 Nodes (5): PlayerSkipTest, AppState, FakeJellyfin, Item, fakePoster()
 
-### Community 60 - "Community 60"
+### Community 59 - "Community 59"
 Cohesion: 0.06
 Nodes (7): DeepFilterBackend, DeepFilterNetProcessor, DfnModelConfig, OnnxDeepFilterBackend, RealFft960, VoiceProcessingUpgradeTest, DeepFilterBackend
 
-### Community 61 - "Community 61"
+### Community 60 - "Community 60"
 Cohesion: 0.06
 Nodes (45): addJellyfin(), addPlex(), change(), info(), jellyfinClient, loaded, migratedJellyfin, plexClient (+37 more)
 
-### Community 62 - "Community 62"
+### Community 61 - "Community 61"
 Cohesion: 0.07
 Nodes (21): showPlaybackOnTaskbar(), TaskbarProgress, taskbarProgress(), TaskbarProgressTest, withAudioPresentation(), PlaybackState, Player, PlayerEvent (+13 more)
 
-### Community 63 - "Community 63"
+### Community 62 - "Community 62"
 Cohesion: 0.06
 Nodes (7): FeedMessage, OperatorPasswords, SyncController, withoutClock(), DevicePlatform, ChatFilterTest, ConnectionErrorTest
 
-### Community 64 - "Community 64"
+### Community 63 - "Community 63"
 Cohesion: 0.08
 Nodes (15): SkipButtonUiTest, SkipSegment, Kind, ENDING, OPENING, EpisodeFile, EpisodeSiblings, SiblingFinder (+7 more)
 
-### Community 65 - "Community 65"
+### Community 64 - "Community 64"
 Cohesion: 0.10
 Nodes (12): AudioOnly, AudioVisualizerController, AudioVisualizerGraph, commit(), LavfiProbe, MediaTags, renderLongEdge(), VisualizerCommand (+4 more)
 
-### Community 66 - "Community 66"
+### Community 65 - "Community 65"
 Cohesion: 0.06
 Nodes (42): FetchLike, MAL_NO_ACCOUNT_SERVER, MAL_UNAVAILABLE, MalClientOptions, client(), FakeAnswer, SeenRequest, MalMapping (+34 more)
 
-### Community 67 - "Community 67"
+### Community 66 - "Community 66"
 Cohesion: 0.08
 Nodes (23): build(), find(), normalize(), FilenameIndex, groupBy(), IndexEntry, AUDIO_EXTENSIONS, cleanTitle() (+15 more)
 
-### Community 68 - "Community 68"
+### Community 67 - "Community 67"
 Cohesion: 0.11
 Nodes (5): JvmAudioDevice, JvmVoiceDevices, JvmVoiceDevicesTest, VoiceE2ETest, IdlePlayer
 
-### Community 69 - "Community 69"
+### Community 68 - "Community 68"
 Cohesion: 0.07
 Nodes (31): app_head(), app_version(), browser_card(), build(), card_head(), changelog_markdown(), either(), file_version() (+23 more)
 
-### Community 70 - "Community 70"
+### Community 69 - "Community 69"
 Cohesion: 0.08
 Nodes (9): Fft, Fingerprinter, Classifier, IntegralImage, FingerprintMatcher, SharedRun, Resampler, FingerprintTest (+1 more)
 
-### Community 71 - "Community 71"
+### Community 70 - "Community 70"
 Cohesion: 0.10
 Nodes (6): OpusCodec, VoiceDeviceClock, AndroidDesktopVoiceInteropTest, PeerVolumeTest, VoicePipelinePolishTest, SimResult
 
-### Community 72 - "Community 72"
+### Community 71 - "Community 71"
 Cohesion: 0.06
 Nodes (34): Fft, reverseBits(), meanBitErrors(), Classifier, CLASSIFIERS, cmp(), FILTER, fingerprint() (+26 more)
 
-### Community 73 - "Community 73"
+### Community 72 - "Community 72"
 Cohesion: 0.08
 Nodes (9): EpisodeInfo, sameEpisode(), localToday(), MalService, MalServiceOptions, KeyValueStorage, MalStore, mapKey() (+1 more)
+
+### Community 74 - "Community 74"
+Cohesion: 0.10
+Nodes (29): PlaybackAdjustmentsUiTest, LifecycleOwner, abLabel(), Adjust(), AdjustIcon(), AdjustmentLabel(), AdjustmentRow(), AdjustRow() (+21 more)
 
 ### Community 75 - "Community 75"
 Cohesion: 0.05
@@ -767,80 +769,80 @@ Cohesion: 0.06
 Nodes (18): StillPlayer, LocalState, FakeClock, FakePlayer, RecordingHost, Sent, serverState(), step() (+10 more)
 
 ### Community 87 - "Community 87"
+Cohesion: 0.07
+Nodes (13): SeekFrames, ChapterMarks(), PlayerTrack(), rememberSeekFrame(), SeekBubble(), SkipMarks(), TvSeekBar(), PlayerVolume (+5 more)
+
+### Community 88 - "Community 88"
 Cohesion: 0.09
 Nodes (6): JellyfinClient, QuickConnectState, Authorized, WaitingForApproval, HostJellyfinSharing, Offer
 
-### Community 88 - "Community 88"
+### Community 89 - "Community 89"
 Cohesion: 0.12
 Nodes (13): Ac4, Ac4Plan, Ac4Route, DECODE, NONE, PASSTHROUGH, Ac4Selection, Follow (+5 more)
 
-### Community 89 - "Community 89"
+### Community 90 - "Community 90"
 Cohesion: 0.08
 Nodes (12): networkBackend(), NamedBytes, NetworkBackend, networkBackend(), OpenedRemote, RemoteReader, NetworkLibrary, OpenedNetworkFile (+4 more)
 
-### Community 90 - "Community 90"
+### Community 91 - "Community 91"
 Cohesion: 0.12
 Nodes (5): RelayCache, relayHttpClient(), RelaySource, RelayTest, YarmiplaySession
 
-### Community 91 - "Community 91"
+### Community 92 - "Community 92"
 Cohesion: 0.09
 Nodes (35): clean(), decode(), encode(), forget(), keyOf(), MAX_RECENT, normalize(), room() (+27 more)
 
-### Community 92 - "Community 92"
+### Community 93 - "Community 93"
 Cohesion: 0.08
 Nodes (38): applyTheme(), BAR, followSystem(), changed(), PaletteKey, paletteOf(), systemDarkQuery(), THEME_NOTE (+30 more)
 
-### Community 93 - "Community 93"
+### Community 94 - "Community 94"
 Cohesion: 0.10
 Nodes (5): JellyfinSource, ResolveResult, Found, NotFound, LiveJellyfinTest
 
-### Community 94 - "Community 94"
+### Community 95 - "Community 95"
 Cohesion: 0.11
 Nodes (3): CachedFile, RelayTransfer, Sample
 
-### Community 95 - "Community 95"
+### Community 96 - "Community 96"
 Cohesion: 0.09
 Nodes (21): countThrough(), distance(), FAIR_TITLE, MalCatalog, MalMatch, MalMatcher, MAX_WALK, normalize() (+13 more)
 
-### Community 96 - "Community 96"
+### Community 97 - "Community 97"
 Cohesion: 0.11
 Nodes (3): SyncEngine, SyncHost, formatTime()
 
-### Community 97 - "Community 97"
+### Community 98 - "Community 98"
 Cohesion: 0.07
 Nodes (14): redactUpdateText(), StoreUpdates, UpdateCheck, Failed, Found, InStore, UpToDate, UpdateInstaller (+6 more)
 
-### Community 98 - "Community 98"
+### Community 99 - "Community 99"
 Cohesion: 0.09
 Nodes (4): PlaylistNextTest, RoomResumeTest, StartRecordingPlayer, ScriptedRoom
 
-### Community 99 - "Community 99"
+### Community 100 - "Community 100"
 Cohesion: 0.07
 Nodes (7): IntentMedia, MainActivity, PendingExternalVideo, PipShape, YarmiplayTvTheme(), IntentMediaTest, pipParams()
 
-### Community 100 - "Community 100"
+### Community 101 - "Community 101"
 Cohesion: 0.09
 Nodes (8): LaunchUpdateWindow, Card, FlatButton, LogoIcon, AbstractMultiResolutionImage, Palette, ProgressBar, LaunchUpdateWindowTest
 
-### Community 101 - "Community 101"
+### Community 102 - "Community 102"
 Cohesion: 0.10
 Nodes (5): PreviewLibrary, CompositeMediaSource, CompositeMediaSourceTest, FakeSource, loadLibrarySections()
 
-### Community 102 - "Community 102"
+### Community 103 - "Community 103"
 Cohesion: 0.10
 Nodes (16): fileDifferenceNote(), joinWords(), playbackStats(), playerTitle(), sizeMismatches(), sizesText(), sizeWarning(), FileMismatchTest (+8 more)
 
-### Community 103 - "Community 103"
+### Community 104 - "Community 104"
 Cohesion: 0.10
 Nodes (11): DownloadedSubtitle, OpenSubtitlesAccount, OpenSubtitlesHash, SubtitleProviderKind, OPENSUBTITLES, SUBDL, SubtitleSearchQuery, SubtitleSearchResult (+3 more)
 
-### Community 104 - "Community 104"
+### Community 105 - "Community 105"
 Cohesion: 0.07
 Nodes (11): FAR_BYTES, GrowingSource, flush(), GrowingSourceOptions, SegmentIndex, FakeRelay, open(), opened (+3 more)
-
-### Community 105 - "Community 105"
-Cohesion: 0.13
-Nodes (28): LifecycleOwner, abLabel(), Adjust(), AdjustIcon(), AdjustmentLabel(), AdjustmentRow(), AdjustRow(), aspectLabel() (+20 more)
 
 ### Community 106 - "Community 106"
 Cohesion: 0.06
@@ -1211,374 +1213,382 @@ Cohesion: 0.14
 Nodes (5): AudioWorkletProcessor, Fifo, Message, PlayerAudio, WINDOW
 
 ### Community 225 - "Community 225"
+Cohesion: 0.25
+Nodes (10): EmptyMessage(), FormColumn(), HomeCard(), PosterTile(), ReadyChip(), ReadyIconButton(), SectionHeader(), SideNavItem() (+2 more)
+
+### Community 226 - "Community 226"
 Cohesion: 0.13
 Nodes (13): Dwmapi, macAppearance(), useTitleBarTheme(), AppTheme, DARK, EMBER, GRASS, LIGHT (+5 more)
 
-### Community 226 - "Community 226"
+### Community 227 - "Community 227"
 Cohesion: 0.10
 Nodes (20): with, api-level, arch, cache-encryption-key, cores, disable-animations, disk-size, distribution (+12 more)
 
-### Community 227 - "Community 227"
+### Community 228 - "Community 228"
 Cohesion: 0.32
 Nodes (20): steps, steps, steps, steps, steps, steps, steps, steps (+12 more)
 
-### Community 228 - "Community 228"
+### Community 229 - "Community 229"
 Cohesion: 0.10
 Nodes (19): MSSTORE_CLIENT_ID, MSSTORE_CLIENT_SECRET, MSSTORE_TENANT_ID, jobs, listing, runs-on, steps, timeout-minutes (+11 more)
 
-### Community 229 - "Community 229"
+### Community 230 - "Community 230"
 Cohesion: 0.25
 Nodes (10): app_resource(), env(), main(), pngs(), replace_screenshots(), request(), submission(), token() (+2 more)
 
-### Community 230 - "Community 230"
+### Community 231 - "Community 231"
 Cohesion: 0.18
 Nodes (3): AndroidDeviceKeyStore, DeviceKeys, DeviceKeyStore
 
-### Community 232 - "Community 232"
+### Community 233 - "Community 233"
 Cohesion: 0.18
 Nodes (16): compareCodeUnits(), format(), insert(), isDigit(), lower(), move(), naturalOrder(), newEntries() (+8 more)
 
-### Community 234 - "Community 234"
+### Community 235 - "Community 235"
 Cohesion: 0.18
 Nodes (3): PlayerVolume, MediaVolume, PlayerVolumeControl()
 
-### Community 235 - "Community 235"
+### Community 236 - "Community 236"
 Cohesion: 0.11
 Nodes (18): description, inputs, root, name, default, description, runs, steps (+10 more)
 
-### Community 236 - "Community 236"
+### Community 237 - "Community 237"
 Cohesion: 0.16
 Nodes (12): SubtitleKind, ASS, subtitleKind(), BITMAP, TEXT, subtitlePositionApplies(), SubtitleStyleOverride, BOTH (+4 more)
 
-### Community 237 - "Community 237"
+### Community 238 - "Community 238"
 Cohesion: 0.14
 Nodes (18): @material-design-icons/svg, svelte-check, @tsconfig/svelte, @types/node, typescript, vite, devDependencies, @material-design-icons/svg@^0.14.15 (+10 more)
 
-### Community 238 - "Community 238"
+### Community 239 - "Community 239"
 Cohesion: 0.15
 Nodes (18): AR, CC, CFLAGS, CXX, CXXFLAGS, die(), fetch_git(), fetch_tar() (+10 more)
 
-### Community 241 - "Community 241"
+### Community 242 - "Community 242"
 Cohesion: 0.11
 Nodes (18): AecBackend, NONE, PLATFORM, WEBRTC, AgcBackend, NONE, PLATFORM, WEBRTC (+10 more)
 
-### Community 246 - "Community 246"
+### Community 247 - "Community 247"
 Cohesion: 0.11
 Nodes (16): concurrency, cancel-in-progress, group, env, MAL_CLIENT_ID, name, on, pull_request (+8 more)
 
-### Community 247 - "Community 247"
+### Community 248 - "Community 248"
 Cohesion: 0.11
 Nodes (18): SIGNED, linux-installers, macos-installers, publish-windows, permissions, runs-on, timeout-minutes, permissions (+10 more)
 
-### Community 248 - "Community 248"
+### Community 249 - "Community 249"
 Cohesion: 0.12
 Nodes (13): concurrency, cancel-in-progress, group, run, jobs, setup-install, name, permissions (+5 more)
 
-### Community 249 - "Community 249"
+### Community 250 - "Community 250"
 Cohesion: 0.11
 Nodes (18): GH_TOKEN, SETUP_URL, steps, env, id, if, name, run (+10 more)
 
-### Community 250 - "Community 250"
+### Community 251 - "Community 251"
 Cohesion: 0.35
 Nodes (15): AuthenticateByNameBody, AuthenticationResult, BaseItemDto, ItemsResult, MediaSegmentDto, MediaSegmentsResult, MediaSourceInfo, MediaStreamDto (+7 more)
 
-### Community 251 - "Community 251"
+### Community 252 - "Community 252"
 Cohesion: 0.11
 Nodes (17): @tsconfig/svelte/tsconfig.json, compilerOptions, isolatedModules, lib, module, moduleResolution, noUncheckedIndexedAccess, paths (+9 more)
 
-### Community 252 - "Community 252"
+### Community 253 - "Community 253"
 Cohesion: 0.23
 Nodes (8): browseSaf(), classifySafEntry(), documentTreeLabel(), SafBrowseStep, Descend, Media, SafEntry, StorageAccessTest
 
-### Community 253 - "Community 253"
+### Community 254 - "Community 254"
 Cohesion: 0.18
 Nodes (3): CglContext, GlContext, GlfwContext
 
-### Community 254 - "Community 254"
+### Community 255 - "Community 255"
 Cohesion: 0.21
 Nodes (4): PicturesFolder, Ole32, Shell32, PicturesFolderTest
 
-### Community 255 - "Community 255"
+### Community 256 - "Community 256"
 Cohesion: 0.12
 Nodes (16): concurrency, cancel-in-progress, group, env, INDEXNOW_KEY, name, on, workflow_dispatch (+8 more)
 
-### Community 257 - "Community 257"
+### Community 258 - "Community 258"
 Cohesion: 0.21
 Nodes (10): lan_addresses(), main(), make_handler(), do_GET(), do_HEAD(), route(), send_apk(), send_page() (+2 more)
 
-### Community 259 - "Community 259"
+### Community 260 - "Community 260"
 Cohesion: 0.12
 Nodes (16): with, build-bundle, cache, cache-encryption-key, compression-level, distribution, fetch-depth, if-no-files-found (+8 more)
 
-### Community 263 - "Community 263"
+### Community 264 - "Community 264"
 Cohesion: 0.18
 Nodes (3): SyncplayVoiceMux, TestDeviceAuth, MemDeviceAuth
 
-### Community 264 - "Community 264"
+### Community 265 - "Community 265"
 Cohesion: 0.23
 Nodes (3): YarmiplayTvApp, MpvOptions, AndroidFrameGrabber
 
-### Community 265 - "Community 265"
+### Community 266 - "Community 266"
 Cohesion: 0.18
 Nodes (5): cached_files(), fetch(), locate(), main(), sha256_of()
 
-### Community 266 - "Community 266"
+### Community 267 - "Community 267"
 Cohesion: 0.14
 Nodes (8): platformLog(), LogLevel, DEBUG, ERROR, INFO, WARN, platformLog(), platformLog()
 
-### Community 270 - "Community 270"
+### Community 271 - "Community 271"
 Cohesion: 0.16
 Nodes (11): formatPlaylistDuration(), PlaylistRowMeta, playlistSourceHint(), PlaylistSourceKind, JELLYFIN, LOCAL, PLEX, UNKNOWN (+3 more)
 
-### Community 272 - "Community 272"
+### Community 273 - "Community 273"
 Cohesion: 0.25
 Nodes (3): VoiceRealtimePlayoutTest, BurstyPipe, Pipe
 
-### Community 273 - "Community 273"
+### Community 274 - "Community 274"
 Cohesion: 0.26
 Nodes (5): resample(), resampled(), lowPass(), Resampler, SampleSink
 
-### Community 278 - "Community 278"
+### Community 279 - "Community 279"
 Cohesion: 0.26
 Nodes (4): SpectrumMotion, AudioStage(), CoverArt(), IdleSpectrum
 
-### Community 279 - "Community 279"
+### Community 280 - "Community 280"
 Cohesion: 0.27
 Nodes (5): Dispatcher, Dispatcher, Dispatcher, Dispatcher, Dispatcher
 
-### Community 283 - "Community 283"
+### Community 284 - "Community 284"
 Cohesion: 0.15
 Nodes (13): if, outputs, runs-on, timeout-minutes, environment, needs, runs-on, name (+5 more)
 
-### Community 284 - "Community 284"
+### Community 285 - "Community 285"
 Cohesion: 0.15
 Nodes (13): setup_url, on, pull_request, push, workflow_dispatch, paths, branches, paths (+5 more)
 
-### Community 287 - "Community 287"
+### Community 288 - "Community 288"
 Cohesion: 0.21
 Nodes (6): @sveltejs/vite-plugin-svelte, @sveltejs/vite-plugin-svelte@^7.3.1, appVersion(), buildInfo(), releases(), repo()
 
-### Community 288 - "Community 288"
+### Community 289 - "Community 289"
 Cohesion: 0.20
 Nodes (9): splashForm(), SplashInput, Key, SplashKeyAction, splashKeyAction(), Ignore, Pass, Skip (+1 more)
 
-### Community 289 - "Community 289"
+### Community 290 - "Community 290"
 Cohesion: 0.30
 Nodes (4): restoreFocusIndex(), sameColumnTarget(), scrollDeltaToShowFully(), GridFocusTest
 
-### Community 290 - "Community 290"
+### Community 291 - "Community 291"
 Cohesion: 0.17
 Nodes (12): Overlay, Controls, Hidden, Side, PanelKind, AUDIO, CHAT, MAL (+4 more)
 
-### Community 292 - "Community 292"
+### Community 293 - "Community 293"
 Cohesion: 0.27
 Nodes (6): add_release(), main(), set_app_version(), find_pipe(), main(), send()
 
-### Community 293 - "Community 293"
+### Community 294 - "Community 294"
 Cohesion: 0.26
 Nodes (3): PlayableMedia, Known, PlaylistRestOfSeasonTest
 
-### Community 294 - "Community 294"
+### Community 295 - "Community 295"
 Cohesion: 0.27
 Nodes (4): TrackType, AUDIO, SUBTITLE, VIDEO
 
-### Community 295 - "Community 295"
+### Community 296 - "Community 296"
 Cohesion: 0.17
 Nodes (9): LifecycleOwner, LifecycleOwner, LifecycleOwner, LifecycleOwner, LifecycleOwner, LifecycleOwner, LifecycleOwner, LifecycleOwner (+1 more)
 
-### Community 296 - "Community 296"
+### Community 297 - "Community 297"
 Cohesion: 0.17
 Nodes (11): concurrency, cancel-in-progress, group, env, ANILIST_CLIENT_ID, MAL_CLIENT_ID, OPENSUBTITLES_API_KEY, SUBDL_API_KEY (+3 more)
 
-### Community 297 - "Community 297"
+### Community 298 - "Community 298"
 Cohesion: 0.44
 Nodes (12): steps, steps, steps, steps, steps, steps, continue-on-error, id (+4 more)
 
-### Community 298 - "Community 298"
+### Community 299 - "Community 299"
 Cohesion: 0.17
 Nodes (12): HomeCardKind, ANILIST, ANIME, EXIT, LIBRARIES, LOCAL, MAL, NETWORK (+4 more)
 
-### Community 300 - "Community 300"
+### Community 301 - "Community 301"
 Cohesion: 0.21
 Nodes (5): AudioWorkletProcessor, PlayoutMessage, Talker, VoiceCapture, VoicePlayout
 
-### Community 301 - "Community 301"
+### Community 302 - "Community 302"
 Cohesion: 0.35
 Nodes (5): backDismissesStatusCard(), missingFileButtonColumns(), missingFileVerticalTarget(), statusCardTakesRemote(), StatusCardRemoteTest
 
-### Community 302 - "Community 302"
+### Community 303 - "Community 303"
 Cohesion: 0.27
 Nodes (5): LaunchSplash(), SplashForm, Phone, Tv, SplashTimeline
 
-### Community 303 - "Community 303"
+### Community 304 - "Community 304"
 Cohesion: 0.25
 Nodes (5): VoiceSound, JOIN, LEAVE, MIC_OFF, MIC_ON
 
-### Community 308 - "Community 308"
+### Community 309 - "Community 309"
 Cohesion: 0.18
 Nodes (3): @playwright/test, clip, @playwright/test@^1.64.0
 
 ### Community 310 - "Community 310"
+Cohesion: 0.27
+Nodes (7): Keycap(), SkipChip(), SkipSegmentButton(), moveAndDoubleClick(), PipContent(), PipSeekBar(), screenDrag()
+
+### Community 312 - "Community 312"
 Cohesion: 0.36
 Nodes (3): LastClickTest, PlaylistDropIndexTest, LazyListItemInfo
 
-### Community 314 - "Community 314"
+### Community 316 - "Community 316"
 Cohesion: 0.22
 Nodes (3): factory(), factory(), ScriptedTransport
 
-### Community 315 - "Community 315"
+### Community 317 - "Community 317"
 Cohesion: 0.20
 Nodes (9): TvSettingsCategory, ABOUT, ANIME, APPEARANCE, MEDIA, PLAYBACK, SYNCING, UPDATES (+1 more)
 
-### Community 318 - "Community 318"
+### Community 320 - "Community 320"
 Cohesion: 0.29
 Nodes (7): install_local(), LC_ALL, snap-smoke-test.sh script, retry_store(), snap-store.sh script, skip_store(), store_log_is_outage()
 
-### Community 320 - "Community 320"
+### Community 322 - "Community 322"
 Cohesion: 0.22
 Nodes (9): canUndo, episode, ms, picking, query, results, search(), startPicking() (+1 more)
 
-### Community 323 - "Community 323"
+### Community 325 - "Community 325"
 Cohesion: 0.33
 Nodes (4): VoiceCaptureKind, NONE, OPEN, PUSH_TO_TALK
 
-### Community 324 - "Community 324"
+### Community 326 - "Community 326"
 Cohesion: 0.22
 Nodes (9): runs-on, timeout-minutes, EMULATOR_OPTIONS, env, runs-on, timeout-minutes, jobs, build (+1 more)
 
-### Community 325 - "Community 325"
+### Community 327 - "Community 327"
 Cohesion: 0.22
 Nodes (9): UBUNTU_MIRROR, snap, built, env, if, needs, outputs, runs-on (+1 more)
 
-### Community 326 - "Community 326"
+### Community 328 - "Community 328"
 Cohesion: 0.22
 Nodes (9): snap-seed, os, continue-on-error, if, runs-on, strategy, timeout-minutes, fail-fast (+1 more)
 
-### Community 327 - "Community 327"
+### Community 329 - "Community 329"
 Cohesion: 0.36
 Nodes (7): Get-AvdName(), Get-Busy(), Get-CleanSnapshot(), Get-Emulators(), Start-Avd(), Step(), Wait-Idle()
 
-### Community 328 - "Community 328"
-Cohesion: 0.28
-Nodes (4): defaultSavedPlaylistName(), formatSavedPlaylistDate(), PlaylistContent(), SheetTitle()
-
-### Community 329 - "Community 329"
+### Community 330 - "Community 330"
 Cohesion: 0.33
 Nodes (5): RelayHint, Downloading, None, Streaming, RelayStatus
 
-### Community 330 - "Community 330"
+### Community 331 - "Community 331"
 Cohesion: 0.22
 Nodes (8): PlayerSheet, AUDIO, CHAT, MAL, PLAYLIST, ROOM, SUBTITLES, VIDEO
 
-### Community 331 - "Community 331"
+### Community 332 - "Community 332"
 Cohesion: 0.28
 Nodes (3): volumeSliderWidth(), PlayerVolumeControl(), PlayerVolumeLayoutTest
 
-### Community 332 - "Community 332"
+### Community 333 - "Community 333"
 Cohesion: 0.33
 Nodes (7): clips, livePosition(), media(), openClip(), playFor(), Snapshot, snapshot()
 
-### Community 333 - "Community 333"
+### Community 334 - "Community 334"
 Cohesion: 0.46
 Nodes (3): handleShortcut(), ShortcutTarget, PlayerInput
 
-### Community 335 - "Community 335"
+### Community 336 - "Community 336"
 Cohesion: 0.46
 Nodes (8): steps, steps, steps, id, if, name, run, uses
 
-### Community 336 - "Community 336"
+### Community 337 - "Community 337"
 Cohesion: 0.25
 Nodes (8): needs, runs-on, timeout-minutes, runs-on, timeout-minutes, jobs, aur, flatpak-sources
 
-### Community 337 - "Community 337"
+### Community 338 - "Community 338"
 Cohesion: 0.25
 Nodes (8): snap-seed, os, continue-on-error, runs-on, strategy, timeout-minutes, fail-fast, matrix
 
-### Community 338 - "Community 338"
+### Community 339 - "Community 339"
 Cohesion: 0.25
 Nodes (6): AniListScoreFormat, POINT_10, POINT_100, POINT_10_DECIMAL, POINT_3, POINT_5
 
-### Community 343 - "Community 343"
+### Community 341 - "Community 341"
+Cohesion: 0.46
+Nodes (5): PlayerDebugInfo, DebugPanel(), Facts(), lineColor(), Log()
+
+### Community 345 - "Community 345"
 Cohesion: 0.29
 Nodes (5): VideoPrimaryClick, DoubleClick, SingleClick, videoPrimaryClickAction(), VideoSurfaceGesturesTest
 
-### Community 346 - "Community 346"
+### Community 348 - "Community 348"
 Cohesion: 0.25
 Nodes (8): scripts, build, check, dev, e2e, libav, preview, test
 
-### Community 349 - "Community 349"
+### Community 351 - "Community 351"
 Cohesion: 0.29
 Nodes (7): on, pull_request, push, workflow_dispatch, paths-ignore, branches, paths-ignore
 
-### Community 350 - "Community 350"
+### Community 352 - "Community 352"
 Cohesion: 0.29
 Nodes (7): image, options, container, needs, runs-on, timeout-minutes, flatpak
 
-### Community 351 - "Community 351"
+### Community 353 - "Community 353"
 Cohesion: 0.29
 Nodes (7): UBUNTU_MIRROR, snap, env, if, needs, runs-on, timeout-minutes
 
-### Community 353 - "Community 353"
+### Community 355 - "Community 355"
 Cohesion: 0.29
 Nodes (7): jassub, libavjs-webcodecs-bridge, libpgs, dependencies, jassub@^2.5.20, libavjs-webcodecs-bridge@^0.3.2, libpgs@^0.9.0
 
-### Community 354 - "Community 354"
+### Community 356 - "Community 356"
 Cohesion: 0.40
 Nodes (3): libmpvVersion(), libmpvVersionBounded(), main()
 
-### Community 355 - "Community 355"
+### Community 357 - "Community 357"
 Cohesion: 0.33
 Nodes (6): run, defaults, runs-on, timeout-minutes, desktop, shell
 
-### Community 356 - "Community 356"
+### Community 358 - "Community 358"
 Cohesion: 0.40
 Nodes (6): strategy, strategy, os, shard, fail-fast, matrix
 
-### Community 357 - "Community 357"
+### Community 359 - "Community 359"
 Cohesion: 0.33
 Nodes (6): msstore, continue-on-error, if, needs, runs-on, timeout-minutes
 
-### Community 359 - "Community 359"
+### Community 361 - "Community 361"
 Cohesion: 0.33
 Nodes (5): ANDROID_HOME, ANDROID_SDK_ROOT, JAVA_HOME, PATH, build-android-libmpv.sh script
 
-### Community 369 - "Community 369"
+### Community 371 - "Community 371"
 Cohesion: 0.40
 Nodes (5): KEYSTORE_BASE64, SYNCPLAY_TEST_SERVER, YARMIPLAYTV_APK_KEYSTORE_PASSWORD, YARMIPLAYTV_SKIP_MPV_TESTS, env
 
-### Community 370 - "Community 370"
+### Community 372 - "Community 372"
 Cohesion: 0.40
 Nodes (5): outputs, runs-on, timeout-minutes, deb, version
 
-### Community 371 - "Community 371"
+### Community 373 - "Community 373"
 Cohesion: 0.40
 Nodes (5): sign-windows, if, needs, runs-on, timeout-minutes
 
-### Community 372 - "Community 372"
+### Community 374 - "Community 374"
 Cohesion: 0.40
 Nodes (5): snap-publish, if, needs, runs-on, timeout-minutes
 
-### Community 373 - "Community 373"
+### Community 375 - "Community 375"
 Cohesion: 0.60
 Nodes (3): ci-instrumented.sh script, wait_for_apks(), wait_until_idle()
 
-### Community 374 - "Community 374"
+### Community 376 - "Community 376"
 Cohesion: 0.70
 Nodes (3): audio(), platformAdjustVolume(), platformToggleMute()
 
-### Community 375 - "Community 375"
+### Community 377 - "Community 377"
 Cohesion: 0.60
 Nodes (5): DeviceAccessPrompt, deviceAccessPrompt(), NotApproved, Refused, Waiting
 
-### Community 378 - "Community 378"
+### Community 380 - "Community 380"
 Cohesion: 0.67
 Nodes (4): SplashPlayback, Animated, splashPlayback(), Still
 
-### Community 382 - "Community 382"
+### Community 384 - "Community 384"
 Cohesion: 0.83
 Nodes (3): install_content(), install_tree(), snapcraft-pack.sh script
 
-### Community 385 - "Community 385"
+### Community 387 - "Community 387"
 Cohesion: 0.67
 Nodes (3): GRADLE_USER_HOME, VERSION, env
 
@@ -1590,17 +1600,17 @@ Nodes (3): GRADLE_USER_HOME, VERSION, env
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppContainer` connect `Community 2` to `Community 0`, `Community 1`, `Community 3`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 11`, `Community 15`, `Community 18`, `Community 20`, `Community 22`, `Community 23`, `Community 24`, `Community 27`, `Community 29`, `Community 36`, `Community 43`, `Community 46`, `Community 50`, `Community 51`, `Community 52`, `Community 58`, `Community 62`, `Community 63`, `Community 64`, `Community 76`, `Community 77`, `Community 82`, `Community 87`, `Community 89`, `Community 93`, `Community 97`, `Community 101`, `Community 102`, `Community 103`, `Community 105`, `Community 120`, `Community 125`, `Community 127`, `Community 129`, `Community 137`, `Community 139`, `Community 140`, `Community 144`, `Community 146`, `Community 147`, `Community 149`, `Community 154`, `Community 155`, `Community 158`, `Community 169`, `Community 171`, `Community 178`, `Community 180`, `Community 191`, `Community 193`, `Community 195`, `Community 197`, `Community 202`, `Community 212`, `Community 216`, `Community 217`, `Community 218`, `Community 223`, `Community 230`, `Community 240`, `Community 244`, `Community 260`, `Community 261`, `Community 264`, `Community 266`, `Community 267`, `Community 295`, `Community 306`, `Community 319`, `Community 328`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `AppContainer` connect `Community 3` to `Community 0`, `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 11`, `Community 12`, `Community 16`, `Community 19`, `Community 21`, `Community 23`, `Community 25`, `Community 27`, `Community 29`, `Community 32`, `Community 43`, `Community 49`, `Community 50`, `Community 51`, `Community 57`, `Community 61`, `Community 62`, `Community 63`, `Community 74`, `Community 76`, `Community 77`, `Community 82`, `Community 87`, `Community 88`, `Community 90`, `Community 94`, `Community 98`, `Community 102`, `Community 103`, `Community 104`, `Community 120`, `Community 125`, `Community 127`, `Community 129`, `Community 137`, `Community 139`, `Community 140`, `Community 144`, `Community 146`, `Community 147`, `Community 149`, `Community 154`, `Community 155`, `Community 158`, `Community 169`, `Community 171`, `Community 178`, `Community 180`, `Community 191`, `Community 193`, `Community 195`, `Community 197`, `Community 202`, `Community 212`, `Community 216`, `Community 217`, `Community 218`, `Community 223`, `Community 231`, `Community 241`, `Community 245`, `Community 261`, `Community 262`, `Community 265`, `Community 267`, `Community 268`, `Community 296`, `Community 307`, `Community 310`, `Community 321`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `SettingsStore` (e.g. with `.`defaults for TV vs phone and tablet`()` and `.`single-server settings from older versions become one-item lists`()`) actually correct?**
   _`SettingsStore` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `None`, `AdvancePlaylist`, `Chat` to the rest of the system?**
   _356 weakly-connected nodes found - possible missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.03813387423935091 - nodes in this community are weakly interconnected._
-- **Why does `jobs` connect `Community 148` to `Community 325`, `Community 357`, `Community 326`, `Community 371`, `Community 119`, `Community 372`, `Community 247`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+  _Cohesion score 0.03903306078919303 - nodes in this community are weakly interconnected._
+- **Why does `SettingsStore` connect `Community 11` to `Community 2`, `Community 3`, `Community 131`, `Community 5`, `Community 6`, `Community 261`, `Community 8`, `Community 265`, `Community 9`, `Community 137`, `Community 268`, `Community 141`, `Community 263`, `Community 147`, `Community 21`, `Community 23`, `Community 154`, `Community 168`, `Community 171`, `Community 43`, `Community 50`, `Community 52`, `Community 53`, `Community 73`, `Community 76`, `Community 82`, `Community 90`, `Community 98`, `Community 104`, `Community 240`?**
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `SyncplayClient` (e.g. with `LinkedHashMap` and `PingService`) actually correct?**
   _`SyncplayClient` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.033129595181149794 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0329496727600993 - nodes in this community are weakly interconnected._
