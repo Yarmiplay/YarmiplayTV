@@ -702,7 +702,9 @@ class SyncplayClient(
         val motd = hello.str("motd")?.takeIf { it.isNotBlank() }
         val featuresObj = hello["features"] as? JsonObject
         val features = featuresObj?.mapValues { (_, v) -> v.toPlain() } ?: emptyMap()
-        val marker = (featuresObj?.get("yarmiplay") as? JsonObject)?.takeIf { it.str("server") == Yarmiplay.SERVER_NAME }
+        val yarmiplayBlock = featuresObj?.get("yarmiplay") as? JsonObject
+        val libraries = advertisedLibraries(yarmiplayBlock)
+        val marker = yarmiplayBlock?.takeIf { it.str("server") == Yarmiplay.SERVER_NAME }
         logged = true
         hadLogin = true
         users.clear()
@@ -728,11 +730,12 @@ class SyncplayClient(
                             capabilities = caps,
                             voice = if (caps.voice) parseVoiceDescriptor(marker["voice"]) ?: ext.voice else null,
                             tls = ServerTlsFormat.parse(marker["tls"]),
+                            libraries = libraries,
                         )
                     }
                     // A challenge already said who this is (it only comes from YarmiplayServerTV).
-                    ext.serverKind == ServerKind.YARMIPLAY -> ext
-                    else -> ext.copy(serverKind = ServerKind.SYNCPLAY)
+                    ext.serverKind == ServerKind.YARMIPLAY -> ext.copy(libraries = libraries)
+                    else -> ext.copy(serverKind = ServerKind.SYNCPLAY, libraries = libraries)
                 },
             )
         }
@@ -934,6 +937,11 @@ class SyncplayClient(
         }
         if ("voice" in message && "capabilities" !in message) {
             parseVoiceDescriptor(message["voice"])?.let { desc -> updateExt { it.copy(voice = desc) } }
+        }
+        // Hello advertised libraries. A later message may set or clear the same field, on the message or under capabilities.
+        if ("libraries" in message || (message["capabilities"] as? JsonObject)?.containsKey("libraries") == true) {
+            val version = advertisedLibraries(message)
+            updateExt { it.copy(libraries = version) }
         }
         (message["jellyfin"] as? JsonObject)?.let { j -> updateExt { it.copy(jellyfin = parseSharedJellyfin(j)) } }
         // Present but null: the certificate went away.

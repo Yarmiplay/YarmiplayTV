@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SdStorage
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.data.AppSettings
+import com.yarmiplaytv.libraries.serverLibrariesVisible
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.nav.Navigator
@@ -23,7 +25,7 @@ import com.yarmiplaytv.ui.theme.AppColors
 
 /** Which home card it is; also its test tag ("card_room", …). */
 enum class HomeCardKind {
-    ROOM, NOW_PLAYING, SERVERS, NETWORK, LOCAL, PLAYER, ANIME, EXIT,
+    ROOM, NOW_PLAYING, SERVERS, NETWORK, LOCAL, PLAYER, ANIME, EXIT, LIBRARIES,
     /** The two entries of the Anime lists screen, not Home's cards. */
     MAL, ANILIST;
 
@@ -78,6 +80,18 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
                 )
             },
         )
+        if (serverLibrariesVisible(room)) {
+            add(
+                HomeCard(
+                    HomeCardKind.LIBRARIES,
+                    Icons.Filled.VideoLibrary,
+                    "Libraries",
+                    if (tv) "Browse this server" else "Browse libraries on this server",
+                    AppColors.Ready,
+                    { nav.push(Screen.ServerLibraries()) },
+                ),
+            )
+        }
         nowPlaying?.let { np ->
             add(HomeCard(HomeCardKind.NOW_PLAYING, Icons.Filled.PlayCircle, "Now playing", np.title, AppColors.Accent, { nav.push(Screen.Player) }))
         }
