@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +114,7 @@ fun ServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scree
     }
 
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
-        MobileTopBar(if (selected != null) selected?.title ?: screen.libraryName else screen.libraryName, nav, showBack = nav.canGoBack || selected != null, onBack = {
+        MobileTopBar(screen.libraryName, nav, showBack = nav.canGoBack || selected != null, onBack = {
             if (selected != null) closeItem() else nav.back()
         })
         when {
@@ -239,6 +242,9 @@ private fun PleaseWait() {
     }
 }
 
+/** Play and Add to playlist: wide enough for the icon and label, not the full TV screen. */
+private val LibraryActionWidth = 400.dp
+
 @Composable
 private fun ItemActions(
     item: ServerLibraryItem,
@@ -247,15 +253,17 @@ private fun ItemActions(
     onPlay: () -> Unit,
     onAdd: () -> Unit,
 ) {
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(item.id) { runCatching { playFocus.requestFocus() } }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.padding(horizontal = 20.dp, vertical = 12.dp).widthIn(max = LibraryActionWidth).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(item.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         itemDetail(item)?.let { Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.bodyMedium) }
         if (note != null) Text(note, color = AppColors.Ready)
         if (error != null) Text(error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
-        Button(onPlay, Modifier.fillMaxWidth().testTag("library_play")) {
+        Button(onPlay, Modifier.focusRequester(playFocus).fillMaxWidth().testTag("library_play")) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null)
             Text("  Play")
         }
