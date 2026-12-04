@@ -49,6 +49,19 @@ sealed interface Screen {
     data class Search(val initialQuery: String = "", val pickFor: String? = null) : Screen {
         override val key = "search/$pickFor"
     }
+
+    /**
+     * Libraries the connected server advertised. [libraryId] null lists them; otherwise one library,
+     * or the folder [parentId] inside it.
+     */
+    data class ServerLibraries(
+        val libraryId: String? = null,
+        val libraryName: String = "Libraries",
+        val parentId: String? = null,
+        val searchable: Boolean = false,
+    ) : Screen {
+        override val key = "server-libraries/${libraryId.orEmpty()}/${parentId.orEmpty()}"
+    }
 }
 
 class Navigator(private val stack: SnapshotStateList<Screen>, private val onRemoved: (Screen) -> Unit = {}) {

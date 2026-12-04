@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.4.8" date="2026-12-04">
+      <description>
+        <p>A connected server can offer libraries to browse and search. Add an item to the playlist, or play it.</p>
+      </description>
+    </release>
     <release version="3.4.7" date="2026-12-02">
       <description>
         <p>On Windows, Settings &gt; Playback &gt; Renderer is OpenGL or Direct3D. OpenGL is the default, so a focused window no longer stutters when the pointer moves and G-SYNC is on. Direct3D remains available. A saved Auto or On stays on OpenGL, and a saved Off stays on Direct3D. Restart to apply it.</p>

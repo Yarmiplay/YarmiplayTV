@@ -410,6 +410,52 @@ class YarmiplayClientTest {
     }
 
     @Test
+    fun `libraries stay hidden unless the hello advertises them`() {
+        val plain = client()
+        transport.receive(hello(marker))
+        transport.receive(session())
+        eventually("session without libraries") { plain.session.value != null }
+        assertEquals(0, plain.state.value.yarmiplay.libraries)
+
+        transports.clear()
+        val offered = client()
+        transport.receive(hello(markerWithLibraries(1)))
+        transport.receive(session())
+        eventually("libraries advertised") { offered.state.value.yarmiplay.libraries == 1 && offered.session.value != null }
+
+        // A later capabilities message that does not mention libraries keeps the hello value.
+        transport.receive("""{"Yarmiplay":{"capabilities":{"fileRelay":true,"jellyfin":false,"https":true}}}""")
+        Thread.sleep(150)
+        assertEquals(1, offered.state.value.yarmiplay.libraries)
+
+        // An explicit 0 hides them again.
+        transport.receive("""{"Yarmiplay":{"libraries":0}}""")
+        eventually("libraries cleared") { offered.state.value.yarmiplay.libraries == 0 }
+    }
+
+    @Test
+    fun `libraries inside capabilities count when the hello field is absent`() {
+        val c = client()
+        val marker = """{"server":"YarmiplayServerTV","version":"1.6.0","protocol":1,"capabilities":{"fileRelay":true,"libraries":1},"access":"open","device":"none"}"""
+        transport.receive(hello(marker))
+        eventually("connected") { c.state.value.status == ConnectionStatus.CONNECTED }
+        assertEquals(1, c.state.value.yarmiplay.libraries)
+    }
+
+    @Test
+    fun `a server that is not the extension server can still advertise libraries`() {
+        val c = client()
+        transport.receive(hello("""{"libraries":1}"""))
+        eventually("connected") { c.state.value.status == ConnectionStatus.CONNECTED }
+        assertEquals(1, c.state.value.yarmiplay.libraries)
+        assertEquals(ServerKind.SYNCPLAY, c.state.value.yarmiplay.serverKind)
+        assertNull(c.session.value)
+    }
+
+    private fun markerWithLibraries(version: Int) =
+        """{"server":"YarmiplayServerTV","version":"1.6.0","protocol":1,"libraries":$version,"capabilities":{"fileRelay":true,"jellyfin":false,"https":false},"access":"open","device":"none"}"""
+
+    @Test
     fun `quick hash, fingerprint and signed message match the server`() {
         // Vectors from YarmiplayServerTV's scripts/fake_peer.py quick_hash.
         val big = ByteArray(3 * (1 shl 20) + 5) { ((it * 31 + 7) % 251).toByte() }

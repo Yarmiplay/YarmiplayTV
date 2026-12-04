@@ -701,6 +701,37 @@ class PlaylistController(
         }
     }
 
+    /**
+     * Plays a relay file a library request named, on this device only. The room playlist is not changed;
+     * a room request is placed by the server itself.
+     */
+    fun playServerLibraryFile(title: String, fileName: String, relayId: String, sizeBytes: Long) {
+        val manager = relay
+        if (manager == null) {
+            sync.postLocal("Can't play $title", isError = true)
+            return
+        }
+        scope.launch {
+            val url = runCatching { manager.openDirect(relayId, fileName, sizeBytes) }.getOrElse {
+                sync.postLocal("Can't play $title", isError = true)
+                return@launch
+            }
+            _openPlayerRequests.value++
+            load(
+                NowPlaying(
+                    title = title.ifBlank { fileName },
+                    fileName = fileName,
+                    sizeBytes = sizeBytes,
+                    durationHint = 0.0,
+                    url = url,
+                    episode = episodeFromFile(fileName),
+                ),
+                resetPosition = true,
+                fromRoom = false,
+            )
+        }
+    }
+
     /** Plays locally and reports the file; if it's in the shared playlist the room follows. */
     fun playHere(item: MediaItem) {
         val source = mediaSource.value ?: return

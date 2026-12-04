@@ -1,5 +1,9 @@
 package com.yarmiplaytv.syncplay
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -340,6 +344,11 @@ data class YarmiplayInfo(
     val roomSettings: RoomSettings? = null,
     /** Codec/ports when [capabilities].voice is true; or `{enabled:false,message}` when disabled. */
     val voice: VoiceDescriptor? = null,
+    /**
+     * Library API version from Hello `features.yarmiplay.libraries` (or a later message that sets it).
+     * 0 means this server does not offer libraries. This client speaks version 1.
+     */
+    val libraries: Int = 0,
 ) {
     val relayActive: Boolean get() = session && capabilities.fileRelay
 
@@ -384,6 +393,28 @@ class YarmiplaySession(
     val authorization: String get() = "Bearer $token"
 
     override fun toString(): String = "YarmiplaySession(protocol=$protocol, baseUrl=$baseUrl, token=…)"
+}
+
+/**
+ * Library API version advertised on a Hello `features.yarmiplay` object, or on a later `Yarmiplay` message.
+ * The contract field is `libraries` on that object (an integer, `1` to offer them). When that field is absent,
+ * `capabilities.libraries` is read instead, because the server's other feature flags live there.
+ * Anything that is not a non-negative integer is ignored. This client speaks version 1 and treats any
+ * advertised version of at least 1 as "libraries are offered".
+ */
+fun advertisedLibraries(block: JsonObject?): Int {
+    if (block == null) return 0
+    block.libraryNumber("libraries")?.let { return it }
+    val caps = block["capabilities"] as? JsonObject ?: return 0
+    return caps.libraryNumber("libraries") ?: 0
+}
+
+private fun JsonObject.libraryNumber(key: String): Int? {
+    val p = this[key] as? JsonPrimitive ?: return null
+    // A JSON number only. A string or a boolean is not the advertisement.
+    if (p.isString) return null
+    val n = p.intOrNull ?: p.longOrNull?.takeIf { it in 0..Int.MAX_VALUE }?.toInt() ?: return null
+    return n.coerceAtLeast(0)
 }
 
 /**

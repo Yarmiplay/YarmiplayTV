@@ -306,6 +306,41 @@ class RelayManager(
     }
 
     /**
+     * Plays a relay file the room list does not have, through the same local proxy as [open].
+     * [sizeBytes] is the length already read from `/yarmiplay/files/<fileId>`.
+     * [fileId] must be a single safe path segment; the existing file URL inserts it as-is.
+     */
+    suspend fun openDirect(fileId: String, name: String, sizeBytes: Long): String {
+        if (sizeBytes <= 0) throw IOException("The server couldn't play that")
+        val session = sync.session.value ?: throw IOException("The server isn't available")
+        val entry = RelayFile(
+            id = fileId,
+            name = name.ifBlank { "video" },
+            size = sizeBytes,
+            duration = 0.0,
+            quickHash = "",
+            sources = 1,
+            cachedBytes = 0,
+            rate = 0,
+        )
+        val transfer = transferFor(entry, RelaySource(session, fileId))
+        synchronized(stateLock) {
+            transfer.stopPrefetch()
+            if (prefetching === transfer) prefetching = null
+            if (current !== transfer) detach()
+            current = transfer
+            currentEntry = entry
+        }
+        transfer.demand(0)
+        transfer.start()
+        val url = withContext(Dispatchers.IO) { proxy.url(transfer) }
+        currentUrl = url
+        watch(transfer)
+        update()
+        return url
+    }
+
+    /**
      * Fetches the start of [entry] (about a minute of it) and its last few MB into the cache ahead of time, so it opens
      * at once when the playlist gets to it. With [fullFile] = true, continues downloading the rest of the file at
      * lowest priority (`mode=prefetch&order=[order]`) so upcoming playlist entries are ready offline.
@@ -362,15 +397,15 @@ class RelayManager(
     /** Total bytes currently held in the relay disk cache. */
     fun cachedBytes(): Long = cache.totalBytes()
 
-    private suspend fun transferFor(entry: RelayFile): RelayTransfer {
-        val key = "${entry.quickHash}-${entry.size}"
+    private suspend fun transferFor(entry: RelayFile, direct: RelaySource? = null): RelayTransfer {
+        val key = if (direct != null) "direct:${entry.id}:${entry.size}" else "${entry.quickHash}-${entry.size}"
         val media = entry.media
         transfers[key]?.takeIf { !it.cache.isDeleted && (it.growing != null) == (media != null) }?.let { t ->
             media?.let { t.growing?.update(it) }
             return t
         }
         val created = withContext(Dispatchers.IO) {
-            val source = { sourceFor(entry.quickHash, entry.size) }
+            val source = { direct ?: sourceFor(entry.quickHash, entry.size) }
             val index = media?.let { GrowingIndex(it, http, source) }
             RelayTransfer(key, entry.name, entry.size, cache.open(key, entry.size, partialBlocks = media != null), http, scope, index, source)
         }
