@@ -96,7 +96,8 @@ A missing route hides that row and leaves the channel grid.
 }
 ```
 
-`status` is `pending`, `ready`, or `failed`. `file` is present when a solo request is `ready`.
+`status` is `pending`, `ready`, or `failed`. While it is `pending`, `phase` may be `preparing`.
+`file` is present when a solo request is `ready`.
 `message`, when the server sends one, is shown as-is (trimmed, at most 300 characters). Otherwise
 the client shows "The server couldn't do that."
 
@@ -105,22 +106,37 @@ id has to match `[A-Za-z0-9._~:-]{1,200}` because the existing file URL inserts 
 
 ## What the client does with a ticket
 
-While a request is in flight the screen shows only a spinner and "Please wait". Leaving the screen
-cancels the poll.
+Play on this device starts as soon as the server names a relay file, including when the status is
+still `pending` or `preparing` and the file is already in the payload. Opening an Anime episode
+sheet starts that request in the background, and opening a series starts it for the next episode
+that is not marked played, so Play often already has a file. Dismissing the sheet hides the spinner.
+The request keeps running, and Play joins it instead of sending another one.
+
+While that wait is on screen the spinner says what it is doing: "Finding the video…", then
+"Getting it ready…". A `message` from the server replaces that text. `progress` (0–1) or `percent`
+(0–100) fills the spinner and adds the percent. A dropped call is tried again, quietly, up to twice
+more before an error is shown. `failed` shows the server's message or "The server couldn't do that."
+and is not retried. Still `pending` after 2 minutes, or after 3 minutes when the server is reporting
+progress, shows "The server took too long. Try again."
+
+`status` may also be `preparing`, `working`, `buffering`, or a value this client does not know yet.
+Those keep the wait going. A `pending` ticket whose `phase` is `preparing` (the field server 1.8.5
+sends; any other non-terminal phase too) is the same signal, so that wait runs to 3 minutes.
+`ready` and `complete` play. `failed` and `error` stop, including when the `POST` already says
+`failed`. A `POST` that answers `200` with the status body, instead of `202` and a ticket, plays
+immediately when the file is already there. Older servers that answer `202` with only a ticket still work.
+
+`file.size_bytes` (also `size` or `bytes`) is the length, so the client does not ask for it again.
+Without it, the client learns the length from one `GET /yarmiplay/files/<relay_id>?mode=stream`
+with `Range: bytes=0-0`, using `Content-Range` (`bytes 0-0/<total>`) or, if the server answers
+`200`, a `Content-Length` greater than that one byte. A same-host `url` or `stream_url` whose path
+is `/yarmiplay/files/<relay_id>` is that same file. Any other host is ignored.
+
+The file then plays through the existing relay path (the local proxy that reads
+`/yarmiplay/files/<relay_id>`). Rows do not show whether a file is already on the server. Library
+calls use their own connection queue, so poster loads cannot hold them.
 
 **Add to playlist (`room`).** The server puts the item on the room playlist itself when it is ready.
 The client polls about every 1.5 seconds for up to 20 seconds, only to report `failed`. `ready`, or
 still `pending` when that time is up, shows "Added to the playlist". The usual playlist sync delivers
 the entry. The client does not add the filename itself.
-
-**Play (`solo`).** The client polls about every 1.5 seconds for up to 90 seconds. `failed` shows the
-server's message or "The server couldn't do that." Still `pending` at the deadline shows "The server
-took too long. Try again." `ready` plays the relay file on this device and does not change the room's
-playlist selection.
-
-The ready payload names the file but not its length. The client learns the length from one
-`GET /yarmiplay/files/<relay_id>?mode=stream` with `Range: bytes=0-0`, using `Content-Range`
-(`bytes 0-0/<total>`) or, if the server answers `200`, a `Content-Length` greater than that one byte.
-It then plays the file through the existing relay path (the local proxy that reads
-`/yarmiplay/files/<relay_id>`). Rows do not show whether a file is already on the server, and there
-is no progress for the request beyond "Please wait".

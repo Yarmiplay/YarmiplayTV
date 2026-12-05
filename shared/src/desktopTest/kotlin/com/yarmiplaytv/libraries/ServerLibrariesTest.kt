@@ -328,6 +328,25 @@ class ServerLibrariesTest {
         assertEquals(LibraryActionResult.Failed(SERVER_LIBRARY_TIMEOUT), actions.play("lib", "item"))
         assertEquals(ServerLibraryMode.SOLO, api.modes.single())
 
+        val preparing = ScriptedApi()
+        time = 0
+        val longer = ServerLibraryActions(
+            preparing,
+            intervalMs = 1_000,
+            soloTimeoutMs = 2_000,
+            workingCapMs = 5_000,
+            now = { time },
+            wait = { time += it },
+        )
+        preparing.accepted = ServerLibraryAccepted(
+            "ticket",
+            parseStatus("""{"ticket":"ticket","status":"pending","phase":"preparing"}"""),
+        )
+        repeat(4) { preparing.statuses += ServerLibraryStatus(ServerLibraryState.PENDING, working = true) }
+        preparing.statuses += ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 11))
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 11), longer.play("lib", "item"))
+        assertTrue(time > 2_000)
+
         val parked = ScriptedApi()
         val gate = CompletableDeferred<Unit>()
         parked.hold = gate
@@ -363,6 +382,123 @@ class ServerLibrariesTest {
         }
     }
 
+    @Test
+    fun `a preparing status keeps waiting and a named file can play before ready`() {
+        val preparing = parseStatus("""{"status":"preparing","message":"Fetching","progress":0.4}""")
+        assertEquals(ServerLibraryState.PENDING, preparing.state)
+        assertEquals("Fetching", preparing.message)
+        assertEquals(0.4f, preparing.fraction!!, 0.001f)
+        assertTrue(preparing.working)
+        assertEquals(0.4f, parseStatus("""{"status":"preparing","percent":40}""").fraction!!, 0.001f)
+        val queued = parseStatus("""{"status":"queued"}""")
+        assertEquals(ServerLibraryState.PENDING, queued.state)
+        assertTrue(queued.working)
+        val phased = parseStatus("""{"status":"pending","phase":"preparing"}""")
+        assertEquals(ServerLibraryState.PENDING, phased.state)
+        assertTrue(phased.working)
+        assertFalse(parseStatus("""{"status":"pending"}""").working)
+        assertFalse(parseStatus("""{"status":"ready","phase":"preparing","file":{"name":"a.mkv","relay_id":"abc123"}}""").working)
+        val accepted = parseAccepted("""{"ticket":"t1","status":"pending","phase":"preparing"}""", "http://media.example:8999")
+        assertEquals("t1", accepted.ticket)
+        assertEquals(ServerLibraryState.PENDING, accepted.status?.state)
+        assertTrue(accepted.status?.working == true)
+        val refused = parseAccepted("""{"ticket":"t2","status":"failed","message":"Not allowed"}""", "http://media.example:8999")
+        assertEquals(ServerLibraryState.FAILED, refused.status?.state)
+        assertEquals("Not allowed", refused.status?.message)
+        assertEquals("Getting it ready… 40%", libraryWaitLabel(LibraryProgress(SERVER_LIBRARY_PREPARING, 0.4f)))
+
+        val base = "http://media.example:8999"
+        val sized = parseStatus("""{"status":"ready","file":{"name":"a.mkv","relay_id":"abc123","size_bytes":99}}""", base)
+        assertEquals(99L, sized.file?.sizeBytes)
+        val fromUrl = parseStatus("""{"status":"ready","stream_url":"$base/yarmiplay/files/abc123?name=clip.mkv"}""", base)
+        assertEquals("abc123", fromUrl.file?.relayId)
+        assertEquals("clip.mkv", fromUrl.file?.name)
+        assertNull(parseStatus("""{"status":"pending","url":"https://evil.example/yarmiplay/files/abc123"}""", base).file)
+    }
+
+    @Test
+    fun `play uses a length the server already sent and retries a dropped request`() = runBlocking {
+        val api = ScriptedApi()
+        api.statuses += ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 42))
+        var time = 0L
+        val actions = ServerLibraryActions(api, intervalMs = 1_000, soloTimeoutMs = 10_000, now = { time }, wait = { time += it })
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 42), actions.play("lib", "item"))
+        assertEquals(0, api.sizeCalls.get())
+
+        api.modes.clear()
+        api.statuses.clear()
+        api.requestFailures = 2
+        api.statuses += ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 8))
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 8), actions.play("lib", "item"))
+        assertEquals(3, api.modes.size)
+
+        api.modes.clear()
+        api.statuses.clear()
+        api.statuses += ServerLibraryStatus(ServerLibraryState.FAILED, message = "Not allowed")
+        assertEquals(LibraryActionResult.Failed("Not allowed"), actions.play("lib", "item"))
+        assertEquals(1, api.modes.size)
+
+        api.modes.clear()
+        api.statuses.clear()
+        val pollsBeforeReady = api.polls.get()
+        api.accepted = ServerLibraryAccepted(null, ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 15)))
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 15), actions.play("lib", "item"))
+        assertEquals(pollsBeforeReady, api.polls.get())
+
+        api.modes.clear()
+        api.accepted = ServerLibraryAccepted("ticket")
+        api.statuses += ServerLibraryStatus(
+            ServerLibraryState.PENDING,
+            ServerLibraryFile("clip.mkv", "abc123", 7),
+            message = "Fetching",
+            fraction = 0.4f,
+            working = true,
+        )
+        val seen = mutableListOf<LibraryProgress>()
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 7), actions.play("lib", "item") { seen += it })
+        val starting = seen.last()
+        assertEquals(SERVER_LIBRARY_STARTING, starting.message)
+        assertEquals(0.4f, starting.fraction ?: -1f, 0.001f)
+    }
+
+    @Test
+    fun `play joins a warm request and the next episode is the first one not played`() = runBlocking {
+        val api = ScriptedApi()
+        val gate = CompletableDeferred<Unit>()
+        api.hold = gate
+        api.statuses += ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 42))
+        val actions = ServerLibraryActions(api, intervalMs = 10, soloTimeoutMs = 5_000)
+        val prep = ServerLibraryPrep(actions, this)
+        prep.warm("anime", "ep6")
+        var spins = 0
+        while (api.polls.get() < 1 && spins < 50) {
+            delay(10)
+            spins++
+        }
+        assertEquals(1, api.modes.size)
+        val playing = async { prep.play("anime", "ep6") {} }
+        delay(20)
+        assertEquals(1, api.modes.size)
+        gate.complete(Unit)
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 42), playing.await())
+
+        val played = ServerLibraryItem("ep5", "Five", null, null, ServerLibraryKind.VIDEO, null, episodeNumber = 5, played = true)
+        val next = ServerLibraryItem("ep6", "Six", null, null, ServerLibraryKind.VIDEO, null, episodeNumber = 6, played = false)
+        assertEquals("ep6", nextEpisodeToWarm(listOf(played, next))?.id)
+        assertNull(nextEpisodeToWarm(listOf(played.copy(id = "ep5", played = true))))
+    }
+
+    @Test
+    fun `library calls do not share the poster connection queue`() {
+        val http = serverLibraryHttpClient()
+        assertTrue(http.retryOnConnectionFailure)
+        assertEquals(45_000, http.callTimeoutMillis)
+        assertEquals(30_000, http.readTimeoutMillis)
+        assertTrue(http.dispatcher !== com.yarmiplaytv.media.SharedHttp.base.dispatcher)
+        assertTrue(http.connectionPool === com.yarmiplaytv.media.SharedHttp.base.connectionPool)
+        assertTrue(serverLibraryHttpClient().dispatcher === http.dispatcher)
+    }
+
     private fun json(body: String) = MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
 
     private class ScriptedApi : ServerLibraryApi {
@@ -373,16 +509,30 @@ class ServerLibrariesTest {
 
         override suspend fun libraries(): List<ServerLibrary> = emptyList()
         override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) = ServerLibraryPage(emptyList(), null)
-        override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): String {
+        var requestFailures = 0
+        var statusHandler: (() -> ServerLibraryStatus)? = null
+
+        override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): ServerLibraryAccepted {
             modes += mode
-            return "ticket"
+            if (requestFailures > 0) {
+                requestFailures--
+                throw ServerLibraryException(SERVER_LIBRARY_UNAVAILABLE)
+            }
+            return accepted
         }
+        var accepted: ServerLibraryAccepted = ServerLibraryAccepted("ticket")
+
         override suspend fun status(libraryId: String, ticket: String): ServerLibraryStatus {
             polls.incrementAndGet()
             hold?.await()
+            statusHandler?.let { return it() }
             return if (statuses.isEmpty()) ServerLibraryStatus(ServerLibraryState.PENDING) else statuses.removeFirst()
         }
-        override suspend fun relaySize(relayId: String) = 10L
+        val sizeCalls = AtomicInteger()
+        override suspend fun relaySize(relayId: String): Long {
+            sizeCalls.incrementAndGet()
+            return 10L
+        }
         override suspend fun liveChannels() = ServerLibraryPage(emptyList(), null)
     }
 }

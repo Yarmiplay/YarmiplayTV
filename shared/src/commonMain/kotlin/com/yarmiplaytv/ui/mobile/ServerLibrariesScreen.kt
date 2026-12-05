@@ -60,9 +60,11 @@ import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.libraries.LibraryMenuAction
 import com.yarmiplaytv.libraries.LibraryPoster
+import com.yarmiplaytv.libraries.LibraryProgress
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
-import com.yarmiplaytv.libraries.SERVER_LIBRARY_WAIT
 import com.yarmiplaytv.libraries.ServerLibrary
+import com.yarmiplaytv.libraries.libraryWaitLabel
+import com.yarmiplaytv.libraries.nextEpisodeToWarm
 import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryKind
@@ -97,6 +99,16 @@ fun ServerLibrariesScreen(
     val style = screen.resolvedStyle()
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }
+    LaunchedEffect(screen.libraryId, style, state.items) {
+        val libraryId = screen.libraryId ?: return@LaunchedEffect
+        if (style != ServerLibraryStyle.ANIME) return@LaunchedEffect
+        nextEpisodeToWarm(state.items)?.let { runner.warm(libraryId, it) }
+    }
+    LaunchedEffect(selected?.id) {
+        val item = selected ?: return@LaunchedEffect
+        val libraryId = screen.libraryId ?: return@LaunchedEffect
+        if (style == ServerLibraryStyle.ANIME) runner.warm(libraryId, item)
+    }
 
     if (selected != null) {
         val item = selected!!
@@ -425,6 +437,19 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
     }
 }
 
+@Composable
+fun LibraryWait(progress: LibraryProgress?, modifier: Modifier = Modifier) {
+    val fraction = progress?.fraction
+    Column(modifier.testTag("library_wait"), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (fraction != null) {
+            CircularProgressIndicator(progress = { fraction })
+        } else {
+            CircularProgressIndicator()
+        }
+        Text(libraryWaitLabel(progress), modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
 private fun itemDetail(item: ServerLibraryItem): String? {
     val length = item.durationSeconds?.takeIf { it > 0 }?.let { seconds ->
         val minutes = (seconds / 60).toInt()
@@ -469,10 +494,7 @@ private fun ServerLibraryActionSheet(
                 if (runner.note != null) Text(runner.note, color = AppColors.Ready)
                 if (runner.error != null) Text(runner.error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
                 if (runner.busy) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("library_wait"), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Text(SERVER_LIBRARY_WAIT, modifier = Modifier.padding(top = 12.dp))
-                    }
+                    LibraryWait(runner.progress, Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 } else {
                     actions.forEach { action ->
                         when (action) {

@@ -46,9 +46,10 @@ import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.libraries.LibraryMenuAction
 import com.yarmiplaytv.libraries.LibraryPoster
+import com.yarmiplaytv.libraries.LibraryProgress
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
-import com.yarmiplaytv.libraries.SERVER_LIBRARY_WAIT
 import com.yarmiplaytv.libraries.ServerLibraryItem
+import com.yarmiplaytv.libraries.nextEpisodeToWarm
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.libraries.continueWatching
@@ -63,6 +64,7 @@ import com.yarmiplaytv.ui.components.EmptyState
 import com.yarmiplaytv.ui.components.PosterCard
 import com.yarmiplaytv.ui.components.SectionTitle
 import com.yarmiplaytv.ui.components.TvTextField
+import com.yarmiplaytv.ui.mobile.LibraryWait
 import com.yarmiplaytv.ui.mobile.rememberLibraryActionRunner
 import com.yarmiplaytv.ui.mobile.rememberServerLibraryBrowser
 import com.yarmiplaytv.ui.mobile.resolvedStyle
@@ -90,6 +92,16 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
         sheetOpen = open
     }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }
+    LaunchedEffect(screen.libraryId, style, state.items) {
+        val libraryId = screen.libraryId ?: return@LaunchedEffect
+        if (style != ServerLibraryStyle.ANIME) return@LaunchedEffect
+        nextEpisodeToWarm(state.items)?.let { runner.warm(libraryId, it) }
+    }
+    LaunchedEffect(selected?.id) {
+        val item = selected ?: return@LaunchedEffect
+        val libraryId = screen.libraryId ?: return@LaunchedEffect
+        if (style == ServerLibraryStyle.ANIME) runner.warm(libraryId, item)
+    }
 
     selected?.let { item ->
         val next = if (style == ServerLibraryStyle.ANIME) nextQueueEpisode(state.items, item) else null
@@ -98,6 +110,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
             item,
             style,
             runner.busy,
+            runner.progress,
             runner.error,
             runner.note,
             canQueueNext = next != null,
@@ -268,6 +281,7 @@ private fun ServerLibraryActionsDialog(
     item: ServerLibraryItem,
     style: ServerLibraryStyle,
     busy: Boolean,
+    progress: LibraryProgress?,
     error: String?,
     note: String?,
     canQueueNext: Boolean,
@@ -298,7 +312,7 @@ private fun ServerLibraryActionsDialog(
                     if (note != null) Text(note, color = AppColors.Ready)
                     if (error != null) Text(error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
                     if (busy) {
-                        Text(SERVER_LIBRARY_WAIT, modifier = Modifier.testTag("library_wait"))
+                        LibraryWait(progress)
                     } else {
                         actions.forEachIndexed { index, action ->
                             val focus = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier
