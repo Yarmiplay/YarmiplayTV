@@ -1,0 +1,240 @@
+package com.yarmiplaytv.desktop
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.DeviceKind
+import com.yarmiplaytv.data.desktopSettingsStore
+import com.yarmiplaytv.libraries.MalListStatus
+import com.yarmiplaytv.libraries.ServerLibrary
+import com.yarmiplaytv.libraries.ServerLibraryApi
+import com.yarmiplaytv.libraries.ServerLibraryItem
+import com.yarmiplaytv.libraries.ServerLibraryKind
+import com.yarmiplaytv.libraries.ServerLibraryMode
+import com.yarmiplaytv.libraries.ServerLibraryPage
+import com.yarmiplaytv.libraries.ServerLibraryState
+import com.yarmiplaytv.libraries.ServerLibraryStatus
+import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.local.FileLocalLibrary
+import com.yarmiplaytv.ui.mobile.MobileTheme
+import com.yarmiplaytv.ui.mobile.ServerLibrariesScreen
+import com.yarmiplaytv.ui.mobile.appPalette
+import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.nav.Navigator
+import com.yarmiplaytv.ui.nav.Screen
+import java.io.File
+import javax.imageio.ImageIO
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.util.concurrent.Executors
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+
+/**
+ * Anime and Channels on the desktop, which shares the phone grid. The numbers and the live row are the server's.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+class LibraryPostersUiTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private lateinit var main: ExecutorCoroutineDispatcher
+    private lateinit var storeScope: CoroutineScope
+    private lateinit var app: AppContainer
+
+    @Before
+    fun setUp() {
+        main = Executors.newSingleThreadExecutor { Thread(it, "library-posters") }.asCoroutineDispatcher()
+        Dispatchers.setMain(main)
+        storeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = desktopSettingsStore(tmp.newFolder(), storeScope)
+        app = AppContainer(
+            settingsStore = store,
+            deviceName = "desk",
+            appVersion = "3.5.0",
+            createPlayer = { IdlePlayer() },
+            createLocalLibrary = { settings, scope, folders -> FileLocalLibrary(settings, scope, folders, watchForChanges = false) },
+        ).also { it.deviceKind = DeviceKind.DESKTOP }
+    }
+
+    @After
+    fun tearDown() {
+        if (::app.isInitialized) runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
+        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancelAndJoin() }
+        runCatching { Dispatchers.resetMain() }
+        if (::main.isInitialized) main.close()
+    }
+
+    @Test
+    fun `anime shows list progress and a watched episode opens play`() = runDesktopComposeUiTest {
+        show(Screen.ServerLibraries("anime", "Anime", searchable = true, style = ServerLibraryStyle.ANIME))
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Frieren").fetchSemanticsNodes().isNotEmpty() }
+        shown("Continue watching")
+        shown("Watching")
+        shown("5/12")
+        shown("8/10")
+        shown("Completed")
+        shot("anime-library")
+
+        show(
+            Screen.ServerLibraries(
+                "anime",
+                "Frieren",
+                parentId = "frieren",
+                style = ServerLibraryStyle.ANIME,
+                overview = "An elf and her party.",
+                year = 2023,
+            ),
+        )
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("The Elf").fetchSemanticsNodes().isNotEmpty() }
+        shown("2023")
+        shown("An elf and her party.")
+        shown("Watched")
+        shot("anime-series")
+        onNodeWithTag("library_card_ep5").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_play").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_play").assertIsDisplayed()
+        assertTrue(onAllNodesWithText("Add to room playlist").fetchSemanticsNodes().isEmpty())
+        shot("anime-actions")
+    }
+
+    @Test
+    fun `channels show who is live`() = runDesktopComposeUiTest {
+        show(Screen.ServerLibraries("channels", "Channels", style = ServerLibraryStyle.CHANNELS))
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Live now").fetchSemanticsNodes().isNotEmpty() }
+        shown("Ranked games")
+        shown("Chess")
+        shown("LIVE")
+        shown("Offline")
+        shot("channels")
+    }
+
+    /** The continue-watching row and the grid both carry the same chip, so more than one node is expected. */
+    private fun androidx.compose.ui.test.ComposeUiTest.shown(text: String) {
+        onAllNodesWithText(text, substring = true)[0].assertIsDisplayed()
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.show(screen: Screen.ServerLibraries) {
+        val lifecycle = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        val nav = Navigator(mutableStateListOf(screen))
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MobileTheme(appPalette(app)) {
+                    Surface(Modifier.size(1280.dp, 800.dp), color = AppColors.Background, contentColor = AppColors.OnSurface) {
+                        Box(Modifier.fillMaxSize()) {
+                            ServerLibrariesScreen(app, nav, screen, DeviceKind.DESKTOP, SampleLibraries)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.shot(name: String) {
+        val roots = onAllNodes(isRoot())
+        val top = roots[roots.fetchSemanticsNodes().lastIndex]
+        val image = top.captureToImage().toAwtImage()
+        // The artifact directory exists on the agent machine. CI runners do not have it, and a failed
+        // write must not fail the test.
+        for (dir in listOf(File("build/library-poster-shots"), File("/opt/cursor/artifacts"))) {
+            runCatching {
+                dir.mkdirs()
+                ImageIO.write(image, "png", File(dir, "$name.png"))
+            }
+        }
+    }
+}
+
+private object SampleLibraries : ServerLibraryApi {
+    private val frieren = ServerLibraryItem(
+        id = "frieren",
+        title = "Frieren",
+        subtitle = null,
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+        malStatus = MalListStatus.WATCHING,
+        malEpisodesWatched = 5,
+        malScore = 8,
+        episodeCount = 12,
+        overview = "An elf and her party.",
+        year = 2023,
+    )
+    private val finished = ServerLibraryItem(
+        id = "done",
+        title = "Finished Show",
+        subtitle = null,
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+        malStatus = MalListStatus.COMPLETED,
+        malEpisodesWatched = 12,
+        malScore = 10,
+        episodeCount = 12,
+        year = 2020,
+    )
+
+    override suspend fun libraries() = listOf(ServerLibrary("anime", "Anime", true), ServerLibrary("channels", "Channels", false))
+
+    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) = when {
+        libraryId == "anime" && parentId == null -> ServerLibraryPage(listOf(frieren, finished), null)
+        libraryId == "anime" -> ServerLibraryPage(
+            listOf(
+                ServerLibraryItem("ep5", "The Elf", null, null, ServerLibraryKind.VIDEO, 1440.0, episodeNumber = 5, played = true),
+                ServerLibraryItem("ep6", "The Next", null, null, ServerLibraryKind.VIDEO, 1440.0, episodeNumber = 6, played = false),
+            ),
+            null,
+        )
+        else -> ServerLibraryPage(
+            listOf(
+                ServerLibraryItem("noire", "Noire", null, null, ServerLibraryKind.VIDEO, null, live = true, liveTitle = "Ranked games", liveGame = "Chess"),
+                ServerLibraryItem("offline", "Offline", null, null, ServerLibraryKind.VIDEO, null, live = false),
+            ),
+            null,
+        )
+    }
+
+    override suspend fun liveChannels() = ServerLibraryPage(
+        listOf(ServerLibraryItem("noire", "Noire", null, null, ServerLibraryKind.VIDEO, null, live = true, liveTitle = "Ranked games", liveGame = "Chess")),
+        null,
+    )
+
+    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = "ticket"
+    override suspend fun status(libraryId: String, ticket: String) = ServerLibraryStatus(ServerLibraryState.PENDING)
+    override suspend fun relaySize(relayId: String) = 1L
+}

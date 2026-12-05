@@ -35,11 +35,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,6 +90,20 @@ private val GridGap = 12.dp
 private val GridPadH = 32.dp
 private val GridPadV = 8.dp
 
+/** One cell of [ItemGrid]. Jellyfin rows and server-library posters share it. */
+internal data class TvPoster(
+    val key: String,
+    val title: String,
+    val subtitle: String?,
+    val imageUrl: String?,
+    val aspectRatio: Float,
+    val placeholderIcon: ImageVector,
+    val badge: String? = null,
+    val badgeLive: Boolean = false,
+    val chip: String? = null,
+    val circular: Boolean = false,
+)
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ItemGrid(
@@ -103,16 +120,49 @@ private fun ItemGrid(
 ) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
     val aspect = aspectFor(items)
-    val itemKeys = remember(items) { items.map { it.uniqueKey } }
+    val posters = items.map { item ->
+        TvPoster(
+            key = item.uniqueKey,
+            title = if (item.type == MediaItemType.EPISODE) item.displayTitle else item.name,
+            subtitle = subtitleFor(item, if (showServer) serverNameOf(source, item) else null),
+            imageUrl = source?.imageUrl(item, if (aspect < 1f) 240 else 360),
+            aspectRatio = aspect,
+            placeholderIcon = when (item.type) {
+                MediaItemType.SERIES, MediaItemType.SEASON, MediaItemType.EPISODE -> Icons.Filled.Tv
+                MediaItemType.MOVIE, MediaItemType.VIDEO -> Icons.Filled.Movie
+                else -> Icons.Filled.Folder
+            },
+            badge = if (item.played) "Watched" else null,
+        )
+    }
+    ItemGrid(posters, { poster -> items.firstOrNull { it.uniqueKey == poster.key }?.let(onClick) }, modifier, restoreKey, onFocusedKeyChange, refocusToken)
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+internal fun ItemGrid(
+    posters: List<TvPoster>,
+    onClick: (TvPoster) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Key of the poster to focus when this grid appears (Back from a child, or after a dialog). */
+    restoreKey: String? = null,
+    onFocusedKeyChange: (String) -> Unit = {},
+    /** Bumped when focus must be re-applied (e.g. action sheet closed) without changing [restoreKey]. */
+    refocusToken: Int = 0,
+    onNearEnd: (() -> Unit)? = null,
+) {
+    val aspect = posters.firstOrNull()?.aspectRatio ?: (2f / 3f)
+    val itemKeys = remember(posters) { posters.map { it.key } }
+    val nearEnd by rememberUpdatedState(onNearEnd)
     // Keep the next and previous row composed. A row that is not on screen yet is brought in
     // one cell at a time, and that cell is column 0, so Down would land there.
     val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp))
     val scope = rememberCoroutineScope()
-    val focus = remember(itemKeys) { ShowGridFocus(items.size) }
+    val focus = remember(itemKeys) { ShowGridFocus(posters.size) }
     // After Back (or closing the play sheet), put focus on the poster that was opened — not an empty
     // focusRestorer group (Left/Right/Up then do nothing; only our Down handler could recover).
     LaunchedEffect(itemKeys, restoreKey, refocusToken) {
-        if (items.isEmpty()) return@LaunchedEffect
+        if (posters.isEmpty()) return@LaunchedEffect
         val index = restoreFocusIndex(itemKeys, restoreKey)
         ensureItemFullyVisible(gridState, index)
         repeat(12) {
@@ -135,7 +185,7 @@ private fun ItemGrid(
             }
             val columns = gridState.layoutInfo.maxSpan
             val from = if (focus.landing >= 0) focus.landing else focus.cursor
-            val target = sameColumnTarget(from, columns, rowsDelta, items.size) ?: return@onPreviewKeyEvent false
+            val target = sameColumnTarget(from, columns, rowsDelta, posters.size) ?: return@onPreviewKeyEvent false
             if (focus.request(target)) {
                 scope.launch { ensureItemFullyVisible(gridState, target) }
                 return@onPreviewKeyEvent true
@@ -163,32 +213,39 @@ private fun ItemGrid(
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(GridGap),
     ) {
-        itemsIndexed(items, key = { _, item -> item.uniqueKey }) { index, item ->
+        itemsIndexed(posters, key = { _, poster -> poster.key }) { index, poster ->
             PosterCard(
-                title = if (item.type == MediaItemType.EPISODE) item.displayTitle else item.name,
-                subtitle = subtitleFor(item, if (showServer) serverNameOf(source, item) else null),
-                imageUrl = source?.imageUrl(item, if (aspect < 1f) 240 else 360),
-                aspectRatio = aspect,
-                placeholderIcon = when (item.type) {
-                    MediaItemType.SERIES, MediaItemType.SEASON, MediaItemType.EPISODE -> Icons.Filled.Tv
-                    MediaItemType.MOVIE, MediaItemType.VIDEO -> Icons.Filled.Movie
-                    else -> Icons.Filled.Folder
-                },
-                badge = if (item.played) "Watched" else null,
+                title = poster.title,
+                subtitle = poster.subtitle,
+                imageUrl = poster.imageUrl,
+                aspectRatio = poster.aspectRatio,
+                placeholderIcon = poster.placeholderIcon,
+                badge = poster.badge,
+                badgeColor = if (poster.badgeLive) AppColors.Error else AppColors.Accent,
+                chip = poster.chip,
+                circular = poster.circular,
                 onClick = {
-                    onFocusedKeyChange(item.uniqueKey)
-                    onClick(item)
+                    onFocusedKeyChange(poster.key)
+                    onClick(poster)
                 },
                 modifier = Modifier
                     .focusRequester(focus.requesters[index])
                     .onFocusChanged {
                         if (it.hasFocus) {
                             focus.arrived(index)
-                            onFocusedKeyChange(item.uniqueKey)
+                            onFocusedKeyChange(poster.key)
                             scope.launch { ensureItemFullyVisible(gridState, index) }
                         }
                     },
             )
+        }
+    }
+    if (onNearEnd != null) {
+        LaunchedEffect(gridState, posters.size) {
+            snapshotFlow {
+                val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                posters.isNotEmpty() && last >= posters.size - 6
+            }.collect { if (it) nearEnd?.invoke() }
         }
     }
 }

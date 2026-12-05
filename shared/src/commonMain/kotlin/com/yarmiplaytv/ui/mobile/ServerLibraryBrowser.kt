@@ -1,0 +1,256 @@
+package com.yarmiplaytv.ui.mobile
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.libraries.LibraryActionResult
+import com.yarmiplaytv.libraries.SERVER_LIBRARY_ADDED
+import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
+import com.yarmiplaytv.libraries.ServerLibrary
+import com.yarmiplaytv.libraries.ServerLibraryActions
+import com.yarmiplaytv.libraries.ServerLibraryApi
+import com.yarmiplaytv.libraries.ServerLibraryClient
+import com.yarmiplaytv.libraries.ServerLibraryException
+import com.yarmiplaytv.libraries.ServerLibraryItem
+import com.yarmiplaytv.libraries.ServerLibraryPage
+import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.serverLibraryStyle
+import com.yarmiplaytv.ui.nav.Screen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Anime and Channels keep their poster style inside a series. A library opened by name still matches. */
+fun Screen.ServerLibraries.resolvedStyle(): ServerLibraryStyle {
+    if (style != ServerLibraryStyle.LIST) return style
+    val id = libraryId ?: return ServerLibraryStyle.LIST
+    return serverLibraryStyle(ServerLibrary(id, libraryName, searchable))
+}
+
+class ServerLibraryBrowserState(
+    val libraries: List<ServerLibrary>,
+    val items: List<ServerLibraryItem>,
+    val live: List<ServerLibraryItem>,
+    val loading: Boolean,
+    val refreshing: Boolean,
+    val loadingMore: Boolean,
+    val error: String?,
+    val hasMore: Boolean,
+    val query: String,
+    val setQuery: (String) -> Unit,
+    val loadMore: () -> Unit,
+    val retry: () -> Unit,
+    val actions: ServerLibraryActions,
+)
+
+/**
+ * Loads one server library. A refresh keeps the rows that are already on screen.
+ * The first load has no rows, so the screen shows a skeleton instead.
+ */
+@Composable
+fun rememberServerLibraryBrowser(
+    container: AppContainer,
+    screen: Screen.ServerLibraries,
+    api: ServerLibraryApi? = null,
+): ServerLibraryBrowserState {
+    val client = remember(container, api) { api ?: ServerLibraryClient({ container.sync.session.value }) }
+    val actions = remember(client) { ServerLibraryActions(client) }
+    val scope = rememberCoroutineScope()
+    var libraries by remember { mutableStateOf<List<ServerLibrary>>(emptyList()) }
+    var page by remember { mutableStateOf(ServerLibraryPage(emptyList(), null)) }
+    var live by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshError by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var reload by remember { mutableIntStateOf(0) }
+    var moreTick by remember { mutableIntStateOf(0) }
+    val tickets = remember { intArrayOf(0) }
+    val style = screen.resolvedStyle()
+
+    LaunchedEffect(refreshError) {
+        val message = refreshError ?: return@LaunchedEffect
+        container.sync.postLocal(message, isError = true)
+        refreshError = null
+    }
+
+    LaunchedEffect(screen.libraryId, screen.parentId, query, reload) {
+        if (query.isNotBlank()) delay(400)
+        val ticket = ++tickets[0]
+        val hadRows = page.items.isNotEmpty() || libraries.isNotEmpty()
+        if (hadRows) refreshing = true else loading = true
+        error = null
+        val result = runCatching {
+            val id = screen.libraryId
+            if (id == null) {
+                client.libraries() to null
+            } else {
+                val typed = query.trim().takeIf { screen.searchable && it.isNotEmpty() }
+                null to client.items(id, if (typed == null) screen.parentId else null, typed, null)
+            }
+        }
+        if (ticket != tickets[0]) return@LaunchedEffect
+        loading = false
+        refreshing = false
+        result.onSuccess { (libs, next) ->
+            if (libs != null) libraries = libs
+            if (next != null) page = next
+        }.onFailure { failure ->
+            val message = (failure as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR
+            if (page.items.isEmpty() && libraries.isEmpty()) error = message else refreshError = message
+        }
+    }
+
+    LaunchedEffect(screen.libraryId, style, screen.parentId) {
+        if (style != ServerLibraryStyle.CHANNELS || screen.libraryId == null || screen.parentId != null) {
+            live = emptyList()
+            return@LaunchedEffect
+        }
+        live = runCatching { client.liveChannels().items }.getOrDefault(emptyList())
+    }
+
+    LaunchedEffect(moreTick) {
+        if (moreTick == 0) return@LaunchedEffect
+        val id = screen.libraryId
+        val cursor = page.nextCursor
+        if (id == null || cursor == null) {
+            loadingMore = false
+            return@LaunchedEffect
+        }
+        val ticket = tickets[0]
+        val typed = query.trim().takeIf { screen.searchable && it.isNotEmpty() }
+        try {
+            val result = runCatching { client.items(id, if (typed == null) screen.parentId else null, typed, cursor) }
+            if (ticket != tickets[0]) return@LaunchedEffect
+            result.onSuccess { next -> page = ServerLibraryPage(page.items + next.items, next.nextCursor) }
+                .onFailure { refreshError = (it as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR }
+        } finally {
+            if (ticket == tickets[0]) loadingMore = false
+        }
+    }
+
+    val loadMore = {
+        if (!loadingMore && !loading && !refreshing && page.nextCursor != null && screen.libraryId != null) {
+            loadingMore = true
+            moreTick++
+        }
+    }
+    return ServerLibraryBrowserState(
+        libraries = libraries,
+        items = page.items,
+        live = live,
+        loading = loading && page.items.isEmpty() && libraries.isEmpty(),
+        refreshing = refreshing || (loading && (page.items.isNotEmpty() || libraries.isNotEmpty())),
+        loadingMore = loadingMore,
+        error = error,
+        hasMore = page.nextCursor != null,
+        query = query,
+        setQuery = { query = it },
+        loadMore = loadMore,
+        retry = { reload++ },
+        actions = actions,
+    )
+}
+
+class LibraryActionRunner(
+    val busy: Boolean,
+    val error: String?,
+    val note: String?,
+    /** Bumps after a solo play starts, so the sheet can close. */
+    val playedToken: Int,
+    val play: (libraryId: String, item: ServerLibraryItem) -> Unit,
+    val add: (libraryId: String, item: ServerLibraryItem) -> Unit,
+    val queueNext: (libraryId: String, item: ServerLibraryItem) -> Unit,
+    val cancel: () -> Unit,
+)
+
+@Composable
+fun rememberLibraryActionRunner(container: AppContainer, actions: ServerLibraryActions): LibraryActionRunner {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var playedToken by remember { mutableIntStateOf(0) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val cancel = {
+        job?.cancel()
+        job = null
+        busy = false
+        error = null
+        note = null
+    }
+    fun run(block: suspend () -> Unit) {
+        if (busy) return
+        error = null
+        note = null
+        busy = true
+        job = scope.launch {
+            block()
+            job = null
+        }
+    }
+    return LibraryActionRunner(
+        busy = busy,
+        error = error,
+        note = note,
+        playedToken = playedToken,
+        play = { libraryId, item ->
+            run {
+                when (val result = actions.play(libraryId, item.id)) {
+                    is LibraryActionResult.Ready -> {
+                        container.playlist.playServerLibraryFile(item.title, result.name, result.relayId, result.sizeBytes)
+                        busy = false
+                        note = null
+                        playedToken++
+                    }
+                    is LibraryActionResult.Failed -> {
+                        busy = false
+                        error = result.message
+                    }
+                    LibraryActionResult.Added -> busy = false
+                }
+            }
+        },
+        add = { libraryId, item ->
+            run {
+                when (val result = actions.addToPlaylist(libraryId, item.id)) {
+                    LibraryActionResult.Added -> {
+                        busy = false
+                        note = SERVER_LIBRARY_ADDED
+                        container.sync.postLocal(SERVER_LIBRARY_ADDED)
+                    }
+                    is LibraryActionResult.Failed -> {
+                        busy = false
+                        error = result.message
+                    }
+                    is LibraryActionResult.Ready -> busy = false
+                }
+            }
+        },
+        queueNext = { libraryId, item ->
+            run {
+                when (val result = actions.addToPlaylist(libraryId, item.id)) {
+                    LibraryActionResult.Added -> {
+                        busy = false
+                        note = SERVER_LIBRARY_ADDED
+                        container.sync.postLocal(SERVER_LIBRARY_ADDED)
+                    }
+                    is LibraryActionResult.Failed -> {
+                        busy = false
+                        error = result.message
+                    }
+                    is LibraryActionResult.Ready -> busy = false
+                }
+            }
+        },
+        cancel = cancel,
+    )
+}

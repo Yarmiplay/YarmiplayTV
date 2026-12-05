@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.media.MediaItem
 
 sealed interface Screen {
@@ -59,6 +60,11 @@ sealed interface Screen {
         val libraryName: String = "Libraries",
         val parentId: String? = null,
         val searchable: Boolean = false,
+        /** Poster grid for Anime and Channels. [ServerLibraryStyle.LIST] is the text list. */
+        val style: ServerLibraryStyle = ServerLibraryStyle.LIST,
+        /** Shown on a series page when the server sent them. */
+        val overview: String? = null,
+        val year: Int? = null,
     ) : Screen {
         override val key = "server-libraries/${libraryId.orEmpty()}/${parentId.orEmpty()}"
     }

@@ -19,9 +19,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalContentColor
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.ui.browse.BrowseScreen
 import com.yarmiplaytv.ui.browse.ItemActionsDialog
 import com.yarmiplaytv.ui.browse.SearchScreen
+import com.yarmiplaytv.ui.browse.TvServerLibrariesScreen
+import com.yarmiplaytv.ui.mobile.resolvedStyle
 import com.yarmiplaytv.ui.components.ToastHost
 import com.yarmiplaytv.ui.connect.DeviceAccessDialog
 import com.yarmiplaytv.ui.connect.SecurityPromptDialog
@@ -100,7 +103,11 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                     // Phones, tablets and desktop have a Library tab. TV keeps its libraries on Home.
                     is Screen.Library -> HomeScreen(container, nav)
                     is Screen.Search -> SearchScreen(container, nav, screen.initialQuery, screen.pickFor)
-                    is Screen.ServerLibraries -> SharedScreen { com.yarmiplaytv.ui.mobile.ServerLibrariesScreen(container, nav, screen) }
+                    is Screen.ServerLibraries -> if (screen.resolvedStyle() == ServerLibraryStyle.LIST) {
+                        SharedScreen { com.yarmiplaytv.ui.mobile.ServerLibrariesScreen(container, nav, screen) }
+                    } else {
+                        TvServerLibrariesScreen(container, nav, screen)
+                    }
                 }
             }
             if (screen != Screen.Player) {

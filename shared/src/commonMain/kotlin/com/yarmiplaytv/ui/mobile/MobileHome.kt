@@ -15,7 +15,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +55,12 @@ import com.yarmiplaytv.ui.shared.ServerRecent
 import com.yarmiplaytv.ui.shared.recentByServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.shared.HomeLibraryCard
+import com.yarmiplaytv.ui.shared.HomeLibraryIcon
 import com.yarmiplaytv.ui.shared.homeCards
+import com.yarmiplaytv.ui.shared.homeLibraryCards
+import com.yarmiplaytv.ui.shared.openGhostLibrary
+import com.yarmiplaytv.ui.shared.rememberGhostLibraries
 import kotlinx.coroutines.flow.map
 
 @Composable
@@ -70,8 +78,9 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
     val folders by container.local.folders.collectAsStateWithLifecycle()
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
+    val ghostLibraries = rememberGhostLibraries(container)
 
-    // Libraries live on the Library tab here. Desktop home keeps a short preview of each one.
+    // Jellyfin libraries stay on the Library tab. Anime and Channels are the only library posters on this Home.
     LaunchedEffect(source) {
         val s = source ?: run { recent = emptyList(); serverRecents = emptyList(); return@LaunchedEffect }
         if (s is CompositeMediaSource) {
@@ -111,10 +120,14 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
         item { WhatsNewCard(container, nav, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) }
         item {
             CardGrid(multiColumn = kind != DeviceKind.PHONE, modifier = Modifier.padding(horizontal = 16.dp)) {
-                homeCards(container, nav, tv = false).forEach { card ->
+                homeCards(container, nav, tv = false, showServerLibraryTile = ghostLibraries.showTile).forEach { card ->
                     StatusCard(card.icon, card.title, card.detail, card.dot, card.onClick, Modifier.fillMaxWidth().testTag(card.kind.tag))
                 }
             }
+        }
+        val libraryCards = homeLibraryCards(emptyList(), source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
+        if (libraryCards.isNotEmpty()) {
+            item { HomeLibraryPosterRow(libraryCards, if (kind.isLarge) 200.dp else 168.dp) }
         }
         if (recent.isNotEmpty()) {
             item { RecentRow(container, nav, "Continue watching & recently added", recent, source, cardWidth, wrap = kind == DeviceKind.DESKTOP) }
@@ -180,6 +193,32 @@ fun RecentRow(
                     subtitleLines = Int.MAX_VALUE,
                 )
             }
+        }
+    }
+}
+
+/** Anime and Channels on phone and desktop Home. A TV puts the Jellyfin libraries in the same row. */
+@Composable
+fun HomeLibraryPosterRow(cards: List<HomeLibraryCard>, cardWidth: Dp) {
+    SectionHeader("Libraries")
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("home_libraries")) {
+        items(cards, key = { it.key }) { card ->
+            PosterTile(
+                title = card.title,
+                subtitle = card.subtitle,
+                imageUrl = card.imageUrl,
+                aspectRatio = 16f / 9f,
+                placeholder = when (card.icon) {
+                    HomeLibraryIcon.TV, HomeLibraryIcon.ANIME -> Icons.Filled.Tv
+                    HomeLibraryIcon.MOVIE -> Icons.Filled.Movie
+                    HomeLibraryIcon.CHANNEL -> Icons.Filled.PlayArrow
+                    HomeLibraryIcon.FOLDER -> Icons.Filled.Folder
+                },
+                onClick = card.onClick,
+                modifier = Modifier.width(cardWidth).testTag("home_library_${card.key}"),
+                titleLines = Int.MAX_VALUE,
+                subtitleLines = Int.MAX_VALUE,
+            )
         }
     }
 }

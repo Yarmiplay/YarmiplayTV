@@ -237,7 +237,7 @@ internal fun AppScreen(container: AppContainer, nav: Navigator, screen: Screen, 
         is Screen.Browse -> MobileBrowseScreen(container, nav, screen.item, kind)
         is Screen.Library -> MobileLibraryScreen(container, nav, screen.libraryKey, kind)
         is Screen.Search -> MobileSearchScreen(container, nav, screen.initialQuery, screen.pickFor, kind)
-        is Screen.ServerLibraries -> ServerLibrariesScreen(container, nav, screen)
+        is Screen.ServerLibraries -> ServerLibrariesScreen(container, nav, screen, kind)
         Screen.Player -> Unit
     }
 }

@@ -57,10 +57,22 @@ No `parent` lists the top of the library. A folder's `id` is the `parent` of the
 `kind` is `folder` or `video`. Other kinds are skipped. `subtitle`, `image_url`, `duration_seconds`,
 and `next_cursor` are optional.
 
-An `image_url` is loaded only when it is `http` or `https` on the same scheme, host, and port as the
-session. Any other URL is ignored, so the app does not contact a different host. The image request
-does not include the session token. If the server requires the token for images, the row is shown
-without an image.
+An image is loaded only when it is `http` or `https` on the same scheme, host, and port as the
+session. Any other URL is ignored, so the app does not contact a different host. `image` is a
+same-host path such as `/yarmiplay/libraries/<library>/images/<imageId>`. `image_url` is still
+accepted. The image request sends the session token when the URL is on that host. The picture is
+shown without it when the token is not sent. The app does not contact MyAnimeList or Twitch.
+
+These fields are optional. An older server that omits them still lists the library as text.
+
+On an Anime series: `mal_status` (`watching`, `completed`, `on_hold`, `dropped`, `plan_to_watch`),
+`mal_episodes_watched`, `mal_score` (0–10, and 0 is unset), `episode_count`, `overview`, `year`.
+The server's order is kept. Series with `mal_status` of `watching` are also shown in Continue
+watching. On an episode: `episode_number`, `played` (a Watched badge when true).
+
+On a channel: `live`, `live_title`, `live_game`, `live_image` (same-host only). Live channels are
+also listed from `GET /yarmiplay/libraries/channels/live`, which returns the same item shape.
+A missing route hides that row and leaves the channel grid.
 
 `POST /yarmiplay/libraries/{library}/items/{id}/request`
 

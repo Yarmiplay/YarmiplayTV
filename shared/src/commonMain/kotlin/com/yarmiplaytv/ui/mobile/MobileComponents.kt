@@ -128,28 +128,48 @@ fun PosterTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    /** LIVE uses the warning colour. Other badges sit on the scrim, like Watched. */
+    badgeLive: Boolean = false,
+    chip: String? = null,
+    /** Channel avatars are round. Posters stay a rounded rectangle. */
+    circular: Boolean = false,
     /** At most this many lines of the title and of the subtitle; the rest is cut off with an ellipsis. */
     titleLines: Int = 2,
     subtitleLines: Int = 1,
 ) {
+    val shape = if (circular) CircleShape else RoundedCornerShape(12.dp)
     Column(modifier.clickable(onClick = onClick)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(aspectRatio).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(placeholder, contentDescription = null, tint = AppColors.TextDim, modifier = Modifier.size(36.dp))
-            if (imageUrl != null) {
-                AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
+            Box(
+                Modifier.fillMaxSize().clip(shape).background(AppColors.SurfaceHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(placeholder, contentDescription = null, tint = AppColors.TextDim, modifier = Modifier.size(36.dp))
+                if (imageUrl != null) {
+                    AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+            // Drawn outside the clip so a round avatar does not cut the badge off.
+            if (chip != null) {
+                Text(
+                    chip,
+                    color = AppColors.Accent,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.Scrim).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
             }
             if (badge != null) {
                 Text(
                     badge,
+                    color = if (badgeLive) Color.White else AppColors.Text,
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.Scrim).padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(if (badgeLive) AppColors.Error else AppColors.Scrim).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
-        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(title, color = AppColors.Text, style = MaterialTheme.typography.bodyMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         if (!subtitle.isNullOrBlank()) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
         }
