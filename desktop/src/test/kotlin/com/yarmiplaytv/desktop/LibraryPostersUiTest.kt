@@ -166,11 +166,17 @@ class LibraryPostersUiTest {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.shot(name: String) {
-        val file = File("/opt/cursor/artifacts", "$name.png")
-        file.parentFile.mkdirs()
         val roots = onAllNodes(isRoot())
         val top = roots[roots.fetchSemanticsNodes().lastIndex]
-        ImageIO.write(top.captureToImage().toAwtImage(), "png", file)
+        val image = top.captureToImage().toAwtImage()
+        // The artifact directory exists on the agent machine. CI runners do not have it, and a failed
+        // write must not fail the test.
+        for (dir in listOf(File("build/library-poster-shots"), File("/opt/cursor/artifacts"))) {
+            runCatching {
+                dir.mkdirs()
+                ImageIO.write(image, "png", File(dir, "$name.png"))
+            }
+        }
     }
 }
 
