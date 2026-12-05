@@ -350,6 +350,19 @@
             Subtitle languages, in order
             <input value={s.playback.subtitleLanguages} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, subtitleLanguages: (e.target as HTMLInputElement).value } }))} />
           </label>
+          <label data-testid="subtitle_override">
+            ASS override
+            <select
+              value={s.playback.subtitleOverride}
+              onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, subtitleOverride: (e.target as HTMLSelectElement).value as typeof x.playback.subtitleOverride } }))}
+            >
+              <option value="off">Off</option>
+              <option value="position">Position</option>
+              <option value="style">Style</option>
+              <option value="both">Position and style</option>
+            </select>
+            <span class="dim small">In the player's Subtitles menu too. Off keeps an ASS or SSA file's position and style.</span>
+          </label>
           <h3>Online subtitles</h3>
           <label class="switch" data-testid="toggle_online_subtitles">
             <input type="checkbox" checked={s.playback.onlineSubtitlesSearch} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, onlineSubtitlesSearch: (e.target as HTMLInputElement).checked } }))} />

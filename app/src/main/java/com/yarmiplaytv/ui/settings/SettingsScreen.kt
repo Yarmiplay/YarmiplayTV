@@ -511,7 +511,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                 }
                 TvTextField(subtitles, { subtitles = it }, "Preferred subtitle languages (restart to apply)", placeholder = "eng,en")
                 ValueRow(
-                    "Override ASS/SSA styles",
+                    "ASS override",
                     when (pb.subtitleOverride) {
                         SubtitleStyleOverride.OFF -> "Off"
                         SubtitleStyleOverride.POSITION -> "Position"
@@ -524,7 +524,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                         savePlayback(pb.copy(subtitleOverride = order[(index + 1) % order.size]))
                     },
                     Modifier.testTag("subtitle_override"),
-                    subtitle = "ASS override. Off keeps the file's position and style.",
+                    subtitle = "In the player's Subtitles menu too. Off keeps the file's position and style.",
                 )
                 ToggleRow(
                     "Online subtitles search",

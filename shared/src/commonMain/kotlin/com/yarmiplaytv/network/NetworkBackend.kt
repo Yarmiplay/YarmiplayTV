@@ -39,7 +39,19 @@ interface NetworkBackend {
      * `http://127.0.0.1:<port>/t/<token>/<file name>`. Replaces the file published before it, and only then
      * runs that file's [release] (the remote connection has to stay open while the player is reading).
      */
-    fun publish(fileName: String, size: Long, reader: RemoteReader, release: () -> Unit = {}): String
+    fun publish(
+        fileName: String,
+        size: Long,
+        reader: RemoteReader,
+        sidecars: List<NamedBytes> = emptyList(),
+        release: () -> Unit = {},
+    ): String
+
+    /**
+     * Localhost address of a subtitle passed to the latest [publish], or null when this backend keeps
+     * subtitles somewhere else. The address has no username or password in it.
+     */
+    fun publishedSidecarUrl(name: String): String? = null
 
     /** Drops the file [publish] is serving, and closes its remote connection. */
     fun releasePublished()

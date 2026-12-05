@@ -55,11 +55,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.playback.PlaybackAction
 import com.yarmiplaytv.player.Chapter
+import com.yarmiplaytv.player.SubtitleStyleOverride
 import com.yarmiplaytv.player.TrackType
 import com.yarmiplaytv.ui.player.formatClock
 import com.yarmiplaytv.ui.theme.AppColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -211,12 +213,44 @@ private fun CycleRow(
     onReset: () -> Unit,
     cycleDescription: String,
     resetDescription: String,
+    modifier: Modifier = Modifier,
 ) {
-    AdjustRow { enter ->
+    AdjustRow(modifier) { enter ->
         AdjustmentLabel(title, hint, Modifier.weight(1f))
         AdjustIcon(Icons.Filled.RestartAlt, resetDescription, onReset, enter)
         AdjustIcon(Icons.Filled.Autorenew, cycleDescription, onCycle)
     }
+}
+
+/** ASS override, in the player's Subtitles menu. Off unless the user turns it on. */
+@Composable
+fun AssOverrideControls(container: AppContainer, modifier: Modifier = Modifier) {
+    val settings by container.settings.collectAsStateWithLifecycle()
+    val current = settings.playback.subtitleOverride
+    val label = when (current) {
+        SubtitleStyleOverride.OFF -> "Off"
+        SubtitleStyleOverride.POSITION -> "Position"
+        SubtitleStyleOverride.STYLE -> "Style"
+        SubtitleStyleOverride.BOTH -> "Position and style"
+    }
+    fun save(next: SubtitleStyleOverride) {
+        container.scope.launch {
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(subtitleOverride = next))
+        }
+    }
+    CycleRow(
+        title = "ASS override",
+        hint = label,
+        onCycle = {
+            val order = SubtitleStyleOverride.entries
+            val index = order.indexOf(current).let { if (it < 0) 0 else it }
+            save(order[(index + 1) % order.size])
+        },
+        onReset = { save(SubtitleStyleOverride.OFF) },
+        cycleDescription = "ASS override, $label",
+        resetDescription = "ASS override off",
+        modifier = modifier.testTag("player_ass_override"),
+    )
 }
 
 /**

@@ -942,7 +942,7 @@ private fun PlaybackSettings(container: AppContainer) {
         Modifier.testTag("subtitle_languages"),
     )
     ValueSetting(
-        "Override ASS/SSA styles",
+        "ASS override",
         when (pb.subtitleOverride) {
             SubtitleStyleOverride.OFF -> "Off"
             SubtitleStyleOverride.POSITION -> "Position"
@@ -950,7 +950,7 @@ private fun PlaybackSettings(container: AppContainer) {
             SubtitleStyleOverride.BOTH -> "Position and style"
         },
         Modifier.testTag("subtitle_override"),
-        subtitle = "ASS override. Off keeps the file's position and style. Position, style, or both use your playback settings on ASS and SSA subtitles.",
+        subtitle = "In the player's Subtitles menu and here. Off keeps the file's position and style. Position, style, or both use your playback settings on ASS and SSA subtitles.",
     ) {
         val order = SubtitleStyleOverride.entries
         val index = order.indexOf(pb.subtitleOverride).let { if (it < 0) 0 else it }

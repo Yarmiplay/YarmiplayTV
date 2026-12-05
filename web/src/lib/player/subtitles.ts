@@ -1,5 +1,6 @@
 import JASSUB from "jassub";
 import { PgsRenderer } from "libpgs";
+import type { AssOverride } from "../data/settings";
 import type { Attachment, StreamInfo, TimedPacket } from "./demuxer";
 
 /** Text subtitle codecs drawn with libass; PGS (Blu-ray pictures) go to PgsLayer. */
@@ -64,12 +65,81 @@ export function externalScript(text: string): string {
   return `${PLAIN_HEADER}${lines.join("\n")}\n`;
 }
 
+/**
+ * ASS/SSA position and style, like Kodi's "Override ASS/SSA subtitle styles". Off leaves the script alone.
+ * SRT converted into ASS is not passed here: those tags are the file's own italics and bold.
+ */
+export function applyAssOverride(script: string, mode: AssOverride): string {
+  if (mode === "off") return script;
+  const lines = script.split("\n").map((line) => (line.startsWith("Style:") ? rewriteAssStyle(line, mode) : line));
+  return stripAssTags(lines.join("\n"), mode);
+}
+
+/** One Matroska ASS packet: margins and inline tags follow [mode]; the read order and style name stay. */
+export function applyAssChunk(chunk: string, mode: AssOverride): string {
+  if (mode === "off") return chunk;
+  const parts = chunk.split(",");
+  if (parts.length < 9) return stripAssTags(chunk, mode);
+  if (mode === "position" || mode === "both") {
+    parts[4] = "0";
+    parts[5] = "0";
+    parts[6] = "0";
+  }
+  const text = stripAssTags(parts.slice(8).join(","), mode);
+  return [...parts.slice(0, 8), text].join(",");
+}
+
+function rewriteAssStyle(line: string, mode: AssOverride): string {
+  const fields = line.slice("Style:".length).split(",");
+  if (fields.length < 23) return line;
+  if (mode === "style" || mode === "both") {
+    fields[1] = "Liberation Sans";
+    fields[2] = "64";
+    fields[3] = "&H00FFFFFF";
+    fields[4] = "&H000000FF";
+    fields[5] = "&H00000000";
+    fields[6] = "&H80000000";
+    fields[7] = "0";
+    fields[8] = "0";
+    fields[9] = "0";
+    fields[10] = "0";
+    fields[15] = "1";
+    fields[16] = "3";
+    fields[17] = "1";
+  }
+  if (mode === "position" || mode === "both") {
+    fields[18] = "2";
+    fields[19] = "60";
+    fields[20] = "60";
+    fields[21] = "50";
+  }
+  return `Style:${fields.join(",")}`;
+}
+
+function stripAssTags(text: string, mode: AssOverride): string {
+  return text.replace(/\{[^}]*\}/g, (block) => {
+    let body = block.slice(1, -1);
+    if (mode === "style" || mode === "both") {
+      body = body.replace(/\\(?:fn|fs|fsp|fscx|fscy|fe|bord|xbord|ybord|shad|xshad|yshad|blur|be|alpha)[^\\}]*/gi, "");
+      body = body.replace(/\\[1-4]?c(?:&H[0-9A-Fa-f]+)?&?/gi, "");
+      body = body.replace(/\\[1-4]?a&H[0-9A-Fa-f]+&?/gi, "");
+      body = body.replace(/\\(?:b|i|u|s)\d*/gi, "");
+    }
+    if (mode === "position" || mode === "both") {
+      body = body.replace(/\\(?:pos|move|org|fr[xyz]|fad|fade)\([^)]*\)/gi, "");
+      body = body.replace(/\\an?\d+/gi, "");
+    }
+    if (body.replace(/[\\\s]/g, "") === "") return "";
+    return `{${body}}`;
+  });
+}
+
 /** A whole subtitle file drawn with libass, with no demuxer stream of its own. */
 export class ScriptSubtitles {
   private readonly jassub: JASSUB;
 
-  constructor(canvas: HTMLCanvasElement, script: string) {
-    this.jassub = new JASSUB({ canvas, subContent: script, queryFonts: "local" });
+  constructor(canvas: HTMLCanvasElement, script: string, override: AssOverride = "off") {
+    this.jassub = new JASSUB({ canvas, subContent: applyAssOverride(script, override), queryFonts: "local" });
   }
 
   ready(): Promise<void> {
@@ -93,6 +163,7 @@ export class ScriptSubtitles {
 export class SubtitleLayer {
   private readonly jassub: JASSUB;
   private readonly styled: boolean;
+  private readonly override: AssOverride;
   /** Events already given to libass, by start and text, so a seek back doesn't add them twice. */
   private readonly seen = new Set<string>();
   private order = 0;
@@ -102,9 +173,12 @@ export class SubtitleLayer {
     readonly stream: StreamInfo,
     header: Uint8Array | null,
     fonts: Attachment[],
+    override: AssOverride = "off",
   ) {
     this.styled = stream.codec === "ass" || stream.codec === "ssa";
-    const script = this.styled && header ? utf8.decode(header) : PLAIN_HEADER;
+    this.override = this.styled ? override : "off";
+    const raw = this.styled && header ? utf8.decode(header) : PLAIN_HEADER;
+    const script = applyAssOverride(raw, this.override);
     const fontFiles = fonts.filter((f) => /\.(ttf|otf|ttc|woff2?)$/i.test(f.name) || /font/i.test(f.mimeType));
     this.jassub = new JASSUB({
       canvas,
@@ -128,7 +202,7 @@ export class SubtitleLayer {
     if (this.seen.has(key)) return;
     this.seen.add(key);
     // Matroska ASS packets are "ReadOrder,Layer,Style,Name,MarginL,MarginR,MarginV,Effect,Text"; others are text.
-    const chunk = this.styled ? text : `${this.order++},0,Default,,0,0,0,,${plainToAss(text)}`;
+    const chunk = this.styled ? applyAssChunk(text, this.override) : `${this.order++},0,Default,,0,0,0,,${plainToAss(text)}`;
     this.jassub.renderer.processChunk(chunk, startMs, durationMs);
   }
 

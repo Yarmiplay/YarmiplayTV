@@ -47,6 +47,11 @@ class FtpStreamTest {
         assertEquals(FtpListEntry("movie.en.hi.srt", false, 20), selinux)
         val link = FtpClient.parseListLine("lrwxrwxrwx 1 owner group 11 Dec  2 18:00 movie.ssa -> /other/movie.ssa")
         assertEquals(FtpListEntry("movie.ssa", false, 11), link)
+        val spaced = FtpClient.parseListLine("01-02-23  03:04 PM             20 [Local] Amrum.ass")
+        assertEquals(FtpListEntry("[Local] Amrum.ass", false, 20), spaced)
+        val mlsd = FtpClient.parseListLine("type=file;size=42;modify=20261205134200; [Local] Amrum 2025.srt")
+        assertEquals(FtpListEntry("[Local] Amrum 2025.srt", false, 42), mlsd)
+        assertEquals(null, FtpClient.parseListLine("type=cdir; [Local]"))
     }
 
     @Test
@@ -222,6 +227,107 @@ class FtpStreamTest {
             opened.use { remote ->
                 assertEquals(setOf("movie.en.hi.srt", "movie.eng.forced.ssa"), remote.sidecars.map { it.name }.toSet())
             }
+        }
+    }
+
+    @Test
+    fun anFtpVideoWithSpacesServesSrtAndAssOnLocalhost() {
+        val video = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.mkv"
+        val srtName = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.srt"
+        val assName = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.ass"
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nHi\n".toByteArray()
+        val ass = "[Script Info]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello\n".toByteArray()
+        val server = MiniFtp(mapOf(video to "0123456789".toByteArray(), srtName to srt, assName to ass), rejectSize = true)
+        server.use {
+            val backend = JvmNetworkBackend(File("."))
+            val place = NetworkLocation(
+                id = "share",
+                protocol = NetworkLocations.FTP,
+                host = it.host,
+                port = it.port,
+                username = "guest",
+                password = "secret",
+                name = "Films",
+            )
+            val opened = runBlocking { backend.open(place, video) }
+            val url = backend.publish(video, opened.size, opened.reader, opened.sidecars) { opened.close() }
+            assertTrue(url.startsWith("http://127.0.0.1:"))
+            assertEquals(setOf(srtName, assName), opened.sidecars.map { named -> named.name }.toSet())
+            val srtUrl = backend.publishedSidecarUrl(srtName)
+            val assUrl = backend.publishedSidecarUrl(assName)
+            assertTrue(srtUrl!!.startsWith("http://127.0.0.1:") && srtUrl.contains("/s/"))
+            assertTrue(assUrl!!.contains("/s/"))
+            assertFalse(srtUrl.contains("secret"))
+            assertFalse(srtUrl.contains("ftp://"))
+            assertTrue(http(srtUrl, null).contains("Hi"))
+            assertTrue(http(assUrl, null).contains("Hello"))
+            backend.releasePublished()
+        }
+    }
+
+    @Test
+    fun pyftpdlibListsBracketedSubtitlesBesideTheVideo() {
+        val python = listOf("python3", "python").firstOrNull { cmd ->
+            runCatching {
+                ProcessBuilder(cmd, "-c", "import pyftpdlib").redirectErrorStream(true).start().waitFor() == 0
+            }.getOrDefault(false)
+        }
+        org.junit.Assume.assumeTrue("pyftpdlib is not installed", python != null)
+        val root = java.nio.file.Files.createTempDirectory("yarmiplay-ftp").toFile()
+        val video = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.mkv"
+        val srtName = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.en.srt"
+        val assName = "[Local] Amrum 2025 1080p BluRay x264 Dual-TURKO.ass"
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nFrom ftp\n".toByteArray()
+        File(root, video).writeBytes(byteArrayOf(0, 1, 2, 3))
+        File(root, srtName).writeBytes(srt)
+        File(root, assName).writeBytes("[Script Info]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Ass line\n".toByteArray())
+        val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val script = File(root, "serve.py")
+        script.writeText(
+            """
+            import sys
+            from pyftpdlib.authorizers import DummyAuthorizer
+            from pyftpdlib.handlers import FTPHandler
+            from pyftpdlib.servers import FTPServer
+            auth = DummyAuthorizer()
+            auth.add_user("guest", "secret", sys.argv[1], perm="elr")
+            handler = FTPHandler
+            handler.authorizer = auth
+            FTPServer(("127.0.0.1", int(sys.argv[2])), handler).serve_forever()
+            """.trimIndent(),
+        )
+        val process = ProcessBuilder(python, script.absolutePath, root.absolutePath, port.toString())
+            .redirectErrorStream(true)
+            .start()
+        try {
+            val up = java.util.concurrent.atomic.AtomicBoolean(false)
+            repeat(50) {
+                if (up.get()) return@repeat
+                runCatching {
+                    Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 200) }
+                    up.set(true)
+                }
+                if (!up.get()) Thread.sleep(100)
+            }
+            assertTrue("pyftpdlib did not accept a connection", up.get())
+            val backend = JvmNetworkBackend(File("."))
+            val place = NetworkLocation(
+                id = "pyftp",
+                protocol = NetworkLocations.FTP,
+                host = "127.0.0.1",
+                port = port,
+                username = "guest",
+                password = "secret",
+                name = "Films",
+            )
+            val opened = runBlocking { backend.open(place, video) }
+            opened.use { remote ->
+                assertEquals(setOf(srtName, assName), remote.sidecars.map { it.name }.toSet())
+                assertTrue(String(remote.sidecars.first { it.name == srtName }.bytes).contains("From ftp"))
+            }
+        } finally {
+            process.destroyForcibly()
+            root.deleteRecursively()
         }
     }
 

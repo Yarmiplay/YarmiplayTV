@@ -1,5 +1,6 @@
 package com.yarmiplaytv.network
 
+import com.yarmiplaytv.Logger
 import com.yarmiplaytv.media.subtitleSiblings
 import java.io.File
 
@@ -28,13 +29,14 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                     throw it
                 }
                 val file = entries.firstOrNull { !it.directory && it.name == name }
+                    ?: entries.firstOrNull { !it.directory && it.name.equals(name, ignoreCase = true) }
                     ?: run { client.close(); throw java.io.IOException("That file isn't there") }
                 val files = entries.filter { !it.directory }.map { it.name to it.size }
                 // Download sidecars before the video transfer exists. One data connection at a time.
                 val sidecars = sidecarBytes(files, name) { sidecar, listed ->
                     client.readFully(join(directory, sidecar), MAX_SUBTITLE, listed)
                 }
-                val reader = client.reader(path, file.size)
+                val reader = client.reader(join(directory, file.name), file.size)
                 OpenedRemote(file.size, reader, sidecars) {
                     (reader as? java.io.Closeable)?.close()
                     client.close()
@@ -47,6 +49,7 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
                     throw it
                 }
                 val file = entries.firstOrNull { !it.directory && it.name == name }
+                    ?: entries.firstOrNull { !it.directory && it.name.equals(name, ignoreCase = true) }
                     ?: run { files.close(); throw java.io.IOException("That file isn't there") }
                 val listed = entries.filter { !it.directory }.map { it.name to it.size }
                 val sidecars = sidecarBytes(listed, name) { sidecar, _ ->
@@ -62,8 +65,15 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
         }
     }
 
-    override fun publish(fileName: String, size: Long, reader: RemoteReader, release: () -> Unit): String =
-        stream.publish(fileName, size, reader, release)
+    override fun publish(
+        fileName: String,
+        size: Long,
+        reader: RemoteReader,
+        sidecars: List<NamedBytes>,
+        release: () -> Unit,
+    ): String = stream.publish(fileName, size, reader, sidecars, release)
+
+    override fun publishedSidecarUrl(name: String): String? = stream.sidecarUrl(name)
 
     override fun releasePublished() = stream.release()
 
@@ -100,11 +110,14 @@ internal class JvmNetworkBackend(@Suppress("UNUSED_PARAMETER") cacheDir: File) :
         val matching = indexes + bitmaps
         return matching.mapNotNull { name ->
             val listed = files.firstOrNull { it.first == name }?.second ?: -1L
-            runCatching { NamedBytes(name, read(name, listed)) }.getOrNull()
+            runCatching { NamedBytes(name, read(name, listed)) }
+                .onFailure { Logger.w(TAG, "Couldn't read subtitle $name", it) }
+                .getOrNull()
         }
     }
 
     private companion object {
+        const val TAG = "NetworkBackend"
         const val MAX_SUBTITLE = 8L * 1024 * 1024
     }
 }

@@ -322,7 +322,9 @@ class PlaylistController(
                 if (p.fromRoom && autoReady && sync.isActive) sync.setReady(true)
                 // Sidecars remembered before the file opened (FTP, a dropped file) are added on this event.
                 // The wait in attachSidecars covers anything discovered after the file is already open.
-                if (queuedSubs.isNotEmpty()) flushSubs()
+                // The file-loaded flag can still be posted when this event is already running. The event itself
+                // means mpv has the file, so the sidecars are added now instead of being put back on the queue.
+                if (queuedSubs.isNotEmpty()) flushSubs(fileIsOpen = true)
                 val isAudio = FileNames.isAudio(p.media.fileName)
                 val isEpisodeSwitch = previousMedia != null && (
                     previousMedia?.episode != null ||
@@ -656,14 +658,14 @@ class PlaylistController(
         (beside + remote).filter { it.url !in already }
     }
 
-    private fun flushSubs() {
+    private fun flushSubs(fileIsOpen: Boolean = player.isFileLoaded) {
         val batch = synchronized(queuedSubs) {
             val copy = queuedSubs.toList()
             queuedSubs.clear()
             copy
         }
         if (batch.isEmpty()) return
-        if (!player.isFileLoaded) {
+        if (!fileIsOpen) {
             synchronized(queuedSubs) { queuedSubs.addAll(0, batch) }
             return
         }

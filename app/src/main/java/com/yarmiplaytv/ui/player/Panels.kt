@@ -98,6 +98,7 @@ import com.yarmiplaytv.ui.chat.formatChatTimestamp
 import com.yarmiplaytv.ui.chat.seekToChatTimestamp
 import com.yarmiplaytv.ui.mobile.AudioAdjustments
 import com.yarmiplaytv.ui.mobile.collectStateWithoutClock
+import com.yarmiplaytv.ui.mobile.AssOverrideControls
 import com.yarmiplaytv.ui.mobile.SubtitleAdjustments
 import com.yarmiplaytv.ui.mobile.SubtitleSizeControls
 import com.yarmiplaytv.ui.mobile.SubtitleTimingControls
@@ -570,6 +571,7 @@ internal fun TracksPanel(container: AppContainer, type: TrackType, focus: FocusR
         if (type == TrackType.SUBTITLE) {
             SubtitleSizeControls(container)
             SubtitleTimingControls(container)
+            AssOverrideControls(container)
         } else {
             // No selected track to land on (an empty list): the timing row is the panel's first control.
             AudioAdjustments(container, initialFocus = if (list.none { it.selected }) focus else null)

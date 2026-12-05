@@ -71,6 +71,32 @@ class StorageAccessTest {
         assertEquals(listOf("Clip 1.mp4", "Clip 2.mp4"), found.map { it.name })
     }
 
+    @Test
+    fun `a document id is decoded before the parent folder is taken`() {
+        assertEquals("ABCD-1234:Movies", safParentDocumentId("ABCD-1234:Movies/Show.mkv", "ABCD-1234:"))
+        assertEquals("ABCD-1234:Movies", safParentDocumentId("ABCD-1234:Movies%2FShow.mkv", "ABCD-1234:"))
+        assertEquals("primary:", safParentDocumentId("primary:Show.mkv", "primary:"))
+        assertEquals("Show.mkv", safFileName(null, "ABCD-1234:Movies/Show.mkv"))
+        assertEquals("Show.mkv", safFileName("ABCD-1234:Movies%2FShow.mkv", "ABCD-1234:Movies%2FShow.mkv"))
+        assertEquals("Show.mkv", safFileName("Show.mkv", "ABCD-1234:Movies/Show.mkv"))
+    }
+
+    @Test
+    fun `siblings are listed from the folder that holds the video`() {
+        val tree = mapOf(
+            "primary:" to listOf(dir("primary:Movies", "Movies")),
+            "primary:Movies" to listOf(
+                file("video", "[Local] Amrum 2025.mkv", "video/x-matroska"),
+                file("srt", "[Local] Amrum 2025.srt", "application/x-subrip"),
+                file("ass", "[Local] Amrum 2025.ass", "text/plain"),
+            ),
+        )
+        assertEquals("primary:Movies", safFolderContaining("primary:", "[Local] Amrum 2025.mkv") { tree[it].orEmpty() })
+        val folder = safFolderContaining("primary:", "[Local] Amrum 2025.mkv") { tree[it].orEmpty() }!!
+        val names = tree.getValue(folder).map { it.name }
+        assertEquals(listOf("[Local] Amrum 2025.srt", "[Local] Amrum 2025.ass"), subtitleSiblings("[Local] Amrum 2025.mkv", names))
+    }
+
     private fun dir(id: String, name: String) = SafEntry(id, name, SAF_DIRECTORY_MIME)
 
     private fun file(id: String, name: String, mime: String, size: Long = 0, modified: Long = 0) =
