@@ -123,6 +123,7 @@ class ServersUiTest {
             }
         }
 
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("server_$livingTag").fetchSemanticsNodes().isNotEmpty() }
         listOf(livingTag, officeTag, denTag).forEach { onNodeWithTag("server_$it").assertIsDisplayed() }
         screenshot("servers_phone")
         onNodeWithText("Living room").assertIsDisplayed()
