@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.libraries.LibraryActionResult
+import com.yarmiplaytv.libraries.LibraryProgress
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ADDED
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
 import com.yarmiplaytv.libraries.ServerLibrary
@@ -19,7 +20,9 @@ import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryClient
 import com.yarmiplaytv.libraries.ServerLibraryException
 import com.yarmiplaytv.libraries.ServerLibraryItem
+import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryPage
+import com.yarmiplaytv.libraries.ServerLibraryPrep
 import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.libraries.serverLibraryStyle
 import com.yarmiplaytv.ui.nav.Screen
@@ -164,58 +167,80 @@ class LibraryActionRunner(
     val busy: Boolean,
     val error: String?,
     val note: String?,
+    /** Set while [busy], so the sheet can say what the wait is for. */
+    val progress: LibraryProgress?,
     /** Bumps after a solo play starts, so the sheet can close. */
     val playedToken: Int,
     val play: (libraryId: String, item: ServerLibraryItem) -> Unit,
     val add: (libraryId: String, item: ServerLibraryItem) -> Unit,
     val queueNext: (libraryId: String, item: ServerLibraryItem) -> Unit,
+    /** Resolve a video before Play is pressed. Folders are ignored. Safe to call again. */
+    val warm: (libraryId: String, item: ServerLibraryItem) -> Unit,
     val cancel: () -> Unit,
 )
 
 @Composable
 fun rememberLibraryActionRunner(container: AppContainer, actions: ServerLibraryActions): LibraryActionRunner {
     val scope = rememberCoroutineScope()
+    val prep = remember(actions) { ServerLibraryPrep(actions, scope) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<LibraryProgress?>(null) }
     var playedToken by remember { mutableIntStateOf(0) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Dismissing the sheet stops the spinner. The resolve keeps running so the next Play can join it.
     val cancel = {
         job?.cancel()
         job = null
         busy = false
         error = null
         note = null
+        progress = null
     }
     fun run(block: suspend () -> Unit) {
         if (busy) return
         error = null
         note = null
+        progress = null
         busy = true
-        job = scope.launch {
-            block()
-            job = null
+        val holder = arrayOfNulls<kotlinx.coroutines.Job>(1)
+        val launched = scope.launch {
+            try {
+                block()
+            } finally {
+                if (job === holder[0]) job = null
+            }
         }
+        holder[0] = launched
+        job = launched
     }
     return LibraryActionRunner(
         busy = busy,
         error = error,
         note = note,
+        progress = progress,
         playedToken = playedToken,
         play = { libraryId, item ->
             run {
-                when (val result = actions.play(libraryId, item.id)) {
+                when (val result = prep.play(libraryId, item.id) { progress = it }) {
                     is LibraryActionResult.Ready -> {
                         container.playlist.playServerLibraryFile(item.title, result.name, result.relayId, result.sizeBytes)
+                        prep.forget(libraryId, item.id)
                         busy = false
+                        progress = null
                         note = null
                         playedToken++
                     }
                     is LibraryActionResult.Failed -> {
                         busy = false
+                        progress = null
                         error = result.message
                     }
-                    LibraryActionResult.Added -> busy = false
+                    LibraryActionResult.Added -> {
+                        busy = false
+                        progress = null
+                    }
                 }
             }
         },
@@ -250,6 +275,9 @@ fun rememberLibraryActionRunner(container: AppContainer, actions: ServerLibraryA
                     is LibraryActionResult.Ready -> busy = false
                 }
             }
+        },
+        warm = { libraryId, item ->
+            if (item.kind == ServerLibraryKind.VIDEO) prep.warm(libraryId, item.id)
         },
         cancel = cancel,
     )

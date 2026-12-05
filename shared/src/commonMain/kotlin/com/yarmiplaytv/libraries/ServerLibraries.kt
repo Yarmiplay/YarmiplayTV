@@ -8,9 +8,16 @@ import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.YarmiplaySession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,6 +30,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,6 +38,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
@@ -44,6 +53,24 @@ const val SERVER_LIBRARY_ERROR = "The server couldn't do that."
 
 /** Shown when a play request is still waiting after [ServerLibraryActions.soloTimeoutMs]. */
 const val SERVER_LIBRARY_TIMEOUT = "The server took too long. Try again."
+
+/** Shown while the play request itself is in flight. */
+const val SERVER_LIBRARY_FINDING = "Finding the video…"
+
+/** Shown while the server still has the ticket and has not reported a failure. */
+const val SERVER_LIBRARY_PREPARING = "Getting it ready…"
+
+/** Shown when a play attempt is retried without an error on screen. */
+const val SERVER_LIBRARY_STILL = "Still getting it ready…"
+
+/** Shown once a file or stream is named, while playback is handed to the player. */
+const val SERVER_LIBRARY_STARTING = "Starting playback…"
+
+/**
+ * What to show instead of a bare spinner. [fraction] is 0..1 when the server reports progress.
+ * [message] is the server's own short text when it sent one.
+ */
+data class LibraryProgress(val message: String, val fraction: Float? = null)
 
 /** Shown when the extension session is gone, so the request cannot be authenticated. */
 const val SERVER_LIBRARY_UNAVAILABLE = "The server isn't available."
@@ -140,13 +167,23 @@ enum class ServerLibraryMode(val wire: String) {
 
 enum class ServerLibraryState { PENDING, READY, FAILED }
 
-data class ServerLibraryFile(val name: String, val relayId: String)
+data class ServerLibraryFile(val name: String, val relayId: String, val sizeBytes: Long? = null)
 
 data class ServerLibraryStatus(
     val state: ServerLibraryState,
     val file: ServerLibraryFile? = null,
     val message: String? = null,
+    /** 0..1 when the server reports how far along a prepare is. */
+    val fraction: Float? = null,
+    /**
+     * The server named work in progress (`preparing`, a progress value, or a progress message).
+     * A bare `pending` from an older server leaves this false.
+     */
+    val working: Boolean = false,
 )
+
+/** `POST .../request` accepted the call. Older servers send only [ticket]. A cached file may already be [status]. */
+data class ServerLibraryAccepted(val ticket: String?, val status: ServerLibraryStatus? = null)
 
 sealed interface LibraryActionResult {
     data object Added : LibraryActionResult
@@ -163,7 +200,7 @@ class ServerLibraryException(message: String) : Exception(message)
 interface ServerLibraryApi {
     suspend fun libraries(): List<ServerLibrary>
     suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage
-    suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): String
+    suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): ServerLibraryAccepted
     suspend fun status(libraryId: String, ticket: String): ServerLibraryStatus
 
     /** Length of a relay file, from the same file endpoint playback already uses. */
@@ -173,20 +210,38 @@ interface ServerLibraryApi {
     suspend fun liveChannels(): ServerLibraryPage
 }
 
+/**
+ * Library API calls use their own dispatcher. Poster loads share [SharedHttp.base]'s dispatcher, and OkHttp only
+ * runs a few calls per host at once, so a series of uncached images was able to hold the play request in that queue.
+ * The connection pool stays the shared one, so a socket that browsing already opened is reused.
+ */
+private val libraryApiDispatcher = Dispatcher().apply {
+    maxRequests = 16
+    maxRequestsPerHost = 8
+}
+
 fun serverLibraryHttpClient(): OkHttpClient = SharedHttp.base.newBuilder()
+    .dispatcher(libraryApiDispatcher)
     .dns(SessionDns)
     .followRedirects(false)
     .followSslRedirects(false)
     .connectTimeout(10, TimeUnit.SECONDS)
-    .readTimeout(20, TimeUnit.SECONDS)
+    // A 1.8.4 server resolves the episode (including its metadata) before it returns the ticket.
+    .readTimeout(30, TimeUnit.SECONDS)
     .writeTimeout(20, TimeUnit.SECONDS)
-    .retryOnConnectionFailure(false)
+    .callTimeout(45, TimeUnit.SECONDS)
+    .retryOnConnectionFailure(true)
     .build()
 
 class ServerLibraryClient(
     private val session: () -> YarmiplaySession?,
     private val http: OkHttpClient = serverLibraryHttpClient(),
 ) : ServerLibraryApi {
+    /** Status polls stay short so one stalled read is retried instead of consuming the whole wait. */
+    private val statusHttp: OkHttpClient = http.newBuilder()
+        .callTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .build()
     override suspend fun libraries(): List<ServerLibrary> {
         val text = get(sessionUrl { addPathSegments("yarmiplay/libraries") })
         return parseLibraries(text)
@@ -209,7 +264,7 @@ class ServerLibraryClient(
         return parseLibraryListing(text, currentSession().baseUrl)
     }
 
-    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): String {
+    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): ServerLibraryAccepted {
         val url = sessionUrl {
             addPathSegments("yarmiplay/libraries")
             addPathSegment(pathId(libraryId))
@@ -219,8 +274,8 @@ class ServerLibraryClient(
         }
         val body = buildJsonObject { put("mode", mode.wire) }.toString()
             .toRequestBody(JSON)
-        val text = call(Request.Builder().url(url).header("Authorization", currentSession().authorization).post(body).build(), setOf(202))
-        return parseTicket(text)
+        val text = call(Request.Builder().url(url).header("Authorization", currentSession().authorization).post(body).build(), setOf(200, 202))
+        return parseAccepted(text, currentSession().baseUrl)
     }
 
     override suspend fun status(libraryId: String, ticket: String): ServerLibraryStatus {
@@ -229,8 +284,8 @@ class ServerLibraryClient(
             addPathSegment(pathId(libraryId))
             addPathSegment("requests")
             addPathSegment(pathId(ticket))
-        })
-        return parseStatus(text)
+        }, statusHttp)
+        return parseStatus(text, currentSession().baseUrl)
     }
 
     override suspend fun relaySize(relayId: String): Long {
@@ -257,12 +312,12 @@ class ServerLibraryClient(
         }
     }
 
-    private suspend fun get(url: okhttp3.HttpUrl): String =
-        call(Request.Builder().url(url).header("Authorization", currentSession().authorization).build(), setOf(200))
+    private suspend fun get(url: okhttp3.HttpUrl, client: OkHttpClient = http): String =
+        call(Request.Builder().url(url).header("Authorization", currentSession().authorization).build(), setOf(200), client)
 
-    private suspend fun call(request: Request, ok: Set<Int>): String = withContext(Dispatchers.IO) {
+    private suspend fun call(request: Request, ok: Set<Int>, client: OkHttpClient = http): String = withContext(Dispatchers.IO) {
         val response = try {
-            http.newCall(request).await()
+            client.newCall(request).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -293,19 +348,35 @@ class ServerLibraryClient(
 
 /**
  * Add to playlist and Play. Room mode polls only long enough to report a failure; still pending is accepted,
- * because the server places the item on the room playlist itself. Solo mode polls until the server names a
- * relay file, then reads that file's length. Cancelling the coroutine (leaving the screen) stops the poll.
+ * because the server places the item on the room playlist itself.
+ *
+ * Solo mode asks for a ticket, then polls until the server names a relay file. Playback starts as soon as that
+ * file is present, including while the status is still `pending` or `preparing`. A length included on the file
+ * is used as-is; otherwise one ranged read learns it. A dropped call is retried quietly ([httpRetries] more
+ * times) before an error is shown. Still pending at [soloTimeoutMs], or at [workingCapMs] when the server is
+ * reporting progress, shows [SERVER_LIBRARY_TIMEOUT].
+ *
+ * Cancelling the coroutine stops this wait. A [ServerLibraryPrep] kept on another scope keeps resolving.
  */
 class ServerLibraryActions(
     private val api: ServerLibraryApi,
     private val intervalMs: Long = 1_500,
-    private val soloTimeoutMs: Long = 90_000,
+    private val soloTimeoutMs: Long = 120_000,
+    private val workingCapMs: Long = 180_000,
     private val roomTimeoutMs: Long = 20_000,
+    private val httpRetries: Int = 2,
+    private val retryPauseMs: Long = 400,
     private val now: () -> Long = { System.currentTimeMillis() },
     private val wait: suspend (Long) -> Unit = { delay(it) },
 ) {
     suspend fun addToPlaylist(libraryId: String, itemId: String): LibraryActionResult = guard {
-        val ticket = api.request(libraryId, itemId, ServerLibraryMode.ROOM)
+        val accepted = api.request(libraryId, itemId, ServerLibraryMode.ROOM)
+        when (accepted.status?.state) {
+            ServerLibraryState.FAILED -> return@guard LibraryActionResult.Failed(userMessage(accepted.status.message))
+            ServerLibraryState.READY -> return@guard LibraryActionResult.Added
+            else -> Unit
+        }
+        val ticket = accepted.ticket ?: return@guard LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
         val deadline = now() + roomTimeoutMs
         while (coroutineContext.isActive) {
             val status = api.status(libraryId, ticket)
@@ -322,27 +393,128 @@ class ServerLibraryActions(
         throw CancellationException()
     }
 
-    suspend fun play(libraryId: String, itemId: String): LibraryActionResult = guard {
-        val ticket = api.request(libraryId, itemId, ServerLibraryMode.SOLO)
-        val deadline = now() + soloTimeoutMs
+    suspend fun play(
+        libraryId: String,
+        itemId: String,
+        onProgress: (LibraryProgress) -> Unit = {},
+    ): LibraryActionResult = guard {
+        resolve(libraryId, itemId, onProgress)
+    }
+
+    private suspend fun resolve(
+        libraryId: String,
+        itemId: String,
+        onProgress: (LibraryProgress) -> Unit,
+    ): LibraryActionResult {
+        var ticket: String? = null
+        var httpFailures = 0
+        var sizeFailures = 0
+        var polls = 0
+        var sawWork = false
+        val started = now()
+        onProgress(LibraryProgress(SERVER_LIBRARY_FINDING))
         while (coroutineContext.isActive) {
-            val status = api.status(libraryId, ticket)
-            when (status.state) {
-                ServerLibraryState.FAILED -> return@guard LibraryActionResult.Failed(userMessage(status.message))
-                ServerLibraryState.READY -> {
-                    val file = status.file ?: return@guard LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
-                    val size = api.relaySize(file.relayId)
-                    val name = file.name.ifBlank { return@guard LibraryActionResult.Failed(SERVER_LIBRARY_ERROR) }
-                    return@guard LibraryActionResult.Ready(name, file.relayId, size)
+            val limit = started + if (sawWork) workingCapMs else soloTimeoutMs
+            if (now() >= limit) return LibraryActionResult.Failed(SERVER_LIBRARY_TIMEOUT)
+            if (ticket == null) {
+                val accepted = try {
+                    api.request(libraryId, itemId, ServerLibraryMode.SOLO)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ServerLibraryException) {
+                    httpFailures++
+                    if (httpFailures > httpRetries) return LibraryActionResult.Failed(userMessage(e.message))
+                    onProgress(LibraryProgress(SERVER_LIBRARY_STILL))
+                    wait(retryPauseMs)
+                    continue
                 }
-                ServerLibraryState.PENDING -> {
-                    if (now() >= deadline) return@guard LibraryActionResult.Failed(SERVER_LIBRARY_TIMEOUT)
-                    wait(intervalMs)
+                httpFailures = 0
+                val immediate = accepted.status
+                if (immediate != null) {
+                    if (immediate.working) sawWork = true
+                    when (val played = take(immediate, onProgress) { sizeFailures++ }) {
+                        null -> Unit
+                        else -> return played
+                    }
+                }
+                ticket = accepted.ticket ?: return LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
+                onProgress(LibraryProgress(if (sawWork) progressText(immediate) else SERVER_LIBRARY_PREPARING, immediate?.fraction))
+                continue
+            }
+            val status = try {
+                api.status(libraryId, ticket)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ServerLibraryException) {
+                httpFailures++
+                if (httpFailures > httpRetries) return LibraryActionResult.Failed(userMessage(e.message))
+                onProgress(LibraryProgress(SERVER_LIBRARY_STILL))
+                wait(retryPauseMs)
+                continue
+            }
+            httpFailures = 0
+            if (status.working) sawWork = true
+            when (status.state) {
+                ServerLibraryState.FAILED -> return LibraryActionResult.Failed(userMessage(status.message))
+                ServerLibraryState.READY, ServerLibraryState.PENDING -> {
+                    when (val played = take(status, onProgress) { sizeFailures++ }) {
+                        null -> {
+                            if (sizeFailures > httpRetries && status.state == ServerLibraryState.READY) {
+                                return LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
+                            }
+                            onProgress(LibraryProgress(progressText(status), status.fraction))
+                            if (now() >= limit) return LibraryActionResult.Failed(SERVER_LIBRARY_TIMEOUT)
+                            wait(gap(polls))
+                            polls++
+                        }
+                        else -> return played
+                    }
                 }
             }
         }
         throw CancellationException()
     }
+
+    /**
+     * A file that is already named can play, even if the status is still `pending` or `preparing`.
+     * Returns null when there is nothing to play yet, or when the length read has to be tried again.
+     */
+    private suspend fun take(
+        status: ServerLibraryStatus,
+        onProgress: (LibraryProgress) -> Unit,
+        onSizeFailure: () -> Unit,
+    ): LibraryActionResult? {
+        if (status.state == ServerLibraryState.FAILED) return LibraryActionResult.Failed(userMessage(status.message))
+        val file = status.file ?: return if (status.state == ServerLibraryState.READY) {
+            LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
+        } else {
+            null
+        }
+        if (file.name.isBlank()) return LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
+        onProgress(LibraryProgress(SERVER_LIBRARY_STARTING, status.fraction))
+        val size = file.sizeBytes?.takeIf { it > 0 } ?: readSize(file.relayId, onSizeFailure) ?: return null
+        return LibraryActionResult.Ready(file.name, file.relayId, size)
+    }
+
+    private suspend fun readSize(relayId: String, onSizeFailure: () -> Unit): Long? = try {
+        api.relaySize(relayId).takeIf { it > 0 }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ServerLibraryException) {
+        onSizeFailure()
+        Logger.w(TAG, "Relay length was not ready")
+        null
+    }
+
+    /** The first polls are short so a file that is already there starts without a 1.5 s gap. */
+    private fun gap(poll: Int): Long = when (poll) {
+        0 -> minOf(300L, intervalMs)
+        1 -> minOf(700L, intervalMs)
+        else -> intervalMs
+    }.coerceAtLeast(1L)
+
+    private fun progressText(status: ServerLibraryStatus?): String =
+        status?.message?.takeIf { it.isNotBlank() } ?: SERVER_LIBRARY_PREPARING
 
     private suspend fun guard(block: suspend () -> LibraryActionResult): LibraryActionResult = try {
         block()
@@ -354,6 +526,91 @@ class ServerLibraryActions(
         Logger.w(TAG, "Library action failed: ${e.javaClass.simpleName}")
         LibraryActionResult.Failed(SERVER_LIBRARY_ERROR)
     }
+}
+
+/**
+ * Starts resolving a solo play before the button is pressed, and lets Play join that same request.
+ * A failure is not kept: the next Play asks again. A ready file is kept so Play can start from it.
+ */
+class ServerLibraryPrep(
+    private val actions: ServerLibraryActions,
+    private val scope: CoroutineScope,
+) {
+    private class Slot(
+        val progress: MutableStateFlow<LibraryProgress>,
+    ) {
+        lateinit var job: Deferred<LibraryActionResult>
+        @Volatile var result: LibraryActionResult? = null
+    }
+
+    private val slots = ConcurrentHashMap<String, Slot>()
+
+    fun warm(libraryId: String, itemId: String) {
+        if (libraryId.isBlank() || itemId.isBlank()) return
+        slot(libraryId, itemId)
+    }
+
+    suspend fun play(
+        libraryId: String,
+        itemId: String,
+        onProgress: (LibraryProgress) -> Unit,
+    ): LibraryActionResult {
+        val current = slot(libraryId, itemId)
+        return coroutineScope {
+            val watch = launch { current.progress.collect { onProgress(it) } }
+            try {
+                current.job.await()
+            } finally {
+                watch.cancel()
+            }
+        }
+    }
+
+    /** Drops a finished result so the next play asks the server for a fresh file. */
+    fun forget(libraryId: String, itemId: String) {
+        slots.remove(key(libraryId, itemId))
+    }
+
+    private fun slot(libraryId: String, itemId: String): Slot {
+        val key = key(libraryId, itemId)
+        while (true) {
+            val current = slots[key]
+            if (current != null && usable(current)) return current
+            if (current != null) slots.remove(key, current)
+            val fresh = newSlot(libraryId, itemId)
+            val raced = slots.putIfAbsent(key, fresh)
+            if (raced == null) return fresh
+            fresh.job.cancel()
+        }
+    }
+
+    private fun usable(slot: Slot): Boolean {
+        if (!slot.job.isCompleted) return true
+        val result = slot.result
+        return result != null && result !is LibraryActionResult.Failed
+    }
+
+    private fun newSlot(libraryId: String, itemId: String): Slot {
+        val progress = MutableStateFlow(LibraryProgress(SERVER_LIBRARY_FINDING))
+        val slot = Slot(progress)
+        // The slot exists before the job runs, so a request that finishes inline can record its result.
+        slot.job = scope.async {
+            val result = actions.play(libraryId, itemId) { progress.value = it }
+            slot.result = result
+            result
+        }
+        return slot
+    }
+
+    private fun key(libraryId: String, itemId: String) = "$libraryId\n$itemId"
+}
+
+/** Spinner caption. A fraction from the server is shown as a percent when the message does not already contain one. */
+fun libraryWaitLabel(progress: LibraryProgress?): String {
+    val base = progress?.message?.takeIf { it.isNotBlank() } ?: SERVER_LIBRARY_PREPARING
+    val fraction = progress?.fraction ?: return base
+    if ('%' in base) return base
+    return "$base ${(fraction * 100).toInt().coerceIn(0, 100)}%"
 }
 
 /** The server's own short message, or [fallback] when it did not send one. */
@@ -396,6 +653,9 @@ class ServerLibraryImageAuth : Interceptor {
         return chain.proceed(request)
     }
 }
+
+/** A stream URL has to stay on the session host, the same rule as a library image. */
+fun serverLibraryStreamUrl(baseUrl: String, raw: String?): String? = serverLibraryImageUrl(baseUrl, raw)
 
 /**
  * An image URL is used only when it is http(s) on the same scheme, host, and port as the session.
@@ -492,20 +752,64 @@ fun parseTicket(text: String): String {
     return root.text("ticket") ?: throw ServerLibraryException(messageOf(text) ?: SERVER_LIBRARY_ERROR)
 }
 
-fun parseStatus(text: String): ServerLibraryStatus {
+/**
+ * A ticket-only body (`{"ticket":"..."}`) has no status. A body that already names a status or a file is the
+ * status payload, so a cache hit can start playback without a second round trip.
+ */
+fun parseAccepted(text: String, baseUrl: String): ServerLibraryAccepted {
     val root = parseJson(text) as? JsonObject ?: throw ServerLibraryException(SERVER_LIBRARY_ERROR)
-    val state = when (root.text("status")) {
-        "pending" -> ServerLibraryState.PENDING
-        "ready" -> ServerLibraryState.READY
-        "failed" -> ServerLibraryState.FAILED
-        else -> throw ServerLibraryException(messageOf(text) ?: SERVER_LIBRARY_ERROR)
+    val ticket = root.text("ticket")
+    val describesStatus = root.text("status") != null || root["file"] is JsonObject ||
+        root.text("url") != null || root.text("stream_url") != null
+    val status = if (describesStatus) parseStatus(text, baseUrl) else null
+    if (ticket == null && status == null) throw ServerLibraryException(messageOf(text) ?: SERVER_LIBRARY_ERROR)
+    return ServerLibraryAccepted(ticket, status)
+}
+
+fun parseStatus(text: String, baseUrl: String? = null): ServerLibraryStatus {
+    val root = parseJson(text) as? JsonObject ?: throw ServerLibraryException(SERVER_LIBRARY_ERROR)
+    val raw = root.text("status")?.lowercase()
+    val fraction = root.fraction("progress", "fraction", "percent")
+    val message = root.text("message")
+    val file = fileOf(root["file"] as? JsonObject) ?: streamFile(baseUrl, root.text("url") ?: root.text("stream_url"))
+    val state = when (raw) {
+        "ready", "complete", "completed" -> ServerLibraryState.READY
+        "failed", "error" -> ServerLibraryState.FAILED
+        "pending", "preparing", "working", "buffering" -> ServerLibraryState.PENDING
+        null -> if (file != null) ServerLibraryState.READY else throw ServerLibraryException(messageOf(text) ?: SERVER_LIBRARY_ERROR)
+        // A status this client does not know yet is still in progress. Failing it would break a newer server.
+        else -> ServerLibraryState.PENDING
     }
-    val file = (root["file"] as? JsonObject)?.let { f ->
-        val name = f.text("name") ?: return@let null
-        val id = f.text("relay_id") ?: return@let null
-        ServerLibraryFile(name, id)
+    val working = when (raw) {
+        "preparing", "working", "buffering" -> true
+        "pending" -> fraction != null || message != null
+        null -> false
+        "ready", "complete", "completed", "failed", "error" -> false
+        else -> true
     }
-    return ServerLibraryStatus(state, file, root.text("message"))
+    return ServerLibraryStatus(state, file, message, fraction, working)
+}
+
+private fun fileOf(f: JsonObject?): ServerLibraryFile? {
+    if (f == null) return null
+    val name = f.text("name") ?: return null
+    val id = f.text("relay_id") ?: return null
+    val size = f.long("size_bytes") ?: f.long("size") ?: f.long("bytes")
+    return ServerLibraryFile(name, id, size?.takeIf { it > 0 })
+}
+
+/** A same-host `/yarmiplay/files/{id}` URL is the relay file the player already knows how to open. */
+internal fun streamFile(baseUrl: String?, raw: String?): ServerLibraryFile? {
+    if (baseUrl.isNullOrBlank() || raw.isNullOrBlank()) return null
+    val url = serverLibraryStreamUrl(baseUrl, raw) ?: return null
+    val http = url.toHttpUrlOrNull() ?: return null
+    val parts = http.pathSegments
+    val index = parts.indexOf("files")
+    if (index < 0 || index + 1 >= parts.size) return null
+    val id = parts[index + 1]
+    if (!RELAY_FILE_ID.matches(id)) return null
+    val name = http.queryParameter("name")?.takeIf { it.isNotBlank() } ?: "video"
+    return ServerLibraryFile(name, id, null)
 }
 
 private fun messageOf(text: String): String? =
@@ -553,6 +857,25 @@ private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitiv
 private fun JsonObject.number(key: String): Double? {
     val p = this[key] as? JsonPrimitive ?: return null
     return p.doubleOrNull ?: p.longOrNull?.toDouble() ?: p.intOrNull?.toDouble()
+}
+
+private fun JsonObject.long(key: String): Long? {
+    val p = this[key] as? JsonPrimitive ?: return null
+    p.longOrNull?.let { return it }
+    p.intOrNull?.let { return it.toLong() }
+    val value = p.doubleOrNull ?: return null
+    val whole = value.toLong()
+    return if (kotlin.math.abs(value - whole) < 0.001) whole else null
+}
+
+private fun JsonObject.fraction(vararg keys: String): Float? {
+    for (key in keys) {
+        val n = number(key) ?: continue
+        if (n.isNaN() || n < 0) continue
+        val scaled = if (n > 1.0) n / 100.0 else n
+        return scaled.toFloat().coerceIn(0f, 1f)
+    }
+    return null
 }
 
 private fun JsonObject.int(key: String): Int? {

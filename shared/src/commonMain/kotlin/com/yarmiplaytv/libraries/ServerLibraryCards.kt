@@ -41,6 +41,10 @@ fun continueWatching(items: List<ServerLibraryItem>): List<ServerLibraryItem> =
  * The next episode after [current] in [items]: the next episode number, or the next video when numbers are absent.
  * Items stay in the server's order.
  */
+/** The episode to resolve ahead of Play: the first video the server has not marked played. */
+fun nextEpisodeToWarm(items: List<ServerLibraryItem>): ServerLibraryItem? =
+    items.firstOrNull { it.kind == ServerLibraryKind.VIDEO && !it.played }
+
 fun nextQueueEpisode(items: List<ServerLibraryItem>, current: ServerLibraryItem): ServerLibraryItem? {
     if (current.kind != ServerLibraryKind.VIDEO) return null
     val number = current.episodeNumber

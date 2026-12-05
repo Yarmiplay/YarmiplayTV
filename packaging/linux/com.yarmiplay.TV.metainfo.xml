@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.5.1" date="2026-12-05">
+      <description>
+        <p>Anime episodes from a server library start faster. Play retries quietly while the video is prepared, and the next episode starts resolving when the series opens.</p>
+      </description>
+    </release>
     <release version="3.5.0" date="2026-12-05">
       <description>
         <p>Anime and Twitch channel libraries from the server show as posters, with list progress and live channels when the server sends them.</p>

@@ -28,7 +28,9 @@ import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.desktopSettingsStore
 import com.yarmiplaytv.libraries.MalListStatus
 import com.yarmiplaytv.libraries.ServerLibrary
+import com.yarmiplaytv.libraries.ServerLibraryAccepted
 import com.yarmiplaytv.libraries.ServerLibraryApi
+import com.yarmiplaytv.libraries.ServerLibraryFile
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryMode
@@ -234,7 +236,9 @@ private object SampleLibraries : ServerLibraryApi {
         null,
     )
 
-    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = "ticket"
-    override suspend fun status(libraryId: String, ticket: String) = ServerLibraryStatus(ServerLibraryState.PENDING)
+    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
+        ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000)))
+    override suspend fun status(libraryId: String, ticket: String) =
+        ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000))
     override suspend fun relaySize(relayId: String) = 1L
 }
