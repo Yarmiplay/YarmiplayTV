@@ -24,6 +24,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -69,7 +70,43 @@ data class ServerLibrary(val id: String, val name: String, val searchable: Boole
 
 enum class ServerLibraryKind { FOLDER, VIDEO }
 
-/** One row in a library. Folders open another listing; videos can be requested. */
+/**
+ * How a library is drawn. [LIST] is the plain text list. [ANIME] and [CHANNELS] are poster grids.
+ * Identified from the library id and name the server already sends; missing either stays a list.
+ */
+enum class ServerLibraryStyle { LIST, ANIME, CHANNELS }
+
+/** A MyAnimeList status the server copied from the account linked on the server. The client does not ask MAL. */
+enum class MalListStatus(val wire: String, val label: String) {
+    WATCHING("watching", "Watching"),
+    COMPLETED("completed", "Completed"),
+    ON_HOLD("on_hold", "On hold"),
+    DROPPED("dropped", "Dropped"),
+    PLAN_TO_WATCH("plan_to_watch", "Plan to watch"),
+    ;
+
+    companion object {
+        fun parse(raw: String?): MalListStatus? {
+            val wire = raw?.trim()?.lowercase() ?: return null
+            return entries.firstOrNull { it.wire == wire }
+        }
+    }
+}
+
+fun serverLibraryStyle(library: ServerLibrary): ServerLibraryStyle = serverLibraryStyle(library.id, library.name)
+
+fun serverLibraryStyle(id: String, name: String): ServerLibraryStyle {
+    val key = id.trim().lowercase()
+    val label = name.trim().lowercase()
+    return when {
+        key == "channels" || key == "twitch" || label == "channels" || label == "twitch" || label == "twitch channels" ->
+            ServerLibraryStyle.CHANNELS
+        key == "anime" || label == "anime" -> ServerLibraryStyle.ANIME
+        else -> ServerLibraryStyle.LIST
+    }
+}
+
+/** One row in a library. Folders open another listing; videos can be requested. Newer fields are optional. */
 data class ServerLibraryItem(
     val id: String,
     val title: String,
@@ -77,6 +114,18 @@ data class ServerLibraryItem(
     val imageUrl: String?,
     val kind: ServerLibraryKind,
     val durationSeconds: Double?,
+    val malStatus: MalListStatus? = null,
+    val malEpisodesWatched: Int? = null,
+    val malScore: Int? = null,
+    val episodeCount: Int? = null,
+    val overview: String? = null,
+    val year: Int? = null,
+    val episodeNumber: Int? = null,
+    val played: Boolean = false,
+    val live: Boolean = false,
+    val liveTitle: String? = null,
+    val liveGame: String? = null,
+    val liveImageUrl: String? = null,
 )
 
 data class ServerLibraryPage(val items: List<ServerLibraryItem>, val nextCursor: String?)
@@ -119,6 +168,9 @@ interface ServerLibraryApi {
 
     /** Length of a relay file, from the same file endpoint playback already uses. */
     suspend fun relaySize(relayId: String): Long
+
+    /** Live channels only. Older servers that don't have this route fail the call; the grid still shows. */
+    suspend fun liveChannels(): ServerLibraryPage
 }
 
 fun serverLibraryHttpClient(): OkHttpClient = SharedHttp.base.newBuilder()
@@ -149,7 +201,12 @@ class ServerLibraryClient(
             queryValue(query)?.let { q -> addQueryParameter("q", q) }
             queryValue(cursor)?.let { c -> addQueryParameter("cursor", c) }
         })
-        return parseLibraryPage(text, currentSession().baseUrl)
+        return parseLibraryListing(text, currentSession().baseUrl)
+    }
+
+    override suspend fun liveChannels(): ServerLibraryPage {
+        val text = get(sessionUrl { addPathSegments("yarmiplay/libraries/channels/live") })
+        return parseLibraryListing(text, currentSession().baseUrl)
     }
 
     override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): String {
@@ -306,6 +363,41 @@ fun userMessage(raw: String?, fallback: String = SERVER_LIBRARY_ERROR): String {
 }
 
 /**
+ * The session the image loader may attach to a same-host library image. Updated with the extension session.
+ * Images on any other host stay anonymous.
+ */
+object ServerLibraryImages {
+    @Volatile var baseUrl: String? = null
+        private set
+    @Volatile var authorization: String? = null
+        private set
+
+    fun use(session: YarmiplaySession?) {
+        baseUrl = session?.baseUrl
+        authorization = session?.authorization
+    }
+}
+
+/**
+ * `Authorization` for an image request, or null when [requestUrl] is not on the session's own host.
+ * Library images also load without the token.
+ */
+fun sessionImageAuthorization(baseUrl: String?, authorization: String?, requestUrl: String): String? {
+    if (baseUrl.isNullOrBlank() || authorization.isNullOrBlank()) return null
+    if (serverLibraryImageUrl(baseUrl, requestUrl) == null) return null
+    return authorization
+}
+
+/** Adds the session token to library image requests that stay on the session host. */
+class ServerLibraryImageAuth : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val auth = sessionImageAuthorization(ServerLibraryImages.baseUrl, ServerLibraryImages.authorization, chain.request().url.toString())
+        val request = if (auth == null) chain.request() else chain.request().newBuilder().header("Authorization", auth).build()
+        return chain.proceed(request)
+    }
+}
+
+/**
  * An image URL is used only when it is http(s) on the same scheme, host, and port as the session.
  * Anything else is dropped so the app does not request another host.
  */
@@ -346,27 +438,53 @@ fun parseLibraries(text: String): List<ServerLibrary> {
     }
 }
 
-fun parseLibraryPage(text: String, baseUrl: String): ServerLibraryPage {
-    val root = parseJson(text) as? JsonObject ?: throw ServerLibraryException(SERVER_LIBRARY_ERROR)
-    val items = (root["items"] as? JsonArray).orEmpty().mapNotNull { element ->
-        val o = element as? JsonObject ?: return@mapNotNull null
-        val id = o.text("id") ?: return@mapNotNull null
-        val title = o.text("title") ?: return@mapNotNull null
-        val kind = when (o.text("kind")) {
-            "folder" -> ServerLibraryKind.FOLDER
-            "video" -> ServerLibraryKind.VIDEO
-            else -> return@mapNotNull null
+fun parseLibraryPage(text: String, baseUrl: String): ServerLibraryPage = parseLibraryListing(text, baseUrl)
+
+/**
+ * A library page object, or a bare array of the same items (the live-channels route may use either).
+ * `image` is the newer same-host path; `image_url` is still accepted.
+ */
+fun parseLibraryListing(text: String, baseUrl: String): ServerLibraryPage {
+    return when (val root = parseJson(text)) {
+        is JsonArray -> ServerLibraryPage(root.mapNotNull { (it as? JsonObject)?.let { item -> parseLibraryItem(item, baseUrl) } }, null)
+        is JsonObject -> {
+            val items = (root["items"] as? JsonArray).orEmpty().mapNotNull { element ->
+                (element as? JsonObject)?.let { parseLibraryItem(it, baseUrl) }
+            }
+            ServerLibraryPage(items, root.text("next_cursor"))
         }
-        ServerLibraryItem(
-            id = id,
-            title = title,
-            subtitle = o.text("subtitle"),
-            imageUrl = serverLibraryImageUrl(baseUrl, o.text("image_url")),
-            kind = kind,
-            durationSeconds = o.number("duration_seconds")?.takeIf { it >= 0 },
-        )
+        else -> throw ServerLibraryException(SERVER_LIBRARY_ERROR)
     }
-    return ServerLibraryPage(items, root.text("next_cursor"))
+}
+
+private fun parseLibraryItem(o: JsonObject, baseUrl: String): ServerLibraryItem? {
+    val id = o.text("id") ?: return null
+    val title = o.text("title") ?: return null
+    val kind = when (o.text("kind")) {
+        "folder" -> ServerLibraryKind.FOLDER
+        "video" -> ServerLibraryKind.VIDEO
+        else -> return null
+    }
+    return ServerLibraryItem(
+        id = id,
+        title = title,
+        subtitle = o.text("subtitle"),
+        imageUrl = serverLibraryImageUrl(baseUrl, o.text("image") ?: o.text("image_url")),
+        kind = kind,
+        durationSeconds = o.number("duration_seconds")?.takeIf { it >= 0 },
+        malStatus = MalListStatus.parse(o.text("mal_status")),
+        malEpisodesWatched = o.int("mal_episodes_watched")?.takeIf { it >= 0 },
+        malScore = o.int("mal_score")?.takeIf { it in 0..10 },
+        episodeCount = o.int("episode_count")?.takeIf { it >= 0 },
+        overview = o.text("overview"),
+        year = o.int("year")?.takeIf { it in 1..9999 },
+        episodeNumber = o.int("episode_number")?.takeIf { it >= 0 },
+        played = o.bool("played") == true,
+        live = o.bool("live") == true,
+        liveTitle = o.text("live_title"),
+        liveGame = o.text("live_game"),
+        liveImageUrl = serverLibraryImageUrl(baseUrl, o.text("live_image")),
+    )
 }
 
 fun parseTicket(text: String): String {
@@ -435,4 +553,13 @@ private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitiv
 private fun JsonObject.number(key: String): Double? {
     val p = this[key] as? JsonPrimitive ?: return null
     return p.doubleOrNull ?: p.longOrNull?.toDouble() ?: p.intOrNull?.toDouble()
+}
+
+private fun JsonObject.int(key: String): Int? {
+    val p = this[key] as? JsonPrimitive ?: return null
+    p.intOrNull?.let { return it }
+    p.longOrNull?.let { if (it in Int.MIN_VALUE..Int.MAX_VALUE.toLong()) return it.toInt() }
+    val value = p.doubleOrNull ?: return null
+    val whole = value.toInt()
+    return if (kotlin.math.abs(value - whole) < 0.001) whole else null
 }

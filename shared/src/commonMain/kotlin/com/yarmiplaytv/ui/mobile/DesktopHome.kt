@@ -83,6 +83,9 @@ import com.yarmiplaytv.ui.shared.savedRoomLabel
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
 import com.yarmiplaytv.ui.shared.homeCards
+import com.yarmiplaytv.ui.shared.homeLibraryCards
+import com.yarmiplaytv.ui.shared.openGhostLibrary
+import com.yarmiplaytv.ui.shared.rememberGhostLibraries
 import kotlinx.coroutines.flow.map
 
 private val ContentMaxWidth = 1520.dp
@@ -112,6 +115,7 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
     var loadError by remember { mutableStateOf<String?>(null) }
     var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
+    val ghostLibraries = rememberGhostLibraries(container)
 
     LaunchedEffect(source, serverChecks) {
         val s = source ?: run {
@@ -188,7 +192,7 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                     UpdateBanner(container, Modifier.fillMaxWidth().padding(bottom = 16.dp))
                     WhatsNewCard(container, nav, Modifier.fillMaxWidth().padding(bottom = 16.dp), desktop = true)
                     DesktopCardGrid {
-                        homeCards(container, nav, tv = false).forEach { card ->
+                        homeCards(container, nav, tv = false, showServerLibraryTile = ghostLibraries.showTile).forEach { card ->
                             DesktopActionCard(card.icon, card.title, card.detail, card.dot, card.onClick, Modifier.testTag(card.kind.tag))
                         }
                     }
@@ -199,6 +203,10 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                         }
                     }
                     val libraryNames = previews.map { it.library }
+                    val libraryCards = homeLibraryCards(libraryNames, source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
+                    if (libraryCards.isNotEmpty()) {
+                        HomeLibraryPosterRow(libraryCards, 200.dp)
+                    }
                     previews.forEach { section ->
                         key(section.library.uniqueKey) {
                             LibraryPreviewRow(container, nav, source, section, libraryNames)

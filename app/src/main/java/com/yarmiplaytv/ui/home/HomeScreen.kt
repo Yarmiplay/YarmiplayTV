@@ -85,7 +85,11 @@ import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.settings.TvWhatsNewCard
 import com.yarmiplaytv.ui.settings.whatsNewCardVersion
 import com.yarmiplaytv.ui.shared.ServerRecent
+import com.yarmiplaytv.ui.shared.HomeLibraryIcon
 import com.yarmiplaytv.ui.shared.homeCards
+import com.yarmiplaytv.ui.shared.homeLibraryCards
+import com.yarmiplaytv.ui.shared.openGhostLibrary
+import com.yarmiplaytv.ui.shared.rememberGhostLibraries
 import com.yarmiplaytv.ui.shared.readyButtonLabel
 import com.yarmiplaytv.ui.shared.recentByServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
@@ -117,6 +121,8 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
     var loadError by remember { mutableStateOf<String?>(null) }
     var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
+    val ghostLibraries = rememberGhostLibraries(container)
+    val libraryCards = homeLibraryCards(libraries, source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
     val firstFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
 
@@ -182,7 +188,7 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
         item(key = "tiles") {
             // Three to a row, sharing its width inside the TV-safe area, so their text has room to show in full.
             TileGrid(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp)) {
-                homeCards(container, nav, tv = true).forEachIndexed { i, card ->
+                homeCards(container, nav, tv = true, showServerLibraryTile = ghostLibraries.showTile).forEachIndexed { i, card ->
                     StatusTile(
                         card.icon, card.title, card.detail, card.dot,
                         Modifier.testTag(card.kind.tag).then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier),
@@ -206,24 +212,25 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
                 }
             }
         }
-        if (libraries.isNotEmpty()) {
+        if (libraryCards.isNotEmpty()) {
             item(key = "libraries") {
                 Column {
                     SectionTitle("Libraries", Modifier.padding(horizontal = 48.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
-                        items(libraries, key = { it.uniqueKey }) { lib ->
+                        items(libraryCards, key = { it.key }) { card ->
                             PosterCard(
-                                title = lib.name,
-                                subtitle = (source as? CompositeMediaSource)?.sourceOf(lib)?.displayName,
-                                imageUrl = source?.imageUrl(lib, 360),
+                                title = card.title,
+                                subtitle = card.subtitle,
+                                imageUrl = card.imageUrl,
                                 aspectRatio = 16f / 9f,
-                                placeholderIcon = when (lib.collectionType) {
-                                    "tvshows" -> Icons.Filled.Tv
-                                    "movies" -> Icons.Filled.Movie
-                                    else -> Icons.Filled.Folder
+                                placeholderIcon = when (card.icon) {
+                                    HomeLibraryIcon.TV, HomeLibraryIcon.ANIME -> Icons.Filled.Tv
+                                    HomeLibraryIcon.MOVIE -> Icons.Filled.Movie
+                                    HomeLibraryIcon.CHANNEL -> Icons.Filled.PlayCircle
+                                    HomeLibraryIcon.FOLDER -> Icons.Filled.Folder
                                 },
-                                onClick = { nav.push(Screen.Browse(lib)) },
-                                modifier = Modifier.width(180.dp),
+                                onClick = card.onClick,
+                                modifier = Modifier.width(180.dp).testTag("home_library_${card.key}"),
                                 titleLines = Int.MAX_VALUE,
                                 subtitleLines = Int.MAX_VALUE,
                             )

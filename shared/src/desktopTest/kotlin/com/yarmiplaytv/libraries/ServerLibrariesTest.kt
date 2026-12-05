@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -78,6 +79,140 @@ class ServerLibrariesTest {
         assertNull(serverLibraryImageUrl(base, "http://other.example:8999/covers/a.jpg"))
         assertNull(serverLibraryImageUrl(base, "covers/a.jpg"))
         assertNull(serverLibraryImageUrl(base, ""))
+    }
+
+    @Test
+    fun `optional anime and channel fields parse and stay off an older server`() {
+        val base = "http://media.example:8999"
+        val page = parseLibraryPage(
+            """
+            {"items":[
+              {"id":"show","title":"Frieren","kind":"folder","image":"/yarmiplay/libraries/anime/images/show",
+               "mal_status":"watching","mal_episodes_watched":5,"mal_score":8,"episode_count":12,
+               "overview":"An elf.","year":2023},
+              {"id":"ep","title":"Episode","kind":"video","episode_number":5,"played":true},
+              {"id":"old","title":"Old","kind":"video","image_url":"$base/covers/old.jpg"},
+              {"id":"ch","title":"Noire","kind":"video","live":true,"live_title":"Ranked","live_game":"Chess",
+               "live_image":"/yarmiplay/libraries/channels/images/live","image":"https://cdn.example/avatar.jpg"},
+              {"id":"bad","title":"Bad status","kind":"folder","mal_status":"rewatching","mal_score":11}
+            ]}
+            """.trimIndent(),
+            base,
+        )
+        val show = page.items[0]
+        assertEquals("$base/yarmiplay/libraries/anime/images/show", show.imageUrl)
+        assertEquals(MalListStatus.WATCHING, show.malStatus)
+        assertEquals(5, show.malEpisodesWatched)
+        assertEquals(8, show.malScore)
+        assertEquals(12, show.episodeCount)
+        assertEquals("An elf.", show.overview)
+        assertEquals(2023, show.year)
+        assertEquals("5/12", malProgressText(show.malEpisodesWatched, show.episodeCount))
+        assertEquals("8/10", malScoreText(show.malScore))
+        assertEquals("5/12 · 8/10", libraryPoster(show, ServerLibraryStyle.ANIME).subtitle)
+        assertEquals("Watching", libraryPoster(show, ServerLibraryStyle.ANIME).chip)
+
+        val episode = page.items[1]
+        assertEquals(5, episode.episodeNumber)
+        assertTrue(episode.played)
+        assertEquals("Watched", libraryPoster(episode, ServerLibraryStyle.ANIME).badge)
+        assertFalse(episode.live)
+
+        val old = page.items[2]
+        assertEquals("$base/covers/old.jpg", old.imageUrl)
+        assertNull(old.malStatus)
+        assertFalse(old.played)
+        assertNull(old.overview)
+
+        val channel = page.items[3]
+        assertNull(channel.imageUrl)
+        assertTrue(channel.live)
+        assertEquals("Ranked", channel.liveTitle)
+        assertEquals("Chess", channel.liveGame)
+        assertEquals("$base/yarmiplay/libraries/channels/images/live", channel.liveImageUrl)
+        val card = libraryPoster(channel, ServerLibraryStyle.CHANNELS)
+        assertTrue(card.round)
+        assertEquals(1f, card.aspect, 0f)
+        assertEquals("LIVE", card.badge)
+        assertEquals("Ranked · Chess", liveNowPoster(channel).title + " · " + liveNowPoster(channel).subtitle)
+
+        val bad = page.items[4]
+        assertNull(bad.malStatus)
+        assertNull(bad.malScore)
+        assertNull(malScoreText(0))
+        assertEquals(listOf(show), continueWatching(page.items))
+    }
+
+    @Test
+    fun `a bare item array is a page and the next episode stays in server order`() {
+        val page = parseLibraryListing(
+            """[{"id":"a","title":"A","kind":"video","episode_number":1},{"id":"b","title":"B","kind":"video","episode_number":3},{"id":"c","title":"C","kind":"video","episode_number":2}]""",
+            "http://media.example:8999",
+        )
+        assertNull(page.nextCursor)
+        assertEquals("c", nextQueueEpisode(page.items, page.items[0])?.id)
+        assertEquals("b", nextQueueEpisode(page.items, page.items[2])?.id)
+        assertNull(nextQueueEpisode(page.items, page.items[1]))
+    }
+
+    @Test
+    fun `anime and channels replace the libraries tile unless something else is listed`() {
+        val anime = ServerLibrary("anime", "Anime", true)
+        val channels = ServerLibrary("channels", "Twitch Channels", false)
+        val films = ServerLibrary("films", "Films", true)
+        assertEquals(ServerLibraryStyle.ANIME, serverLibraryStyle(anime))
+        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(channels))
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(films))
+        assertTrue(librariesFallbackTile(true, null))
+        assertTrue(librariesFallbackTile(true, listOf(films)))
+        assertTrue(librariesFallbackTile(true, listOf(anime, films)))
+        assertFalse(librariesFallbackTile(true, listOf(anime, channels)))
+        assertFalse(librariesFallbackTile(false, listOf(anime)))
+        assertEquals(listOf(LibraryMenuAction.PLAY), libraryMenuActions(inRoom = false, canQueueNext = true))
+        assertEquals(
+            listOf(LibraryMenuAction.PLAY, LibraryMenuAction.ADD, LibraryMenuAction.QUEUE_NEXT),
+            libraryMenuActions(inRoom = true, canQueueNext = true),
+        )
+    }
+
+    @Test
+    fun `image requests send the session token only to that server`() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("x"))
+        server.start()
+        try {
+            val base = server.url("/").toString().trimEnd('/')
+            ServerLibraryImages.use(YarmiplaySession("secret-token", 1, base))
+            val image = "$base/yarmiplay/libraries/anime/images/show"
+            assertEquals("Bearer secret-token", sessionImageAuthorization(base, "Bearer secret-token", image))
+            assertNull(sessionImageAuthorization(base, "Bearer secret-token", "https://cdn.example/avatar.jpg"))
+            assertNull(sessionImageAuthorization(base, "Bearer secret-token", "https://media.example:8999/covers/a.jpg"))
+            val http = OkHttpClient.Builder().addInterceptor(ServerLibraryImageAuth()).build()
+            http.newCall(Request.Builder().url(image).build()).execute().close()
+            assertEquals("Bearer secret-token", server.takeRequest().getHeader("Authorization"))
+        } finally {
+            ServerLibraryImages.use(null)
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `live channels use the channels route`() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("""{"items":[{"id":"n","title":"Noire","kind":"video","live":true}]}"""))
+        server.start()
+        try {
+            val session = YarmiplaySession("secret-token", 1, server.url("/").toString().trimEnd('/'))
+            val client = ServerLibraryClient({ session }, OkHttpClient.Builder().followRedirects(false).build())
+            val live = client.liveChannels()
+            assertEquals("n", live.items.single().id)
+            assertTrue(live.items.single().live)
+            val request = server.takeRequest()
+            assertEquals("/yarmiplay/libraries/channels/live", request.path)
+            assertEquals("Bearer secret-token", request.getHeader("Authorization"))
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
@@ -248,5 +383,6 @@ class ServerLibrariesTest {
             return if (statuses.isEmpty()) ServerLibraryStatus(ServerLibraryState.PENDING) else statuses.removeFirst()
         }
         override suspend fun relaySize(relayId: String) = 10L
+        override suspend fun liveChannels() = ServerLibraryPage(emptyList(), null)
     }
 }

@@ -8,6 +8,8 @@ import com.yarmiplaytv.data.KnownServer
 import com.yarmiplaytv.data.SettingsStore
 import com.yarmiplaytv.device.DeviceKeyStore
 import com.yarmiplaytv.device.DeviceKeys
+import com.yarmiplaytv.libraries.ServerLibraryImageAuth
+import com.yarmiplaytv.libraries.ServerLibraryImages
 import com.yarmiplaytv.local.FrameGrabber
 import com.yarmiplaytv.local.LocalLibrary
 import com.yarmiplaytv.local.SeekFrames
@@ -362,14 +364,27 @@ class AppContainer(
         scope.launch {
             sync.room.map { it.yarmiplay }.distinctUntilChanged().collect { info -> rememberServer(info) }
         }
-        scope.launch { sync.session.collect(SessionDns::use) }
+        scope.launch {
+            sync.session.collect { session ->
+                SessionDns.use(session)
+                ServerLibraryImages.use(session)
+            }
+        }
         initial.jellyfinServers.forEach(::rememberLanAddress)
         // At home a server's name can lead to the router: the player and images reach it where Syncplay did.
         StreamRoutes.route = SessionDns::direct
         SeekLocals.completeRelay = { url -> relay?.completeFile(url) }
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
-                .components { add(OkHttpNetworkFetcherFactory(callFactory = { SharedHttp.base.newBuilder().dns(SessionDns).build() })) }
+                .components {
+                    add(
+                        OkHttpNetworkFetcherFactory(
+                            callFactory = {
+                                SharedHttp.base.newBuilder().dns(SessionDns).addInterceptor(ServerLibraryImageAuth()).build()
+                            },
+                        ),
+                    )
+                }
                 .build()
         }
         scope.launch {

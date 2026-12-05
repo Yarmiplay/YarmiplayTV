@@ -50,7 +50,7 @@ data class HomeCard(
 
 /** What the home cards say for this device: [tv] has a Player and an Exit card instead of Files, and shorter details. */
 @Composable
-fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCard> {
+fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean, showServerLibraryTile: Boolean = true): List<HomeCard> {
     val room by container.sync.roomView.collectAsStateWithLifecycle()
     val settings by container.settings.collectAsStateWithLifecycle()
     val jellyfin by container.jellyfinServers.collectAsStateWithLifecycle()
@@ -80,7 +80,7 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean): List<HomeCa
                 )
             },
         )
-        if (serverLibrariesVisible(room)) {
+        if (serverLibrariesVisible(room) && showServerLibraryTile) {
             add(
                 HomeCard(
                     HomeCardKind.LIBRARIES,

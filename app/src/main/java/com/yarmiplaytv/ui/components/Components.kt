@@ -422,30 +422,44 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     placeholderIcon: ImageVector? = null,
     badge: String? = null,
+    /** Colour of [badge]. Watched stays the accent; LIVE uses the warning colour. */
+    badgeColor: Color = AppColors.Accent,
+    chip: String? = null,
+    /** Channel avatars are round. Posters stay a rounded rectangle. */
+    circular: Boolean = false,
     /** At most this many lines of the title and of the subtitle; the rest is cut off with an ellipsis. */
     titleLines: Int = 1,
     subtitleLines: Int = 1,
 ) {
+    val shape = if (circular) CircleShape else CardShape
     Column(modifier) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
-            shape = ClickableSurfaceDefaults.shape(CardShape),
-            colors = cardColors(AppColors.SurfaceHigh),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
-            border = focusBorder(),
-        ) {
-            if (placeholderIcon != null) {
-                Icon(placeholderIcon, contentDescription = null, tint = AppColors.TextDim, modifier = Modifier.align(Alignment.Center).size(48.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.fillMaxSize(),
+                shape = ClickableSurfaceDefaults.shape(shape),
+                colors = cardColors(AppColors.SurfaceHigh),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+                border = ClickableSurfaceDefaults.border(
+                    focusedBorder = Border(BorderStroke(3.dp, AppColors.Accent), shape = shape),
+                ),
+            ) {
+                if (placeholderIcon != null) {
+                    Icon(placeholderIcon, contentDescription = null, tint = AppColors.TextDim, modifier = Modifier.align(Alignment.Center).size(48.dp))
+                }
+                if (imageUrl != null) {
+                    AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
             }
-            if (imageUrl != null) {
-                AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // Outside the shaped surface, so a round avatar does not cut the badge off.
+            if (chip != null) {
+                Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) { Pill(chip, AppColors.Accent) }
             }
             if (badge != null) {
-                Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { Pill(badge, AppColors.Accent) }
+                Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { Pill(badge, badgeColor) }
             }
         }
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
+        Text(title, color = AppColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
         if (subtitle != null) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
         }
