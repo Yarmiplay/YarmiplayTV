@@ -63,10 +63,17 @@ class SafLocalLibrary(
             runCatching {
                 resolver.query(parsed, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                     if (c.moveToFirst()) {
-                        name = c.getString(0)
-                        if (!c.isNull(1)) size = c.getLong(1)
+                        val nameCol = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val sizeCol = c.getColumnIndex(OpenableColumns.SIZE)
+                        if (nameCol >= 0) name = c.getString(nameCol)
+                        if (sizeCol >= 0 && !c.isNull(sizeCol)) size = c.getLong(sizeCol)
                     }
                 }
+            }
+            val docId = runCatching { DocumentsContract.getDocumentId(parsed) }.getOrNull()
+            if (!docId.isNullOrBlank()) {
+                val resolved = safFileName(name, docId)
+                if (resolved.isNotBlank()) name = resolved
             }
         } else if (parsed.scheme == "file") {
             parsed.path?.let { java.io.File(it) }?.let { f -> name = f.name; size = f.length() }
@@ -116,14 +123,22 @@ class SafLocalLibrary(
         )
         val rows = ArrayList<SafEntry>()
         resolver.query(children, columns, null, null, null)?.use { c ->
+            val idCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val modifiedCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            if (idCol < 0 || nameCol < 0) return@use
             while (c.moveToNext()) {
-                val name = c.getString(1) ?: continue
+                val id = c.getString(idCol) ?: continue
+                val name = safFileName(c.getString(nameCol), id)
+                if (name.isEmpty()) continue
                 rows += SafEntry(
-                    id = c.getString(0),
+                    id = id,
                     name = name,
-                    mime = c.getString(2),
-                    size = if (c.isNull(3)) 0L else c.getLong(3),
-                    modified = if (c.isNull(4)) 0L else c.getLong(4),
+                    mime = if (mimeCol < 0 || c.isNull(mimeCol)) null else c.getString(mimeCol),
+                    size = if (sizeCol < 0 || c.isNull(sizeCol)) 0L else c.getLong(sizeCol),
+                    modified = if (modifiedCol < 0 || c.isNull(modifiedCol)) 0L else c.getLong(modifiedCol),
                 )
             }
         }
@@ -162,7 +177,9 @@ class SafLocalLibrary(
             return fileSidecarsIn(dir, videoName)
         }
         val treeId = runCatching { DocumentsContract.getTreeDocumentId(parsed) }.getOrNull() ?: return emptyList()
-        return treeSidecarsInParent(parsed, treeId, videoName)
+        // The video may sit in a folder under the granted tree. Listing only the tree root misses those siblings.
+        val parent = runCatching { safFolderContaining(treeId, videoName) { id -> queryChildren(parsed, id) } }.getOrNull() ?: treeId
+        return treeSidecarsInParent(parsed, parent, videoName)
     }
 
     override fun needsSidecarFolderAccess(videoUri: String, videoName: String): Boolean {
@@ -190,34 +207,30 @@ class SafLocalLibrary(
     private fun treeSidecarsBeside(parsed: Uri, videoName: String): List<ExternalSubtitle> {
         val docId = runCatching { DocumentsContract.getDocumentId(parsed) }.getOrNull() ?: return emptyList()
         val treeId = runCatching { DocumentsContract.getTreeDocumentId(parsed) }.getOrNull() ?: return emptyList()
-        val parentId = if ('/' in docId) docId.substringBeforeLast('/') else treeId
-        if (parentId == docId) return emptyList()
+        val parentId = safParentDocumentId(docId, treeId)
+        if (parentId == decodeSafDocumentId(docId)) return emptyList()
         return treeSidecarsInParent(parsed, parentId, videoName)
     }
 
     private fun treeSidecarsInParent(treeUri: Uri, parentId: String, videoName: String): List<ExternalSubtitle> {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-        val rows = mutableListOf<Pair<String, String>>()
-        runCatching {
-            resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val name = c.getString(1) ?: continue
-                    rows += c.getString(0) to name
-                }
+        val rows = runCatching { queryChildren(treeUri, parentId) }.getOrDefault(emptyList())
+        val chosen = subtitleSiblings(videoName, rows.map { it.name }).toSet()
+        val pairs = rows.map { it.id to it.name }
+        return rows.filter { it.name in chosen }.mapNotNull { entry ->
+            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.id).toString()
+            val playable = if (entry.name.endsWith(".idx", ignoreCase = true)) {
+                stageVobSub(uri, entry.name, pairs, treeUri)
+            } else {
+                stageText(uri, entry.name)
             }
-        }
-        val chosen = subtitleSiblings(videoName, rows.map { it.second }).toSet()
-        return rows.filter { it.second in chosen }.mapNotNull { (id, name) ->
-            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString()
-            val playable = if (name.endsWith(".idx", ignoreCase = true)) stageVobSub(uri, name, rows, treeUri) else stageText(uri, name)
-            playable?.let { ExternalSubtitle(it, name.substringBeforeLast('.'), sidecarLanguage(name)) }
+            playable?.let { ExternalSubtitle(it, entry.name.substringBeforeLast('.'), sidecarLanguage(entry.name)) }
         }
     }
 
     private fun nonTreeParentChildrenUri(uri: Uri): Uri? {
         val authority = uri.authority ?: return null
-        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
-        val path = runCatching { DocumentsContract.findDocumentPath(resolver, uri)?.path }.getOrNull()
+        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()?.let(::decodeSafDocumentId)
+        val path = runCatching { DocumentsContract.findDocumentPath(resolver, uri)?.path?.map(::decodeSafDocumentId) }.getOrNull()
         val parentId = path?.getOrNull(path.lastIndex - 1)
             ?: docId?.substringBeforeLast('/', "")?.takeIf { it.isNotEmpty() && it != docId }
             ?: return null
@@ -237,9 +250,13 @@ class SafLocalLibrary(
         val rows = mutableListOf<Pair<String, String>>()
         runCatching {
             resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                val idCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                if (idCol < 0 || nameCol < 0) return@use
                 while (c.moveToNext()) {
-                    val id = c.getString(0) ?: continue
-                    val name = c.getString(1) ?: continue
+                    val id = c.getString(idCol) ?: continue
+                    val name = safFileName(c.getString(nameCol), id)
+                    if (name.isEmpty()) continue
                     rows += id to name
                 }
             }

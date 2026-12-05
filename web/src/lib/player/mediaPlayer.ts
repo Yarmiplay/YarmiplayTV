@@ -6,7 +6,8 @@ import { Demuxer, type Chapter, type StreamInfo, type TimedPacket } from "./demu
 import { createLibAV, type LibAV } from "./libav";
 import { Renderer } from "./renderer";
 import { isMotionVideo } from "./spectrum";
-import { externalScript, externalSubtitlesFirst, PGS, PgsLayer, ScriptSubtitles, SubtitleLayer, TEXT_SUBTITLES } from "./subtitles";
+import { applyAssOverride, externalScript, externalSubtitlesFirst, PGS, PgsLayer, ScriptSubtitles, SubtitleLayer, TEXT_SUBTITLES } from "./subtitles";
+import { currentAssOverride } from "../data/settings";
 import { sidecarLanguage } from "../media/seekThumbs";
 import { openSoftwareVideo, openVideoDecoding, type VideoDecoding } from "./video";
 
@@ -115,6 +116,8 @@ export class MediaPlayer implements PlayerAdapter {
   private output: AudioOutput | null = null;
   private subtitles: SubtitleLayer | PgsLayer | ScriptSubtitles | null = null;
   private readonly scripts = new Map<number, string>();
+  /** External files that are ASS or SSA, so the override setting applies. SRT stays as converted. */
+  private readonly assScripts = new Set<number>();
   private nextExternalId = -1;
 
   private readonly frames: VideoFrame[] = [];
@@ -395,8 +398,9 @@ export class MediaPlayer implements PlayerAdapter {
    */
   async addExternalSubtitle(fileName: string, text: string, language: string | null, select: boolean) {
     const id = this.nextExternalId--;
-    this.scripts.set(id, externalScript(text));
     const ext = fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
+    this.scripts.set(id, externalScript(text));
+    if (ext === "ass" || ext === "ssa") this.assScripts.add(id);
     const track: Track = {
       id,
       kind: "subtitle",
@@ -435,7 +439,8 @@ export class MediaPlayer implements PlayerAdapter {
     if (!script) return;
     await this.subtitles?.destroy();
     if (generation !== this.generation || this.closed) return;
-    const sub = new ScriptSubtitles(this.acquireSubtitleCanvas(), script);
+    const shown = this.assScripts.has(id) ? applyAssOverride(script, currentAssOverride()) : script;
+    const sub = new ScriptSubtitles(this.acquireSubtitleCanvas(), shown);
     await sub.ready().catch(() => {});
     if (generation !== this.generation || this.closed) {
       await sub.destroy();
@@ -520,7 +525,7 @@ export class MediaPlayer implements PlayerAdapter {
     if (!demuxer) return;
     const [header, fonts] = await Promise.all([demuxer.extradata(stream), demuxer.attachments()]);
     if (generation !== this.generation || this.closed) return;
-    const sub = new SubtitleLayer(this.acquireSubtitleCanvas(), stream, header, fonts);
+    const sub = new SubtitleLayer(this.acquireSubtitleCanvas(), stream, header, fonts, currentAssOverride());
     await sub.ready().catch(() => {});
     if (generation !== this.generation || this.closed) {
       await sub.destroy();
@@ -547,6 +552,7 @@ export class MediaPlayer implements PlayerAdapter {
     await this.subtitles?.destroy();
     this.subtitles = null;
     this.scripts.clear();
+    this.assScripts.clear();
     this.nextExternalId = -1;
     await video?.close().catch(() => {});
     await audio?.close().catch(() => {});

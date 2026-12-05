@@ -56,8 +56,16 @@ data class JellyfinSession(
      * 2.9.1 rewrote some saved HTTPS entries to HTTP). Never written for a URL that is already `https://`.
      */
     val preferHttps: Boolean = false,
+    /**
+     * Kept so a rejected token can be signed in again after a reboot. Empty for Quick Connect and for
+     * sessions saved before this was stored. Never part of [toString].
+     */
+    val password: String = "",
 ) {
     val isShared: Boolean get() = sharedBy.isNotEmpty()
+
+    override fun toString(): String =
+        "JellyfinSession(serverUrl=$serverUrl, serverName=$serverName, serverId=$serverId, userId=$userId, userName=$userName, preferHttps=$preferHttps, shared=$isShared)"
 }
 
 sealed interface QuickConnectState {
@@ -223,13 +231,14 @@ class JellyfinClient(
         } catch (e: MediaSourceException) {
             if (e.httpCode == 401) throw MediaSourceException("Wrong username or password", 401) else throw e
         }
-        return sessionFrom(preferred, info, auth)
+        return sessionFrom(preferred, info, auth).copy(password = password)
     }
 
     companion object {
         /**
          * True when the failure means we spoke TLS to a port that only speaks plain HTTP
-         * (OpenSSL "Unsupported or unrecognized SSL message", WRONG_VERSION_NUMBER, …).
+         * (OpenSSL "Unsupported or unrecognized SSL message", WRONG_VERSION_NUMBER, Android
+         * Conscrypt "Unable to parse TLS packet header", …).
          */
         fun isPlainHttpSslFailure(error: Throwable): Boolean {
             var e: Throwable? = error
@@ -237,6 +246,9 @@ class JellyfinClient(
                 val msg = e.message.orEmpty().lowercase()
                 if ("unsupported or unrecognized ssl message" in msg ||
                     "wrong_version_number" in msg ||
+                    "wrong version number" in msg ||
+                    "unable to parse tls packet header" in msg ||
+                    "packet length too long" in msg ||
                     "plaintext http request was sent to https port" in msg ||
                     "received fatal alert: protocol_version" in msg && e is SSLException
                 ) {

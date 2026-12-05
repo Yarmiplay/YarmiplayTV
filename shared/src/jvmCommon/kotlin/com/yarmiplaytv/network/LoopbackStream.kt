@@ -50,13 +50,35 @@ internal class LoopbackStream {
         accept.start()
     }
 
-    fun publish(fileName: String, size: Long, reader: RemoteReader, release: () -> Unit = {}): String {
+    fun publish(
+        fileName: String,
+        size: Long,
+        reader: RemoteReader,
+        sidecars: List<NamedBytes> = emptyList(),
+        release: () -> Unit = {},
+    ): String {
         val token = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "video" }
-            .replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val previous = current.getAndSet(Published(token, safeName, size.coerceAtLeast(0L), reader, release))
+        val used = HashSet<String>()
+        val safeName = uniqueSafeName(fileName, used)
+        val byOriginal = LinkedHashMap<String, String>()
+        val bytes = LinkedHashMap<String, ByteArray>()
+        for (sidecar in sidecars) {
+            val safe = uniqueSafeName(sidecar.name, used)
+            byOriginal[sidecar.name] = safe
+            bytes[safe] = sidecar.bytes
+        }
+        val previous = current.getAndSet(
+            Published(token, safeName, size.coerceAtLeast(0L), reader, byOriginal, bytes, release),
+        )
         previous?.let(::releasePublished)
         return "http://127.0.0.1:$port/t/$token/$safeName"
+    }
+
+    /** The localhost address of a subtitle published with the current file, or null when it was not. */
+    fun sidecarUrl(originalName: String): String? {
+        val published = current.get() ?: return null
+        val safe = published.sidecarNames[originalName] ?: return null
+        return "http://127.0.0.1:$port/t/${published.token}/s/$safe"
     }
 
     fun release() {
@@ -90,7 +112,20 @@ internal class LoopbackStream {
         val path = request[1].substringBefore('?')
         val published = current.get()
         val parts = path.split('/').filter { it.isNotEmpty() }
-        if (published == null || parts.size != 3 || parts[0] != "t" || parts[1] != published.token || parts[2] != published.name) {
+        if (published == null || parts.size < 3 || parts[0] != "t" || parts[1] != published.token) {
+            writeStatus(socket, 404, "Not Found", 0, null)
+            return
+        }
+        if (parts.size == 4 && parts[2] == "s") {
+            val bytes = published.sidecars[parts[3]]
+            if (bytes == null) {
+                writeStatus(socket, 404, "Not Found", 0, null)
+                return
+            }
+            serveBytes(socket, method, lines, bytes)
+            return
+        }
+        if (parts.size != 3 || parts[2] != published.name) {
             writeStatus(socket, 404, "Not Found", 0, null)
             return
         }
@@ -119,6 +154,35 @@ internal class LoopbackStream {
             left -= read
         }
         output.flush()
+    }
+
+    private fun serveBytes(socket: Socket, method: String, lines: List<String>, bytes: ByteArray) {
+        val range = lines.firstOrNull { it.startsWith("Range:", ignoreCase = true) }?.substringAfter(':')?.trim()
+        val size = bytes.size.toLong()
+        val (start, end) = parseRange(range, size) ?: run {
+            writeStatus(socket, 416, "Range Not Satisfiable", 0, "bytes */$size")
+            return
+        }
+        val length = end - start + 1
+        val status = if (range == null) 200 else 206
+        val contentRange = if (range == null) null else "bytes $start-$end/$size"
+        writeStatus(socket, status, if (status == 200) "OK" else "Partial Content", length, contentRange)
+        if (method == "HEAD" || length == 0L) return
+        val from = start.toInt()
+        socket.getOutputStream().write(bytes, from, length.toInt())
+    }
+
+    private fun uniqueSafeName(fileName: String, used: MutableSet<String>): String {
+        val base = fileName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "file" }
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        var candidate = base
+        var n = 2
+        while (!used.add(candidate)) {
+            val dot = base.lastIndexOf('.')
+            candidate = if (dot > 0) base.substring(0, dot) + "_$n" + base.substring(dot) else base + "_$n"
+            n++
+        }
+        return candidate
     }
 
     private fun parseRange(header: String?, size: Long): Pair<Long, Long>? {
@@ -167,6 +231,10 @@ internal class LoopbackStream {
         val name: String,
         val size: Long,
         val reader: RemoteReader,
+        /** Original subtitle name to the safe path segment. */
+        val sidecarNames: Map<String, String>,
+        /** Safe path segment to the subtitle bytes. */
+        val sidecars: Map<String, ByteArray>,
         val release: () -> Unit,
     ) {
         @Volatile var released = false

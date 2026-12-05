@@ -86,13 +86,26 @@ class NetworkLibrary(
         // session per address otherwise keeps the old transfer and the new file dies after its first buffer.
         backend.releasePublished()
         val remote = backend.open(place, path)
-        val playbackUrl = backend.publish(name, remote.size, remote.reader) { remote.close() }
-        val sidecars = writeSidecars(remote.sidecars)
+        val playbackUrl = backend.publish(name, remote.size, remote.reader, remote.sidecars) { remote.close() }
+        // The same localhost server as the video. A file:// copy is the fallback when a backend cannot serve them.
+        val sidecars = httpSidecars(remote.sidecars).ifEmpty { writeSidecars(remote.sidecars) }
         OpenedNetworkFile(playbackUrl, name, remote.size, sidecars)
     }
 
     /** Closes the FTP or SMB file the player was reading, once playback has moved on. */
     fun releasePlayback() = backend.releasePublished()
+
+    private fun httpSidecars(sidecars: List<NamedBytes>): List<ExternalSubtitle> {
+        if (sidecars.isEmpty()) return emptyList()
+        val out = ArrayList<ExternalSubtitle>(sidecars.size)
+        for (named in sidecars) {
+            val url = backend.publishedSidecarUrl(named.name) ?: return emptyList()
+            val safe = named.name.substringAfterLast('/').substringAfterLast('\\')
+            if (safe.isBlank() || safe == "." || safe == ".." || safe.any { it == '\u0000' }) return emptyList()
+            out += ExternalSubtitle(url, safe.substringBeforeLast('.'), sidecarLanguage(safe))
+        }
+        return out
+    }
 
     private fun writeSidecars(sidecars: List<NamedBytes>): List<ExternalSubtitle> {
         sidecarDir.deleteRecursively()

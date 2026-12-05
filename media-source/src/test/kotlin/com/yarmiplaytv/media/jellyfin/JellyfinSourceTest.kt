@@ -316,6 +316,14 @@ class JellyfinSourceTest {
         )
         assertTrue(JellyfinClient.isPlainHttpSslFailure(SSLException("error:0A00010B:SSL routines::wrong version number")))
         assertFalse(JellyfinClient.isPlainHttpSslFailure(MediaSourceException("Cannot reach host:8096 (timed out)")))
+        val android = SSLException("Unable to parse TLS packet header")
+        assertTrue(
+            JellyfinClient.isPlainHttpSslFailure(
+                MediaSourceException("Cannot reach 192.168.1.5:8096 (${android.message})", cause = android),
+            ),
+        )
+        assertTrue(JellyfinClient.isPlainHttpSslFailure(SSLException("error:100000f7:SSL routines:OPENSSL_internal:WRONG_VERSION_NUMBER")))
+        assertTrue(JellyfinClient.isPlainHttpSslFailure(SSLException("packet length too long")))
     }
 
     @Test

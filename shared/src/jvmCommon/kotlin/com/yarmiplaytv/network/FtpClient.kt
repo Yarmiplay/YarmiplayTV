@@ -50,15 +50,13 @@ internal class FtpClient(
     }
 
     fun list(path: String): List<FtpListEntry> = synchronized(lock) {
-        val data = openData()
-        val listed = command(if (path.isEmpty()) "LIST" else "LIST ${sanitize(path)}")
-        if (listed.code != 150 && listed.code != 125) {
-            data.close()
-            throw java.io.IOException("FTP can't list that folder")
-        }
-        val text = data.use { it.getInputStream().bufferedReader(StandardCharsets.UTF_8).readText() }
-        finishTransfer()
-        text.lineSequence().mapNotNull(::parseListLine).filter { it.name != "." && it.name != ".." }.take(MAX_LIST).toList()
+        val listed = transferText(if (path.isEmpty()) "LIST" else "LIST ${sanitize(path)}")
+        val parsed = listed.lineSequence().mapNotNull(::parseListLine).filter { it.name != "." && it.name != ".." }.toList()
+        // A listing that came back but did not match LIST (some servers only speak MLSD) is read again as facts.
+        if (parsed.isNotEmpty() || listed.isBlank()) return@synchronized parsed.take(MAX_LIST)
+        val facts = runCatching { transferText(if (path.isEmpty()) "MLSD" else "MLSD ${sanitize(path)}") }.getOrNull()
+            ?: return@synchronized emptyList()
+        facts.lineSequence().mapNotNull(::parseListLine).filter { it.name != "." && it.name != ".." }.take(MAX_LIST).toList()
     }
 
     /**
@@ -299,7 +297,8 @@ internal class FtpClient(
             val trimmed = line.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("total ")) return null
             parseUnix(trimmed)?.let { return it }
-            return parseWindows(trimmed)
+            parseWindows(trimmed)?.let { return it }
+            return parseMlsd(trimmed)
         }
 
         private fun parseUnix(line: String): FtpListEntry? {
@@ -315,11 +314,51 @@ internal class FtpClient(
         }
 
         private fun parseWindows(line: String): FtpListEntry? {
-            val match = Regex("""^\d{2}-\d{2}-\d{2}\s+\d{2}:\d{2}(?:AM|PM)\s+(<DIR>|\d+)\s+(.+)$""", RegexOption.IGNORE_CASE)
-                .matchEntire(line) ?: return null
+            // `03:04PM` and `03:04 PM`, and a two- or four-digit year. The name may contain spaces.
+            val match = Regex(
+                """^\d{2}-\d{2}-\d{2,4}\s+\d{1,2}:\d{2}\s*(?:AM|PM)?\s+(<DIR>|\d+)\s+(.+)$""",
+                RegexOption.IGNORE_CASE,
+            ).matchEntire(line) ?: return null
             val marker = match.groupValues[1]
             val directory = marker.equals("<DIR>", ignoreCase = true)
             return FtpListEntry(match.groupValues[2].trim(), directory, if (directory) 0L else marker.toLongOrNull() ?: 0L)
         }
+
+        /** `type=file;size=12; filename with spaces.ass` — the name is everything after the first space. */
+        private fun parseMlsd(line: String): FtpListEntry? {
+            val space = line.indexOf(' ')
+            val facts: String
+            val name: String
+            if (space > 0 && '=' in line.substring(0, space)) {
+                facts = line.substring(0, space)
+                name = line.substring(space + 1).trim()
+            } else {
+                return null
+            }
+            if (name.isEmpty() || name == "." || name == "..") return null
+            var type = ""
+            var size = 0L
+            for (fact in facts.split(';')) {
+                val key = fact.substringBefore('=').trim().lowercase()
+                val value = fact.substringAfter('=', "")
+                if (key == "type") type = value.lowercase()
+                if (key == "size") size = value.toLongOrNull() ?: size
+            }
+            if (type == "cdir" || type == "pdir") return null
+            val directory = type == "dir"
+            return FtpListEntry(name, directory, if (directory) 0L else size)
+        }
+    }
+
+    private fun transferText(commandLine: String): String {
+        val data = openData()
+        val reply = command(commandLine)
+        if (reply.code != 150 && reply.code != 125) {
+            data.close()
+            throw java.io.IOException("FTP can't list that folder")
+        }
+        val text = data.use { it.getInputStream().bufferedReader(StandardCharsets.UTF_8).readText() }
+        finishTransfer()
+        return text
     }
 }

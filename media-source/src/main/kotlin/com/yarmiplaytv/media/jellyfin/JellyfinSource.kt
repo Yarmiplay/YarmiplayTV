@@ -14,12 +14,14 @@ import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.media.MediaSourceException
 import com.yarmiplaytv.media.PlayableMedia
+import com.yarmiplaytv.media.retryWhileNetworkDown
 import com.yarmiplaytv.media.PlaybackReport
 import com.yarmiplaytv.media.ReportState
 import com.yarmiplaytv.media.ResolveResult
 import com.yarmiplaytv.media.SkipSegment
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.cancellation.CancellationException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -28,6 +30,8 @@ class JellyfinSource(
     private val client: JellyfinClient,
     session: JellyfinSession,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Persists a token signed in again from the saved password. The saved URL is not rewritten. */
+    private val onSession: (JellyfinSession) -> Unit = {},
 ) : MediaSource {
 
     @Volatile var session: JellyfinSession = session
@@ -88,7 +92,7 @@ class JellyfinSource(
         if (cached != null && now - cached.first < 60_000) {
             return@withProbe cached.second
         }
-        val views = fetchViews()
+        val views = retryWhileNetworkDown { fetchViews() }
         val result = views.items
             .filter { it.collectionType == null || it.collectionType in VIDEO_COLLECTIONS }
             .map { it.toMediaItem(forceType = MediaItemType.LIBRARY) }
@@ -96,7 +100,7 @@ class JellyfinSource(
         result
     }
 
-    private suspend fun fetchViews(): ItemsResult {
+    private suspend fun fetchViews(allowReauth: Boolean = true): ItemsResult {
         try {
             return try {
                 client.get(base, token, "UserViews") { addQueryParameter("userId", session.userId) }
@@ -105,6 +109,9 @@ class JellyfinSource(
                 client.get(base, token, "Users/${session.userId}/Views") { }
             }
         } catch (e: MediaSourceException) {
+            if (allowReauth && (e.httpCode == 401 || e.httpCode == 403) && reauthenticate()) {
+                return fetchViews(allowReauth = false)
+            }
             val probe = JellyfinClient.preferredProbeUrl(session)
             if (!adoptPlainHttpFallback(e)) throw e
             return try {
@@ -112,11 +119,40 @@ class JellyfinSource(
             } catch (httpErr: MediaSourceException) {
                 if (httpErr.httpCode == 404) {
                     client.get(requestBase, token, "Users/${session.userId}/Views") { }
+                } else if (allowReauth && (httpErr.httpCode == 401 || httpErr.httpCode == 403) && reauthenticate()) {
+                    fetchViews(allowReauth = false)
                 } else {
                     throw JellyfinClient.bothSchemesFailed(probe, e, requestBase, httpErr)
                 }
             }
         }
+    }
+
+    /**
+     * Signs in again with the password kept on the session. A shared server has no password here.
+     * The new token stays on this instance; [onSession] writes it back. A wrong password leaves the session as it was.
+     */
+    private suspend fun reauthenticate(): Boolean {
+        val saved = session
+        if (saved.password.isEmpty() || saved.isShared) return false
+        val fresh = try {
+            client.login(saved.serverUrl, saved.userName, saved.password)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false
+        }
+        session = fresh.copy(
+            password = saved.password,
+            preferHttps = saved.preferHttps,
+            lanAddress = saved.lanAddress.ifEmpty { fresh.lanAddress },
+            sharedBy = saved.sharedBy,
+            candidateUrls = saved.candidateUrls.ifEmpty { fresh.candidateUrls },
+            noLongerShared = false,
+        )
+        cachedLibraries = null
+        onSession(session)
+        return true
     }
 
     override suspend fun children(parent: MediaItem): List<MediaItem> {

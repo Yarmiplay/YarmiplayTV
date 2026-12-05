@@ -984,6 +984,7 @@ fun TracksContent(container: AppContainer, type: TrackType, onPicked: () -> Unit
         if (type == TrackType.SUBTITLE) {
             SubtitleSizeControls(container)
             SubtitleTimingControls(container)
+            AssOverrideControls(container)
             SubtitleAdjustments(container)
             TrackRow("Off", list.none { it.selected }) { container.player.selectTrack(type, null); onPicked() }
         }

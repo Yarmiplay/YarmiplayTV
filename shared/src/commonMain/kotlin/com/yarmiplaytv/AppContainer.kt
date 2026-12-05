@@ -21,6 +21,9 @@ import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.media.MediaSourceException
 import com.yarmiplaytv.media.Redact
 import com.yarmiplaytv.media.ServerMismatchException
+import com.yarmiplaytv.media.isConnectTimeout
+import com.yarmiplaytv.media.isNetworkNotReady
+import com.yarmiplaytv.media.retryWhileNetworkDown
 import com.yarmiplaytv.media.SharedHttp
 import com.yarmiplaytv.media.jellyfin.ClientInfo
 import com.yarmiplaytv.media.jellyfin.JellyfinClient
@@ -91,6 +94,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Process-wide singletons (one mpv instance, one Syncplay connection, the media servers). */
@@ -496,7 +500,18 @@ class AppContainer(
         val refresh = source.withProbe {
             val session = source.session
             source.resetToPreferredProbe()
-            val result = runCatching { jellyfinClient.validate(session) }
+            val result = try {
+                retryWhileNetworkDown {
+                    runCatching { jellyfinClient.validate(session) }.also { caught ->
+                        val err = caught.exceptionOrNull()
+                        if (err != null && (isNetworkNotReady(err) || isConnectTimeout(err))) throw err
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
             val valid = result.getOrNull()
             val failure = result.exceptionOrNull()
             when {
@@ -514,10 +529,21 @@ class AppContainer(
                     if (!session.noLongerShared) put(jellyfinSource(session.copy(noLongerShared = true)))
                     false
                 }
-                valid == false -> {
-                    Logger.w(TAG, "Stored Jellyfin session for ${source.displayName} was revoked")
-                    removeServer(source.key)
-                    false
+                valid == false -> when (val again = signInAgain(session)) {
+                    is SignedInAgain -> {
+                        Logger.i(TAG, "Signed in to ${source.displayName} again from the saved password")
+                        put(jellyfinSource(again.session))
+                        true
+                    }
+                    SignInRejected -> {
+                        Logger.w(TAG, "Stored Jellyfin session for ${source.displayName} was revoked")
+                        removeServer(source.key)
+                        false
+                    }
+                    SignInLater -> {
+                        Logger.w(TAG, "Jellyfin ${source.displayName} rejected the saved token; it will be tried again")
+                        false
+                    }
                 }
                 valid == true && session.noLongerShared -> {
                     put(jellyfinSource(session.copy(noLongerShared = false)))
@@ -536,6 +562,32 @@ class AppContainer(
             }
         }
         if (refresh) runCatching { source.refreshIndex() }
+    }
+
+    /**
+     * A saved password signs in again when the token was rejected. No password (Quick Connect, or a session
+     * saved before passwords were kept) is treated as revoked. A network error keeps the server for the next try.
+     */
+    private suspend fun signInAgain(session: JellyfinSession): SignInAgain {
+        if (session.password.isEmpty() || session.isShared) return SignInRejected
+        return try {
+            val fresh = jellyfinClient.login(session.serverUrl, session.userName, session.password)
+            SignedInAgain(
+                fresh.copy(
+                    password = session.password,
+                    preferHttps = session.preferHttps,
+                    lanAddress = session.lanAddress.ifEmpty { fresh.lanAddress },
+                    sharedBy = session.sharedBy,
+                    candidateUrls = session.candidateUrls.ifEmpty { fresh.candidateUrls },
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MediaSourceException) {
+            if (e.httpCode == 401 || e.httpCode == 403) SignInRejected else SignInLater
+        } catch (_: Exception) {
+            SignInLater
+        }
     }
 
     /** A shared Jellyfin whose address stopped answering, at another address its host gave that works. */
@@ -591,7 +643,13 @@ class AppContainer(
         scope.launch { runCatching { newSource.refreshIndex() } }
     }
 
-    private fun jellyfinSource(session: JellyfinSession) = JellyfinSource(jellyfinClient, session)
+    private fun jellyfinSource(session: JellyfinSession): JellyfinSource =
+        JellyfinSource(jellyfinClient, session, onSession = ::persistJellyfinSession)
+
+    /** The live source already holds the new token; this writes that list back. */
+    private fun persistJellyfinSession(@Suppress("UNUSED_PARAMETER") refreshed: JellyfinSession) {
+        save(_servers.value)
+    }
 
     /** Adds a Plex server, or replaces the saved sign-in for the same server. */
     fun addPlex(session: PlexSession) = put(PlexSource(plexClient, session))
@@ -633,6 +691,11 @@ class AppContainer(
         val plex = list.filterIsInstance<PlexSource>().map { it.session }
         scope.launch { saveLock.withLock { settingsStore.saveServers(jellyfin, plex) } }
     }
+
+    private sealed interface SignInAgain
+    private data class SignedInAgain(val session: JellyfinSession) : SignInAgain
+    private data object SignInRejected : SignInAgain
+    private data object SignInLater : SignInAgain
 
     private companion object {
         const val TAG = "AppContainer"

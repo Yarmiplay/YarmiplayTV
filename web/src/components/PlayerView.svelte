@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { attachPlayer, go, session as sessionStore, settings } from "../app/context";
+  import { attachPlayer, changeSettings, go, session as sessionStore, settings } from "../app/context";
+  import type { AssOverride } from "../lib/data/settings";
   import { FileSource, HttpSource, type ByteSource } from "../lib/player/bytes";
   import { MediaPlayer, type PlayerState } from "../lib/player/mediaPlayer";
   import { approach, barsFromFrequency, idle, showSpectrum } from "../lib/player/spectrum";
@@ -951,6 +952,21 @@
             <SubtitleSearchPanel onBack={() => (searchingOnlineSubs = false)} onAttached={() => (searchingOnlineSubs = false)} />
           {:else}
             <ul class="tracks">
+              <li>
+                <button
+                  data-testid="player_ass_override"
+                  onclick={() => {
+                    const order: AssOverride[] = ["off", "position", "style", "both"];
+                    const current = $settings.playback.subtitleOverride;
+                    const next = order[(Math.max(0, order.indexOf(current)) + 1) % order.length];
+                    const track = s?.subtitleTrack;
+                    changeSettings((x) => ({ ...x, playback: { ...x.playback, subtitleOverride: next } }));
+                    if (track !== undefined && track !== null) void player?.selectSubtitle(track);
+                  }}
+                >
+                  ASS override: {{ off: "Off", position: "Position", style: "Style", both: "Position and style" }[$settings.playback.subtitleOverride]}
+                </button>
+              </li>
               <li><button class:on={s.subtitleTrack === null} onclick={() => player?.selectSubtitle(null)}>Off</button></li>
               {#each s.subtitleTracks as t (t.id)}
                 <li>

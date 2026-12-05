@@ -67,6 +67,23 @@ export interface PlaybackPrefs {
   onlineSubtitlesSearch: boolean;
   /** Preferred language code for online subtitle search (default: English `"en"`). */
   onlineSubtitlesLanguage: string;
+  /**
+   * ASS/SSA only. Off leaves the file's position and style. `position`, `style`, or `both` use the player's own,
+   * the same choices as Settings > Playback on the other apps.
+   */
+  subtitleOverride: AssOverride;
+}
+
+export type AssOverride = "off" | "position" | "style" | "both";
+
+export function assOverrideOf(value: string | null): AssOverride {
+  if (value === "position" || value === "style" || value === "both" || value === "off") return value;
+  return "off";
+}
+
+/** The saved ASS override, read when a subtitle is opened so a change applies to the next draw. */
+export function currentAssOverride(): AssOverride {
+  return assOverrideOf(read("pb_sub_override"));
 }
 
 export interface Settings {
@@ -199,6 +216,7 @@ export function load(): Settings {
       playerLabels: bool("pb_player_labels", false),
       onlineSubtitlesSearch: bool("pb_online_subs", false),
       onlineSubtitlesLanguage: text("pb_online_subs_lang", "en") || "en",
+      subtitleOverride: assOverrideOf(read("pb_sub_override")),
     },
     deviceName: text("device_name", "") || defaultDeviceName(),
     deviceId: deviceId(),
@@ -263,6 +281,7 @@ export function save(settings: Settings) {
   write("pb_player_labels", String(p.playerLabels));
   write("pb_online_subs", String(p.onlineSubtitlesSearch));
   write("pb_online_subs_lang", p.onlineSubtitlesLanguage || "en");
+  write("pb_sub_override", p.subtitleOverride || "off");
   write("device_name", settings.deviceName);
   write("share_files", String(settings.shareFiles));
   write("predownload_wifi", String(settings.preDownloadPlaylistWifi));
