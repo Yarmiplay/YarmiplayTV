@@ -23,6 +23,7 @@ import com.yarmiplaytv.relay.RelayManager
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.FileInfo
 import com.yarmiplaytv.syncplay.Filenames
+import com.yarmiplaytv.syncplay.RelayFile
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.SyncplayClient
 import com.yarmiplaytv.syncplay.SyncplayEvent
@@ -41,8 +42,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -706,6 +707,10 @@ class PlaylistController(
     /**
      * Plays a relay file a library request named, on this device only. The room playlist is not changed;
      * a room request is placed by the server itself.
+     *
+     * A live capture is a growing file. The room's relay list already says so (`media`). That file plays
+     * through [RelayManager.open], the same path as a playlist entry, so the player gets the live playlist
+     * of what has been written. A finished file has no `media` and keeps the direct open.
      */
     fun playServerLibraryFile(title: String, fileName: String, relayId: String, sizeBytes: Long) {
         val manager = relay
@@ -714,23 +719,49 @@ class PlaylistController(
             return
         }
         scope.launch {
-            val url = runCatching { manager.openDirect(relayId, fileName, sizeBytes) }.getOrElse {
+            val listed = relayFile(relayId)
+            val opened = if (listed?.media != null) {
+                runCatching { manager.open(listed) }.map { url ->
+                    NowPlaying(
+                        title = title.ifBlank { fileName },
+                        fileName = fileName,
+                        sizeBytes = listed.size,
+                        durationHint = listed.duration,
+                        url = url,
+                        episode = episodeFromFile(fileName),
+                        growing = true,
+                    )
+                }
+            } else {
+                runCatching { manager.openDirect(relayId, fileName, sizeBytes) }.map { url ->
+                    NowPlaying(
+                        title = title.ifBlank { fileName },
+                        fileName = fileName,
+                        sizeBytes = sizeBytes,
+                        durationHint = 0.0,
+                        url = url,
+                        episode = episodeFromFile(fileName),
+                    )
+                }
+            }
+            val playing = opened.getOrElse {
                 sync.postLocal("Can't play $title", isError = true)
                 return@launch
             }
             _openPlayerRequests.value++
-            load(
-                NowPlaying(
-                    title = title.ifBlank { fileName },
-                    fileName = fileName,
-                    sizeBytes = sizeBytes,
-                    durationHint = 0.0,
-                    url = url,
-                    episode = episodeFromFile(fileName),
-                ),
-                resetPosition = true,
-                fromRoom = false,
-            )
+            load(playing, resetPosition = true, fromRoom = false)
+        }
+    }
+
+    /**
+     * The relay entry for [id]. The list is sent when the server registers the file, which can land just after
+     * the ticket that names it, so a missing id is waited on briefly.
+     */
+    private suspend fun relayFile(id: String): RelayFile? {
+        sync.room.value.yarmiplay.relayFiles.firstOrNull { it.id == id }?.let { return it }
+        return withTimeoutOrNull(RELAY_LIST_WAIT_MS) {
+            sync.room.first { room -> room.yarmiplay.relayFiles.any { it.id == id } }
+                .yarmiplay.relayFiles.first { it.id == id }
         }
     }
 
@@ -1243,6 +1274,8 @@ class PlaylistController(
         private const val PREPARE_DELAY_MS = 1_500L
         /** A lookup this old is done again: the servers' libraries may have changed. */
         private const val PREPARED_MAX_AGE_MS = 30 * 60 * 1000L
+        /** How long a solo library play waits for the relay list to name its file. */
+        private const val RELAY_LIST_WAIT_MS = 2_000L
 
         /** [searchableEntry] for a [status], the [room] and the file loaded here ([playingFileName], null when none). */
         fun searchableEntry(status: PlaylistStatus, room: RoomState, playingFileName: String?): String? {
