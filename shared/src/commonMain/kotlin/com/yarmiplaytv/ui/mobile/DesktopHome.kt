@@ -203,7 +203,8 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                         }
                     }
                     val libraryNames = previews.map { it.library }
-                    val libraryCards = homeLibraryCards(libraryNames, source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
+                    // Each Jellyfin library already has a preview row. This row is only Anime and Channels.
+                    val libraryCards = homeLibraryCards(emptyList(), source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
                     if (libraryCards.isNotEmpty()) {
                         HomeLibraryPosterRow(libraryCards, 200.dp)
                     }

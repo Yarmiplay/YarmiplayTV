@@ -78,13 +78,11 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
     val folders by container.local.folders.collectAsStateWithLifecycle()
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
-    var jellyfinLibraries by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     val ghostLibraries = rememberGhostLibraries(container)
 
-    // Libraries live on the Library tab here. Desktop home keeps a short preview of each one.
+    // Jellyfin libraries stay on the Library tab. Anime and Channels are the only library posters on this Home.
     LaunchedEffect(source) {
-        val s = source ?: run { recent = emptyList(); serverRecents = emptyList(); jellyfinLibraries = emptyList(); return@LaunchedEffect }
-        jellyfinLibraries = runCatching { s.libraries() }.getOrDefault(emptyList())
+        val s = source ?: run { recent = emptyList(); serverRecents = emptyList(); return@LaunchedEffect }
         if (s is CompositeMediaSource) {
             recent = emptyList()
             serverRecents = recentByServer(s.sources)
@@ -127,7 +125,7 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
                 }
             }
         }
-        val libraryCards = homeLibraryCards(jellyfinLibraries, source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
+        val libraryCards = homeLibraryCards(emptyList(), source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
         if (libraryCards.isNotEmpty()) {
             item { HomeLibraryPosterRow(libraryCards, if (kind.isLarge) 200.dp else 168.dp) }
         }
@@ -199,7 +197,7 @@ fun RecentRow(
     }
 }
 
-/** Jellyfin libraries with Anime and Channels beside them. */
+/** Anime and Channels on phone and desktop Home. A TV puts the Jellyfin libraries in the same row. */
 @Composable
 fun HomeLibraryPosterRow(cards: List<HomeLibraryCard>, cardWidth: Dp) {
     SectionHeader("Libraries")
