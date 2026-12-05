@@ -328,6 +328,25 @@ class ServerLibrariesTest {
         assertEquals(LibraryActionResult.Failed(SERVER_LIBRARY_TIMEOUT), actions.play("lib", "item"))
         assertEquals(ServerLibraryMode.SOLO, api.modes.single())
 
+        val preparing = ScriptedApi()
+        time = 0
+        val longer = ServerLibraryActions(
+            preparing,
+            intervalMs = 1_000,
+            soloTimeoutMs = 2_000,
+            workingCapMs = 5_000,
+            now = { time },
+            wait = { time += it },
+        )
+        preparing.accepted = ServerLibraryAccepted(
+            "ticket",
+            parseStatus("""{"ticket":"ticket","status":"pending","phase":"preparing"}"""),
+        )
+        repeat(4) { preparing.statuses += ServerLibraryStatus(ServerLibraryState.PENDING, working = true) }
+        preparing.statuses += ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("clip.mkv", "abc123", 11))
+        assertEquals(LibraryActionResult.Ready("clip.mkv", "abc123", 11), longer.play("lib", "item"))
+        assertTrue(time > 2_000)
+
         val parked = ScriptedApi()
         val gate = CompletableDeferred<Unit>()
         parked.hold = gate
@@ -374,6 +393,18 @@ class ServerLibrariesTest {
         val queued = parseStatus("""{"status":"queued"}""")
         assertEquals(ServerLibraryState.PENDING, queued.state)
         assertTrue(queued.working)
+        val phased = parseStatus("""{"status":"pending","phase":"preparing"}""")
+        assertEquals(ServerLibraryState.PENDING, phased.state)
+        assertTrue(phased.working)
+        assertFalse(parseStatus("""{"status":"pending"}""").working)
+        assertFalse(parseStatus("""{"status":"ready","phase":"preparing","file":{"name":"a.mkv","relay_id":"abc123"}}""").working)
+        val accepted = parseAccepted("""{"ticket":"t1","status":"pending","phase":"preparing"}""", "http://media.example:8999")
+        assertEquals("t1", accepted.ticket)
+        assertEquals(ServerLibraryState.PENDING, accepted.status?.state)
+        assertTrue(accepted.status?.working == true)
+        val refused = parseAccepted("""{"ticket":"t2","status":"failed","message":"Not allowed"}""", "http://media.example:8999")
+        assertEquals(ServerLibraryState.FAILED, refused.status?.state)
+        assertEquals("Not allowed", refused.status?.message)
         assertEquals("Getting it ready… 40%", libraryWaitLabel(LibraryProgress(SERVER_LIBRARY_PREPARING, 0.4f)))
 
         val base = "http://media.example:8999"

@@ -354,7 +354,7 @@ class ServerLibraryClient(
  * file is present, including while the status is still `pending` or `preparing`. A length included on the file
  * is used as-is; otherwise one ranged read learns it. A dropped call is retried quietly ([httpRetries] more
  * times) before an error is shown. Still pending at [soloTimeoutMs], or at [workingCapMs] when the server is
- * reporting progress, shows [SERVER_LIBRARY_TIMEOUT].
+ * reporting progress (`phase`, a message, or a fraction), shows [SERVER_LIBRARY_TIMEOUT].
  *
  * Cancelling the coroutine stops this wait. A [ServerLibraryPrep] kept on another scope keeps resolving.
  */
@@ -769,6 +769,7 @@ fun parseAccepted(text: String, baseUrl: String): ServerLibraryAccepted {
 fun parseStatus(text: String, baseUrl: String? = null): ServerLibraryStatus {
     val root = parseJson(text) as? JsonObject ?: throw ServerLibraryException(SERVER_LIBRARY_ERROR)
     val raw = root.text("status")?.lowercase()
+    val phase = root.text("phase")?.lowercase()
     val fraction = root.fraction("progress", "fraction", "percent")
     val message = root.text("message")
     val file = fileOf(root["file"] as? JsonObject) ?: streamFile(baseUrl, root.text("url") ?: root.text("stream_url"))
@@ -782,12 +783,20 @@ fun parseStatus(text: String, baseUrl: String? = null): ServerLibraryStatus {
     }
     val working = when (raw) {
         "preparing", "working", "buffering" -> true
-        "pending" -> fraction != null || message != null
+        // Server 1.8.5 keeps `status` as `pending` and says `phase` is `preparing`.
+        "pending" -> fraction != null || message != null || phase.isWorkPhase()
         null -> false
         "ready", "complete", "completed", "failed", "error" -> false
         else -> true
     }
     return ServerLibraryStatus(state, file, message, fraction, working)
+}
+
+/** A non-terminal `phase` means the server is still preparing the file. */
+private fun String?.isWorkPhase(): Boolean = when (this) {
+    null -> false
+    "ready", "complete", "completed", "failed", "error", "done", "idle" -> false
+    else -> true
 }
 
 private fun fileOf(f: JsonObject?): ServerLibraryFile? {

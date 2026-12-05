@@ -96,7 +96,8 @@ A missing route hides that row and leaves the channel grid.
 }
 ```
 
-`status` is `pending`, `ready`, or `failed`. `file` is present when a solo request is `ready`.
+`status` is `pending`, `ready`, or `failed`. While it is `pending`, `phase` may be `preparing`.
+`file` is present when a solo request is `ready`.
 `message`, when the server sends one, is shown as-is (trimmed, at most 300 characters). Otherwise
 the client shows "The server couldn't do that."
 
@@ -119,9 +120,11 @@ and is not retried. Still `pending` after 2 minutes, or after 3 minutes when the
 progress, shows "The server took too long. Try again."
 
 `status` may also be `preparing`, `working`, `buffering`, or a value this client does not know yet.
-Those keep the wait going. `ready` and `complete` play. `failed` and `error` stop. A `POST` that
-answers `200` with the status body, instead of `202` and a ticket, plays immediately when the file
-is already there. Older servers that answer `202` with only a ticket still work.
+Those keep the wait going. A `pending` ticket whose `phase` is `preparing` (the field server 1.8.5
+sends; any other non-terminal phase too) is the same signal, so that wait runs to 3 minutes.
+`ready` and `complete` play. `failed` and `error` stop, including when the `POST` already says
+`failed`. A `POST` that answers `200` with the status body, instead of `202` and a ticket, plays
+immediately when the file is already there. Older servers that answer `202` with only a ticket still work.
 
 `file.size_bytes` (also `size` or `bytes`) is the length, so the client does not ask for it again.
 Without it, the client learns the length from one `GET /yarmiplay/files/<relay_id>?mode=stream`
