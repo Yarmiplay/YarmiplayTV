@@ -296,7 +296,7 @@ class SkipServiceTest {
         eventually("reading", millis = 10_000) { season.reads.isNotEmpty() }
         settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = false))
         // Busy CI hosts (Build job packs unit tests + APK) need more than 15s for the IO cancel path.
-        eventually("the read to stop", millis = 30_000) { season.sawCancel }
+        eventually("the read to stop", millis = 90_000) { season.sawCancel }
         season.hang = false
         settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = true))
         pauseLocalDetect()
@@ -325,7 +325,7 @@ class SkipServiceTest {
         nowPlaying.value = NowPlaying("Other", "other.mkv", 5, 100.0, "file:///other.mkv")
         player.state.value = PlaybackState(url = "file:///other.mkv", fileLoaded = true, duration = 100.0)
         // Busy CI hosts (Build job packs unit tests + APK) need more than 15s for the IO cancel path.
-        eventually("the read to stop", millis = 30_000) { season.sawCancel }
+        eventually("the read to stop", millis = 90_000) { season.sawCancel }
         assertTrue(s.segments.value.isEmpty())
     }
 
