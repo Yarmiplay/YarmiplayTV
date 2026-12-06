@@ -11,8 +11,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -110,42 +121,47 @@ fun ServerLibrariesScreen(
         if (style == ServerLibraryStyle.ANIME) runner.warm(libraryId, item)
     }
 
+    val desktop = kind == DeviceKind.DESKTOP
     if (selected != null) {
         val item = selected!!
         val next = if (style == ServerLibraryStyle.ANIME) nextQueueEpisode(state.items, item) else null
-        ServerLibraryActionSheet(
+        LibraryItemActions(
             container,
             item,
             style,
             runner,
+            desktop = desktop,
             canQueueNext = next != null,
             onDismiss = {
                 runner.cancel()
                 selected = null
             },
             onQueueNext = {
-                val libraryId = screen.libraryId ?: return@ServerLibraryActionSheet
-                val episode = next ?: return@ServerLibraryActionSheet
+                val libraryId = screen.libraryId ?: return@LibraryItemActions
+                val episode = next ?: return@LibraryItemActions
                 runner.queueNext(libraryId, episode)
             },
             onPlay = {
-                val libraryId = screen.libraryId ?: return@ServerLibraryActionSheet
+                val libraryId = screen.libraryId ?: return@LibraryItemActions
                 runner.play(libraryId, item)
             },
             onAdd = {
-                val libraryId = screen.libraryId ?: return@ServerLibraryActionSheet
+                val libraryId = screen.libraryId ?: return@LibraryItemActions
                 runner.add(libraryId, item)
             },
         )
     }
 
+    val searchable = screen.searchable && screen.libraryId != null
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
         MobileTopBar(screen.libraryName, nav, showBack = nav.canGoBack, actions = {
             if (state.refreshing || state.loadingMore) {
                 CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp).testTag("library_refresh"))
             }
+            // Desktop keeps search in the bar, so the posters start right under it.
+            if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery)
         })
-        if (screen.searchable && screen.libraryId != null) {
+        if (searchable && !desktop) {
             OutlinedTextField(
                 state.query,
                 state.setQuery,
@@ -155,12 +171,22 @@ fun ServerLibrariesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("library_search"),
             )
         }
-        SeriesHeading(screen.year, screen.overview)
+        SeriesHeading(screen.year, screen.overview, desktop)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 screen.libraryId == null && state.loading -> EmptyMessage("Loading…")
                 screen.libraryId == null && state.error != null && state.libraries.isEmpty() -> LibraryError(state.error, state.retry)
                 screen.libraryId == null && state.libraries.isEmpty() -> EmptyMessage("No libraries")
+                screen.libraryId == null && desktop -> DesktopLibraryCards(state.libraries) { library ->
+                    nav.push(
+                        Screen.ServerLibraries(
+                            library.id,
+                            library.name,
+                            searchable = library.searchable,
+                            style = serverLibraryStyle(library),
+                        ),
+                    )
+                }
                 screen.libraryId == null -> LibraryList(state.libraries) { library ->
                     nav.push(
                         Screen.ServerLibraries(
@@ -171,22 +197,207 @@ fun ServerLibrariesScreen(
                         ),
                     )
                 }
-                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav) { selected = it }
+                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, if (desktop) DesktopSide else 16.dp) { selected = it }
+                desktop -> DesktopPosterLibrary(state, screen, style, kind, nav) { selected = it }
                 else -> PosterLibrary(state, screen, style, kind, nav) { selected = it }
             }
         }
     }
 }
 
+/** Desktop side margin, lined up with the top bar title. */
+private val DesktopSide = 16.dp
+
 @Composable
-private fun SeriesHeading(year: Int?, overview: String?) {
+private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit) {
+    OutlinedTextField(
+        query,
+        onQuery,
+        placeholder = { Text("Search") },
+        singleLine = true,
+        shape = RoundedCornerShape(24.dp),
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton({ onQuery("") }, Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("library_search_clear")) {
+                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                }
+            }
+        },
+        modifier = Modifier.padding(end = 16.dp).width(320.dp).testTag("library_search"),
+    )
+}
+
+@Composable
+private fun SeriesHeading(year: Int?, overview: String?, desktop: Boolean = false) {
     if (year == null && overview.isNullOrBlank()) return
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("library_series")) {
+    val side = if (desktop) DesktopSide else 16.dp
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = side, vertical = 4.dp).testTag("library_series"),
+        verticalArrangement = Arrangement.spacedBy(if (desktop) 4.dp else 0.dp),
+    ) {
         year?.let { Text(it.toString(), color = AppColors.TextDim, style = MaterialTheme.typography.labelLarge) }
         overview?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            // A long overview reads better as a column than as one line across a wide window.
+            Text(
+                it,
+                color = AppColors.TextDim,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (desktop) Modifier.widthIn(max = 760.dp) else Modifier,
+            )
         }
     }
+}
+
+/** The libraries a server shares, as Home-style cards in a grid. */
+@Composable
+private fun DesktopLibraryCards(libraries: List<ServerLibrary>, onOpen: (ServerLibrary) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(280.dp),
+        modifier = Modifier.fillMaxSize().testTag("library_list"),
+        contentPadding = PaddingValues(horizontal = DesktopSide, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(HomeCardGap),
+        verticalArrangement = Arrangement.spacedBy(HomeCardGap),
+    ) {
+        items(libraries, key = { it.id }) { library ->
+            val icon = when (serverLibraryStyle(library)) {
+                ServerLibraryStyle.ANIME -> Icons.Filled.Tv
+                ServerLibraryStyle.CHANNELS -> Icons.Filled.PlayCircle
+                ServerLibraryStyle.LIST -> Icons.Filled.Folder
+            }
+            HomeCard(
+                icon,
+                library.name,
+                detail = null,
+                onClick = { onOpen(library) },
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("library_open_${library.id}"),
+                trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.TextDim) },
+            )
+        }
+    }
+}
+
+/**
+ * Desktop: one grid that scrolls as a whole. Continue watching and Live now sit at its top at the grid's own card size,
+ * instead of a fixed strip with larger cards that the grid scrolls under.
+ */
+@Composable
+private fun DesktopPosterLibrary(
+    state: ServerLibraryBrowserState,
+    screen: Screen.ServerLibraries,
+    style: ServerLibraryStyle,
+    kind: DeviceKind,
+    nav: Navigator,
+    onVideo: (ServerLibraryItem) -> Unit,
+) {
+    val atRoot = screen.parentId == null && state.query.isBlank()
+    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) continueWatching(state.items) else emptyList()
+    val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
+    val posters = state.items.map { libraryPoster(it, style) }
+    val skeleton = state.loading && state.items.isEmpty()
+    val aspect = posters.firstOrNull()?.aspect ?: if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f
+    val min = libraryGridMin(aspect, kind)
+    val gridState = rememberLazyGridState()
+    val loadMore by rememberUpdatedState(state.loadMore)
+    LaunchedEffect(gridState, posters.size) {
+        snapshotFlow {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            posters.isNotEmpty() && last >= gridState.layoutInfo.totalItemsCount - 6
+        }.collect { if (it) loadMore() }
+    }
+    val hand = Modifier.pointerHoverIcon(PointerIcon.Hand)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(min),
+        state = gridState,
+        modifier = Modifier.fillMaxSize().testTag(if (skeleton) "library_skeleton" else "library_posters"),
+        contentPadding = PaddingValues(start = DesktopSide, end = DesktopSide, top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        userScrollEnabled = !skeleton,
+    ) {
+        val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
+            { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        if (watching.isNotEmpty()) {
+            item(key = "continue", span = full) {
+                DesktopStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, 168.dp, hand) { id ->
+                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                }
+            }
+        }
+        if (live.isNotEmpty()) {
+            item(key = "live", span = full) {
+                DesktopStrip("Live now", "library_live", live.map { liveNowPoster(it) }, 260.dp, hand) { id ->
+                    openLibraryItem(live, id, screen, style, nav, onVideo)
+                }
+            }
+        }
+        if (watching.isNotEmpty() || live.isNotEmpty()) {
+            val title = when {
+                style == ServerLibraryStyle.CHANNELS -> "All channels"
+                screen.parentId != null -> "Episodes"
+                else -> "All series"
+            }
+            item(key = "all", span = full) { DesktopSectionTitle(title) }
+        }
+        when {
+            skeleton -> items(8) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(aspect)
+                        .clip(if (style == ServerLibraryStyle.CHANNELS) CircleShape else RoundedCornerShape(12.dp))
+                        .background(AppColors.SurfaceHigh)
+                        .testTag("library_skeleton_card"),
+                )
+            }
+            state.error != null && state.items.isEmpty() -> item(key = "error", span = full) {
+                Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { LibraryError(state.error, state.retry) }
+            }
+            state.items.isEmpty() -> item(key = "empty", span = full) {
+                EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results", Modifier.padding(top = 48.dp))
+            }
+            else -> items(posters, key = { it.key }) { poster ->
+                LibraryPosterTile(poster, hand.testTag("library_card_${poster.key}")) { id ->
+                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopSectionTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.Text, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun DesktopStrip(
+    title: String,
+    tag: String,
+    posters: List<LibraryPoster>,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    hand: Modifier,
+    onClick: (String) -> Unit,
+) {
+    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DesktopSectionTitle(title)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(posters, key = { it.key }) { poster ->
+                LibraryPosterTile(poster, hand.width(if (poster.round) 136.dp else cardWidth), onClick)
+            }
+        }
+    }
+}
+
+private fun libraryGridMin(aspect: Float, kind: DeviceKind) = when {
+    aspect < 1f && kind.isLarge -> 150.dp
+    aspect < 1f -> 110.dp
+    aspect == 1f && kind.isLarge -> 140.dp
+    aspect == 1f -> 108.dp
+    kind.isLarge -> 240.dp
+    else -> 170.dp
 }
 
 @Composable
@@ -353,6 +564,7 @@ private fun TextItemList(
     state: ServerLibraryBrowserState,
     screen: Screen.ServerLibraries,
     nav: Navigator,
+    side: androidx.compose.ui.unit.Dp,
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
     when {
@@ -381,7 +593,7 @@ private fun TextItemList(
                                     onVideo(item)
                                 }
                             }
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .padding(horizontal = side, vertical = 10.dp)
                             .testTag("library_row_${item.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -456,6 +668,106 @@ private fun itemDetail(item: ServerLibraryItem): String? {
         if (minutes < 1) "< 1 min" else "$minutes min"
     }
     return listOfNotNull(item.subtitle?.takeIf { it.isNotBlank() }, length).joinToString(" · ").ifBlank { null }
+}
+
+/** A bottom sheet on phone and tablet; a centred dialog on desktop, where a sheet from the bottom of a wide window looks lost. */
+@Composable
+private fun LibraryItemActions(
+    container: AppContainer,
+    item: ServerLibraryItem,
+    style: ServerLibraryStyle,
+    runner: LibraryActionRunner,
+    desktop: Boolean,
+    canQueueNext: Boolean,
+    onDismiss: () -> Unit,
+    onQueueNext: () -> Unit,
+    onPlay: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    if (desktop) {
+        DesktopLibraryActionDialog(container, item, style, runner, canQueueNext, onDismiss, onQueueNext, onPlay, onAdd)
+    } else {
+        ServerLibraryActionSheet(container, item, style, runner, canQueueNext, onDismiss, onQueueNext, onPlay, onAdd)
+    }
+}
+
+@Composable
+private fun DesktopLibraryActionDialog(
+    container: AppContainer,
+    item: ServerLibraryItem,
+    style: ServerLibraryStyle,
+    runner: LibraryActionRunner,
+    canQueueNext: Boolean,
+    onDismiss: () -> Unit,
+    onQueueNext: () -> Unit,
+    onPlay: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    val room by container.sync.roomView.collectAsStateWithLifecycle()
+    val inRoom = room.status == ConnectionStatus.CONNECTED
+    val actions = libraryMenuActions(inRoom, canQueueNext)
+    val hand = Modifier.pointerHoverIcon(PointerIcon.Hand)
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = AppColors.Surface,
+            contentColor = AppColors.OnSurface,
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+        ) {
+            SurfaceInk {
+                Column(
+                    Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp).testTag("library_actions"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            libraryDetail(item, style)?.let { Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        IconButton(onDismiss, hand.testTag("library_actions_close")) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = AppColors.TextDim)
+                        }
+                    }
+                    item.overview?.takeIf { it.isNotBlank() && style == ServerLibraryStyle.ANIME }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (runner.note != null) Text(runner.note, color = AppColors.Ready)
+                    if (runner.error != null) Text(runner.error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
+                    Spacer(Modifier.height(8.dp))
+                    if (runner.busy) {
+                        LibraryWait(runner.progress, Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                    } else {
+                        actions.forEach { action ->
+                            val (icon, label) = when (action) {
+                                LibraryMenuAction.PLAY -> Icons.Filled.PlayArrow to if (inRoom) "Play only on this device" else "Play"
+                                LibraryMenuAction.ADD -> Icons.AutoMirrored.Filled.PlaylistAdd to "Add to room playlist"
+                                LibraryMenuAction.QUEUE_NEXT -> Icons.AutoMirrored.Filled.PlaylistAdd to "Queue next episode"
+                            }
+                            val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(label)
+                            }
+                            val buttonModifier = hand.fillMaxWidth().height(44.dp)
+                            when (action) {
+                                LibraryMenuAction.PLAY -> Button(onPlay, buttonModifier.testTag("library_play"), content = content)
+                                LibraryMenuAction.ADD -> FilledTonalButton(onAdd, buttonModifier.testTag("library_add"), content = content)
+                                LibraryMenuAction.QUEUE_NEXT -> FilledTonalButton(onQueueNext, buttonModifier.testTag("library_queue_next"), content = content)
+                            }
+                        }
+                        if (!inRoom) {
+                            Text(
+                                "Join a Syncplay room to watch together.",
+                                color = AppColors.TextDim,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

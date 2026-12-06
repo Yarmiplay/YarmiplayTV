@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.5.4" date="2026-12-06">
+      <description>
+        <p>Server libraries look cleaner on desktop. Search sits in the top bar, Continue watching and Live now scroll with the posters at the same size, the library list uses cards, and Play opens in a dialog instead of a sheet from the bottom.</p>
+      </description>
+    </release>
     <release version="3.5.3" date="2026-12-05">
       <description>
         <p>Playing a live channel on this device uses the live stream, the same way adding it to the playlist does.</p>

@@ -107,8 +107,8 @@ id has to match `[A-Za-z0-9._~:-]{1,200}` because the existing file URL inserts 
 ## What the client does with a ticket
 
 Play on this device starts as soon as the server names a relay file, including when the status is
-still `pending` or `preparing` and the file is already in the payload. Opening an Anime episode
-sheet starts that request in the background, and opening a series starts it for the next episode
+still `pending` or `preparing` and the file is already in the payload. Opening an Anime episode's
+actions (a bottom sheet on phone and tablet, a dialog on desktop) starts that request in the background, and opening a series starts it for the next episode
 that is not marked played, so Play often already has a file. Dismissing the sheet hides the spinner.
 The request keeps running, and Play joins it instead of sending another one.
 
