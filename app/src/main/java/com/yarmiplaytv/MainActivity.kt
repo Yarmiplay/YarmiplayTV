@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import java.io.File
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -55,7 +56,15 @@ import com.yarmiplaytv.ui.mobile.pipParams
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.YarmiplayTvTheme
 import com.yarmiplaytv.local.SafLocalLibrary
-import com.yarmiplaytv.local.StorageAccessPolicy
+import com.yarmiplaytv.local.SidecarAction
+import com.yarmiplaytv.local.SidecarPrompt
+import com.yarmiplaytv.local.canOpenDocumentTree
+import com.yarmiplaytv.local.documentTreeIntent
+import com.yarmiplaytv.local.explicitRealActivity
+import com.yarmiplaytv.local.sidecarActionLabel
+import com.yarmiplaytv.local.sidecarPrompt
+import com.yarmiplaytv.local.storageBrowserAvailable
+import com.yarmiplaytv.local.subtitlePickIntent
 import com.yarmiplaytv.voice.AndroidMicPermissions
 import com.yarmiplaytv.voice.TvVoiceKeys
 import kotlinx.coroutines.Dispatchers
@@ -82,8 +91,9 @@ class MainActivity : ComponentActivity() {
     // MainActivity extends ComponentActivity (no Fragment dependency); androidx.activity's lint check flags
     // registerForActivityResult whenever androidx.fragment isn't on the classpath.
     @SuppressLint("InvalidFragmentVersionForActivityResult")
-    private val sidecarFolderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+    private val sidecarFolderPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val pending = pendingExternalVideo ?: return@registerForActivityResult
+        val folder = result.data?.data
         pendingExternalVideo = null
         lifecycleScope.launch {
             if (folder != null) {
@@ -95,6 +105,26 @@ class MainActivity : ComponentActivity() {
                     container.playlist.rememberSidecars(pending.uri, sidecars, select = false)
                 }
             }
+            pending.play()
+        }
+    }
+
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
+    private val sidecarFilePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val pending = pendingExternalVideo ?: return@registerForActivityResult
+        val uri = result.data?.data
+        pendingExternalVideo = null
+        if (uri == null) {
+            pending.play()
+            return@registerForActivityResult
+        }
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        lifecycleScope.launch {
+            val described = withContext(Dispatchers.IO) { container.local.describe(uri.toString()) }
+            val subtitle = withContext(Dispatchers.IO) { container.local.externalSubtitle(uri.toString(), described.name) }
+            container.playlist.rememberSidecars(pending.uri, listOf(subtitle), select = false)
             pending.play()
         }
     }
@@ -362,8 +392,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Plays a single video opened from another app ("Open with") or from Open a video. When the app cannot
-     * yet see sibling subtitle files beside it, offers to grant access to its folder (SAF folder picker on
-     * Google Play, all-files access on the website APK) before starting playback.
+     * yet see sibling subtitle files beside it, offers a way to reach them before playback: all-files access
+     * on the website APK, a real folder picker when the device has one, an in-app storage browser when the
+     * volume can be listed, or picking the subtitle file itself. The Android TV stub that reports
+     * "You don't have an app that can do this" is never launched.
      */
     private fun openExternalVideo(uri: Uri, play: () -> Unit = { container.playlist.playLocal(uri.toString(), inRoom = false) }) {
         val videoUri = uri.toString()
@@ -382,50 +414,178 @@ class MainActivity : ComponentActivity() {
             }
             val pending = PendingExternalVideo(videoUri, video.name, play)
             pendingExternalVideo = pending
-            val useAllFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && declaresAllFilesAccess()
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("Find subtitles beside videos")
-                .setMessage(
-                    if (useAllFiles) {
-                        "Allow YarmiplayTV to access storage so it can find external subtitle files next to this video."
-                    } else {
-                        "Choose the folder containing this video so YarmiplayTV can find external subtitle files next to it."
-                    },
+            val useAllFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                declaresAllFilesAccess() &&
+                !Environment.isExternalStorageManager()
+            if (useAllFiles) {
+                showAllFilesSidecarDialog(pending, play)
+                return@launch
+            }
+            val parsed = Uri.parse(videoUri)
+            val folderIntent = explicitRealActivity(documentTreeIntent())
+            val subtitleIntent = subtitlePickIntent(parsed)
+            val canBrowse = withContext(Dispatchers.IO) { storageBrowserAvailable() }
+            showSidecarPrompt(pending, play, sidecarPrompt(folderIntent != null, subtitleIntent != null, canBrowse), folderIntent, subtitleIntent)
+        }
+    }
+
+    private fun showAllFilesSidecarDialog(pending: PendingExternalVideo, play: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("Find subtitles beside videos")
+            .setMessage("Allow YarmiplayTV to access storage so it can find external subtitle files next to this video.")
+            .setPositiveButton("Allow") { _, _ ->
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName"),
                 )
-                .setPositiveButton(if (useAllFiles) "Allow" else "Choose folder") { _, _ ->
-                    if (useAllFiles) {
-                        val settingsIntent = Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:$packageName"),
-                        )
-                        try {
-                            allFilesAccessSettings.launch(settingsIntent)
-                        } catch (_: ActivityNotFoundException) {
-                            pendingExternalVideo = null
-                            play()
-                        }
-                    } else {
-                        try {
-                            sidecarFolderPicker.launch(null)
-                        } catch (_: ActivityNotFoundException) {
-                            pendingExternalVideo = null
-                            Toast.makeText(this@MainActivity, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
-                            play()
-                        }
-                    }
-                }
-                .setNegativeButton("Play without subtitles") { _, _ ->
+                try {
+                    allFilesAccessSettings.launch(settingsIntent)
+                } catch (_: ActivityNotFoundException) {
                     pendingExternalVideo = null
                     play()
                 }
-                .setOnCancelListener {
-                    if (pendingExternalVideo == pending) {
-                        pendingExternalVideo = null
-                        play()
-                    }
+            }
+            .setNegativeButton("Play without subtitles") { _, _ ->
+                pendingExternalVideo = null
+                play()
+            }
+            .setOnCancelListener {
+                if (pendingExternalVideo == pending) {
+                    pendingExternalVideo = null
+                    play()
                 }
-                .show()
+            }
+            .show()
+    }
+
+    private fun showSidecarPrompt(
+        pending: PendingExternalVideo,
+        play: () -> Unit,
+        prompt: SidecarPrompt,
+        folderIntent: Intent?,
+        subtitleIntent: Intent?,
+    ) {
+        val builder = AlertDialog.Builder(this)
+            .setTitle("Find subtitles beside videos")
+            .setMessage(prompt.message)
+            .setPositiveButton(sidecarActionLabel(prompt.positive)) { _, _ ->
+                runSidecarAction(prompt.positive, pending, play, folderIntent, subtitleIntent)
+            }
+            .setOnCancelListener {
+                if (pendingExternalVideo == pending) {
+                    pendingExternalVideo = null
+                    play()
+                }
+            }
+        prompt.neutral?.let { neutral ->
+            builder.setNeutralButton(sidecarActionLabel(neutral)) { _, _ ->
+                runSidecarAction(neutral, pending, play, folderIntent, subtitleIntent)
+            }
         }
+        if (prompt.positive != SidecarAction.PlayWithout) {
+            builder.setNegativeButton("Play without subtitles") { _, _ ->
+                pendingExternalVideo = null
+                play()
+            }
+        }
+        builder.show()
+    }
+
+    private fun runSidecarAction(
+        action: SidecarAction,
+        pending: PendingExternalVideo,
+        play: () -> Unit,
+        folderIntent: Intent?,
+        subtitleIntent: Intent?,
+    ) {
+        when (action) {
+            SidecarAction.ChooseFolder -> {
+                val intent = folderIntent?.takeIf { canOpenDocumentTree() }
+                if (intent == null) {
+                    val subtitle = subtitleIntent ?: subtitlePickIntent(Uri.parse(pending.uri))
+                    if (subtitle != null) runSidecarAction(SidecarAction.ChooseSubtitle, pending, play, null, subtitle)
+                    else playWithoutSidecarPrompt(pending, play)
+                    return
+                }
+                try {
+                    sidecarFolderPicker.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    val subtitle = subtitleIntent ?: subtitlePickIntent(Uri.parse(pending.uri))
+                    if (subtitle != null) runSidecarAction(SidecarAction.ChooseSubtitle, pending, play, null, subtitle)
+                    else playWithoutSidecarPrompt(pending, play)
+                }
+            }
+            SidecarAction.ChooseSubtitle -> {
+                val intent = subtitleIntent
+                if (intent == null) {
+                    playWithoutSidecarPrompt(pending, play)
+                    return
+                }
+                try {
+                    sidecarFilePicker.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    playWithoutSidecarPrompt(pending, play)
+                }
+            }
+            SidecarAction.BrowseStorage -> showStorageBrowser(pending, File("/storage"))
+            SidecarAction.PlayWithout -> {
+                pendingExternalVideo = null
+                play()
+            }
+        }
+    }
+
+    private fun playWithoutSidecarPrompt(pending: PendingExternalVideo, play: () -> Unit) {
+        pendingExternalVideo = null
+        Toast.makeText(this, "Couldn't open a picker. The video will play without external subtitles.", Toast.LENGTH_LONG).show()
+        play()
+    }
+
+    /** In-app list of a readable volume. Up at `/storage` cancels into playback. */
+    private fun showStorageBrowser(pending: PendingExternalVideo, dir: File) {
+        val root = File("/storage")
+        val atRoot = dir.absolutePath == root.absolutePath
+        val children = dir.listFiles()
+            ?.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "self" }
+            ?.sortedBy { it.name.lowercase() }
+            .orEmpty()
+        var navigating = false
+        AlertDialog.Builder(this)
+            .setTitle(if (atRoot) "Storage" else dir.name)
+            .setItems(children.map { it.name }.toTypedArray()) { dialog, which ->
+                navigating = true
+                dialog.dismiss()
+                showStorageBrowser(pending, children[which])
+            }
+            .setPositiveButton("Use this folder") { _, _ ->
+                navigating = true
+                pendingExternalVideo = null
+                lifecycleScope.launch {
+                    val sidecars = withContext(Dispatchers.IO) {
+                        container.local.sidecarsInFolder(Uri.fromFile(dir).toString(), pending.name)
+                    }
+                    if (sidecars.isNotEmpty()) {
+                        container.playlist.rememberSidecars(pending.uri, sidecars, select = false)
+                    }
+                    pending.play()
+                }
+            }
+            .setNegativeButton(if (atRoot) "Cancel" else "Up") { _, _ ->
+                navigating = true
+                if (atRoot) {
+                    pendingExternalVideo = null
+                    pending.play()
+                } else {
+                    showStorageBrowser(pending, dir.parentFile ?: root)
+                }
+            }
+            .setOnCancelListener {
+                if (!navigating && pendingExternalVideo == pending) {
+                    pendingExternalVideo = null
+                    pending.play()
+                }
+            }
+            .show()
     }
 
     /** True only for the website APK, whose debug manifest declares all-files access. The Play bundle does not. */

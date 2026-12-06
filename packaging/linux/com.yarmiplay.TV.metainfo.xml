@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.5.8" date="2026-12-06">
+      <description>
+        <p>External subtitle files beside videos on USB drives now load on Android TV, even on devices without a folder picker.</p>
+      </description>
+    </release>
     <release version="3.5.7" date="2026-12-06">
       <description>
         <p>Desktop Home no longer shows libraries that were meant to stay off it.</p>

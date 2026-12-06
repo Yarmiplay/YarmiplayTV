@@ -24,6 +24,176 @@ object StorageAccessPolicy {
         "This device has no folder picker. FTP, SMB, web links and Syncplay still work."
 }
 
+/**
+ * What to offer when a video was opened on its own and the folder beside it still can't be listed.
+ * [BrowseStorage] is an in-app list of volumes this process can already read.
+ */
+enum class SidecarAction {
+    ChooseFolder,
+    ChooseSubtitle,
+    BrowseStorage,
+    PlayWithout,
+}
+
+data class SidecarPrompt(
+    val message: String,
+    val positive: SidecarAction,
+    val neutral: SidecarAction? = null,
+)
+
+fun sidecarActionLabel(action: SidecarAction): String = when (action) {
+    SidecarAction.ChooseFolder -> "Choose folder"
+    SidecarAction.ChooseSubtitle -> "Choose subtitle"
+    SidecarAction.BrowseStorage -> "Browse storage"
+    SidecarAction.PlayWithout -> "Play without subtitles"
+}
+
+/**
+ * Buttons for the subtitle dialog. A folder picker is offered only when a real documents activity exists.
+ * The system stub that shows "You don't have an app that can do this" is not one of those.
+ * Picking the subtitle file is the way through when the folder can't be listed and no picker exists.
+ */
+fun sidecarPrompt(canPickFolder: Boolean, canPickSubtitle: Boolean, canBrowseStorage: Boolean): SidecarPrompt {
+    val positive = when {
+        canBrowseStorage -> SidecarAction.BrowseStorage
+        canPickFolder -> SidecarAction.ChooseFolder
+        canPickSubtitle -> SidecarAction.ChooseSubtitle
+        else -> SidecarAction.PlayWithout
+    }
+    // A readable volume list already stands in for the system folder picker, so that picker is not a second button.
+    val neutral = if (positive != SidecarAction.ChooseSubtitle && canPickSubtitle) SidecarAction.ChooseSubtitle else null
+    val message = when (positive) {
+        SidecarAction.BrowseStorage ->
+            "Choose the folder on this device that contains the video so subtitle files next to it can load."
+        SidecarAction.ChooseFolder ->
+            "Choose the folder containing this video so YarmiplayTV can find external subtitle files next to it."
+        SidecarAction.ChooseSubtitle ->
+            "This device has no folder picker. Choose the subtitle file next to the video, or play without it."
+        SidecarAction.PlayWithout ->
+            "Couldn't look beside this video for subtitle files, and this device has no file picker."
+    }
+    return SidecarPrompt(message, positive, neutral)
+}
+
+/**
+ * A resolved activity that opens documents. The system chooser and the Android TV stub activity both
+ * answer the folder-picker intent and then show "You don't have an app that can do this".
+ */
+fun isRealDocumentActivity(packageName: String, className: String): Boolean {
+    val pkg = packageName.lowercase()
+    val cls = className.lowercase()
+    if (pkg.isEmpty() || cls.isEmpty()) return false
+    if (pkg == "android" || pkg.startsWith("com.android.internal")) return false
+    if ("frameworkpackagestubs" in pkg || pkg.endsWith(".stub") || pkg.endsWith(".stubs") || pkg.endsWith("stubs")) return false
+    if (cls.endsWith("resolveractivity") || cls.endsWith("chooseractivity") || "stub" in cls) return false
+    return true
+}
+
+fun hasRealDocumentActivity(activities: List<Pair<String, String>>): Boolean =
+    activities.any { (pkg, cls) -> isRealDocumentActivity(pkg, cls) }
+
+private val STORAGE_VOLUME = Regex("[A-Za-z0-9._-]+")
+
+/** A relative path with no `..` segments. Empty is the volume root. */
+fun safeStorageRelativePath(relative: String): Boolean {
+    if (relative.contains('\u0000') || relative.contains('\\')) return false
+    return relative.split('/').none { it == ".." }
+}
+
+/**
+ * Filesystem paths for an external-storage document id (`ABCD-1234:Movies/Show.mkv`, `primary:Show.mkv`).
+ * The first path is the usual mount. Later ones are the other places TVs put the same volume.
+ * Empty when [documentId] is not a volume path.
+ */
+fun storagePathCandidates(documentId: String): List<String> {
+    val decoded = decodeSafDocumentId(documentId)
+    val colon = decoded.indexOf(':')
+    if (colon <= 0) return emptyList()
+    val volume = decoded.substring(0, colon)
+    if (!volume.matches(STORAGE_VOLUME)) return emptyList()
+    val relative = decoded.substring(colon + 1).trimStart('/')
+    if (!safeStorageRelativePath(relative)) return emptyList()
+    // MediaProvider ids (`video:123`) are not mount paths. A real volume can still be named like that
+    // when the rest of the id is a path.
+    if ('/' !in relative && volume.lowercase() in setOf("video", "audio", "image", "images", "playlist")) return emptyList()
+    val bases = if (volume.equals("primary", ignoreCase = true)) {
+        listOf("/storage/emulated/0", "/sdcard", "/storage/self/primary")
+    } else {
+        listOf("/storage/$volume", "/mnt/media_rw/$volume")
+    }
+    return bases.map { base -> if (relative.isEmpty()) base else "$base/$relative" }.distinct()
+}
+
+/** Document id of [siblingName] in the same folder as [documentId], or null when the name isn't a single file. */
+fun siblingDocumentId(documentId: String, siblingName: String): String? {
+    if (siblingName.isEmpty() || '/' in siblingName || '\\' in siblingName || ':' in siblingName || '\u0000' in siblingName) return null
+    val decoded = decodeSafDocumentId(documentId)
+    val colon = decoded.indexOf(':')
+    if (colon <= 0) return null
+    val volume = decoded.substring(0, colon)
+    if (!volume.matches(STORAGE_VOLUME)) return null
+    val relative = decoded.substring(colon + 1)
+    if (!safeStorageRelativePath(relative)) return null
+    val slash = relative.lastIndexOf('/')
+    val parent = if (slash < 0) "" else relative.substring(0, slash + 1)
+    return "$volume:$parent$siblingName"
+}
+
+/**
+ * Names to try when the folder can't be listed: `Show.srt` and `Show.en.srt` for each preferred language.
+ * Capped so a long language list doesn't open dozens of documents.
+ */
+fun sidecarProbeNames(videoName: String, languages: String = "eng,en"): List<String> {
+    val stem = videoName.substringBeforeLast('.').trim()
+    if (stem.isEmpty() || stem == "." || stem == ".." || '/' in stem || '\\' in stem || '\u0000' in stem) return emptyList()
+    val tags = languages.split(',', ';', ' ')
+        .map { it.trim() }
+        .filter { tag -> tag.isNotEmpty() && tag.length <= 12 && tag.none { it == '/' || it == '\\' || it == '.' || it == ':' } }
+        .distinct()
+    val names = LinkedHashSet<String>()
+    for (ext in listOf("srt", "ass", "ssa", "vtt", "sub", "idx")) {
+        names += "$stem.$ext"
+        for (tag in tags) names += "$stem.$tag.$ext"
+    }
+    return names.take(24)
+}
+
+/**
+ * True when a storage volume can be walked in the app. A file at the root counts. A child directory
+ * counts only when that directory itself can be listed, so `/storage/emulated` showing `0` is not
+ * enough when `0` cannot be read.
+ */
+fun storageVolumeBrowsable(
+    children: List<Pair<String, Boolean>>,
+    childListing: (name: String) -> List<String>?,
+): Boolean {
+    if (children.any { (name, isDirectory) -> !isDirectory && !name.startsWith(".") }) return true
+    return children.any { (name, isDirectory) ->
+        isDirectory && name != "self" && !name.startsWith(".") && childListing(name) != null
+    }
+}
+
+/**
+ * Parent directory of the first [candidateFiles] entry whose folder lists that file or [videoName].
+ * [listDirectory] returns null when the folder can't be read. A readable folder that doesn't contain
+ * the video is skipped, so a wrong mount isn't treated as the video's folder.
+ */
+fun firstReadableVideoDirectory(
+    candidateFiles: List<String>,
+    videoName: String,
+    listDirectory: (parent: String) -> List<String>?,
+): String? {
+    for (file in candidateFiles) {
+        val slash = file.lastIndexOf('/')
+        if (slash <= 0) continue
+        val parent = file.substring(0, slash)
+        val name = file.substring(slash + 1)
+        val names = listDirectory(parent) ?: continue
+        if (names.any { it.equals(name, ignoreCase = true) || it.equals(videoName, ignoreCase = true) }) return parent
+    }
+    return null
+}
+
 /** Display name of a DocumentsContract tree id (`primary:Movies`, `ABCD-1234:`). */
 fun documentTreeLabel(documentId: String): String {
     val path = documentId.substringAfter(':', documentId)

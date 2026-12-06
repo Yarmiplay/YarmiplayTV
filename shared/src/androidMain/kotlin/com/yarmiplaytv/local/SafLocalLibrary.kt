@@ -16,8 +16,11 @@ import com.yarmiplaytv.media.sidecarLanguage
 import com.yarmiplaytv.media.subtitleSiblings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.channels.FileChannel
 
@@ -33,9 +36,19 @@ class SafLocalLibrary(
 ) : LocalLibrary(settingsStore, scope) {
     private val app = context.applicationContext
     private val resolver get() = app.contentResolver
+    private val settings = settingsStore
+
+    /** Preferred subtitle languages, used only when a folder can't be listed and names have to be guessed. */
+    @Volatile private var subtitleLanguages: String = "eng,en"
+
+    private var probeKey: String? = null
+    private var probeResult: List<ExternalSubtitle> = emptyList()
 
     init {
         start(initialFolders)
+        scope.launch {
+            settings.settings.collect { subtitleLanguages = it.playback.subtitleLanguages.ifBlank { "eng,en" } }
+        }
     }
 
     override fun onFolderAdded(uri: String) {
@@ -166,8 +179,19 @@ class SafLocalLibrary(
                 return sidecarsBeside(match.uri, videoName)
             }
         }
-        // 3. Some document providers allow listing siblings directly from the document URI.
-        return nonTreeDocumentSidecars(parsed, videoName)
+        // 3. The document id or the open file descriptor often names a real path. USB volumes on many TVs
+        //    can be listed that way without the system folder picker and without all-files access.
+        readableSiblingDirectory(parsed, videoName)?.let { dir ->
+            return fileSidecarsIn(dir, videoName)
+        }
+        // 4. Some document providers allow listing siblings directly from the document URI.
+        if (canListNonTreeParent(parsed)) return nonTreeDocumentSidecars(parsed, videoName)
+        // 5. MediaStore, when it has indexed the subtitle files in that folder. An empty index is not
+        //    proof the files are absent: scanners often skip .srt, so guessing names still runs.
+        mediaStoreSidecars(parsed, videoName)?.takeIf { it.isNotEmpty() }?.let { return it }
+        // 6. Open the obvious sibling names through the same document provider. A provider that refuses
+        //    stops at the first denial, so this does not walk a whole volume.
+        return probeSiblingDocuments(parsed, videoName)
     }
 
     override fun sidecarsInFolder(folderUri: String, videoName: String): List<ExternalSubtitle> {
@@ -186,14 +210,161 @@ class SafLocalLibrary(
         val parsed = Uri.parse(videoUri)
         if (parsed.scheme == "file") {
             val dir = parsed.path?.let { File(it).parentFile } ?: return false
-            return runCatching { dir.listFiles() == null }.getOrDefault(true)
+            return runCatching { dir.list() == null }.getOrDefault(true)
         }
         if (parsed.scheme != "content") return false
         if (videoUri.contains("/tree/")) return false
         if (resolveLocalFile(parsed, videoName) != null) return false
         if (indexedMatch(parsed, videoName) != null) return false
         if (canListNonTreeParent(parsed)) return false
+        if (readableSiblingDirectory(parsed, videoName) != null) return false
+        if (!mediaStoreSidecars(parsed, videoName).isNullOrEmpty()) return false
+        if (probeSiblingDocuments(parsed, videoName).isNotEmpty()) return false
         return true
+    }
+
+    override fun externalSubtitle(uri: String, displayName: String): ExternalSubtitle {
+        val name = displayName.substringAfterLast('/').substringAfterLast('\\').ifBlank { displayName }
+        val playable = if (uri.startsWith("content://")) stageText(uri, name) else uri
+        return ExternalSubtitle(playable, name.substringBeforeLast('.').ifBlank { name }, sidecarLanguage(name))
+    }
+
+    /** Paths the document id, a MediaStore DATA column, or the open file descriptor point at. */
+    private fun pathCandidates(uri: Uri): List<String> {
+        val out = LinkedHashSet<String>()
+        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+        if (!docId.isNullOrBlank()) out += storagePathCandidates(docId)
+        queryDataPath(uri)?.let { out += it }
+        descriptorPath(uri)?.let { out += it }
+        return out.toList()
+    }
+
+    private fun readableSiblingDirectory(uri: Uri, videoName: String): File? {
+        val parent = firstReadableVideoDirectory(pathCandidates(uri), videoName) { dir ->
+            runCatching { File(dir).takeIf { it.isDirectory }?.list()?.toList() }.getOrNull()
+        } ?: return null
+        return File(parent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun queryDataPath(uri: Uri): String? = runCatching {
+        resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
+            val col = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+            if (col >= 0 && c.moveToFirst()) c.getString(col) else null
+        }
+    }.getOrNull()?.takeIf { it.startsWith("/") && '\u0000' !in it && ".." !in it }
+
+    /** The kernel path of a content URI this app can already open. `/proc` and `/dev` are not media. */
+    private fun descriptorPath(uri: Uri): String? {
+        val pfd = runCatching { resolver.openFileDescriptor(uri, "r") }.getOrNull() ?: return null
+        pfd.use { fd ->
+            val path = runCatching { File("/proc/self/fd/${fd.fd}").canonicalPath }.getOrNull() ?: return null
+            if (!path.startsWith("/") || path.startsWith("/proc/") || path.startsWith("/dev/")) return null
+            if (".." in path || '\u0000' in path) return null
+            return path
+        }
+    }
+
+    /**
+     * Subtitles MediaStore has indexed in the video's folder. Null when the store can't see that folder,
+     * so an empty index is not treated as "there are no subtitle files".
+     */
+    @Suppress("DEPRECATION")
+    private fun mediaStoreSidecars(uri: Uri, videoName: String): List<ExternalSubtitle>? {
+        val parents = pathCandidates(uri).mapNotNull { File(it).parent?.takeIf { dir -> dir.isNotEmpty() } }.distinct()
+        for (parent in parents) {
+            val found = mediaStoreInDirectory(parent, videoName)
+            if (!found.isNullOrEmpty()) return found
+        }
+        return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun mediaStoreInDirectory(parent: String, videoName: String): List<ExternalSubtitle>? {
+        val folder = parent.trimEnd('/')
+        if (folder.isEmpty() || ".." in folder) return null
+        val collection = MediaStore.Files.getContentUri("external")
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DATA,
+        )
+        val escaped = folder.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val selection = "${MediaStore.MediaColumns.DATA} LIKE ? ESCAPE '\\' AND ${MediaStore.MediaColumns.DATA} NOT LIKE ? ESCAPE '\\'"
+        val args = arrayOf("$escaped/%", "$escaped/%/%")
+        val rows = mutableListOf<Triple<Long, String, String>>()
+        try {
+            resolver.query(collection, projection, selection, args, null)?.use { c ->
+                val idCol = c.getColumnIndex(MediaStore.Files.FileColumns._ID)
+                val nameCol = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                val dataCol = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+                if (idCol < 0 || nameCol < 0) return null
+                while (c.moveToNext()) {
+                    if (c.isNull(idCol)) continue
+                    val id = c.getLong(idCol)
+                    val data = if (dataCol < 0 || c.isNull(dataCol)) "" else c.getString(dataCol).orEmpty()
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() } ?: data.substringAfterLast('/')
+                    if (name.isBlank()) continue
+                    rows += Triple(id, name, data)
+                }
+            } ?: return null
+        } catch (_: Exception) {
+            return null
+        }
+        val inFolder = rows.filter { row ->
+            val dataParent = row.third.substringBeforeLast('/', "")
+            row.third.isNotEmpty() && dataParent.equals(folder, ignoreCase = true)
+        }
+        if (inFolder.none { it.second.equals(videoName, ignoreCase = true) }) return null
+        val chosen = subtitleSiblings(videoName, inFolder.map { it.second }).toSet()
+        return inFolder.filter { it.second in chosen }.mapNotNull { (id, name, _) ->
+            val subUri = android.content.ContentUris.withAppendedId(collection, id).toString()
+            val playable = runCatching { stageText(subUri, name) }.getOrNull() ?: return@mapNotNull null
+            ExternalSubtitle(playable, name.substringBeforeLast('.'), sidecarLanguage(name))
+        }
+    }
+
+    private fun probeSiblingDocuments(uri: Uri, videoName: String): List<ExternalSubtitle> {
+        val key = uri.toString() + "\u0000" + videoName + "\u0000" + subtitleLanguages
+        if (probeKey == key) return probeResult
+        val found = probeSiblingDocumentsUncached(uri, videoName)
+        probeKey = key
+        probeResult = found
+        return found
+    }
+
+    private fun probeSiblingDocumentsUncached(uri: Uri, videoName: String): List<ExternalSubtitle> {
+        val authority = uri.authority ?: return emptyList()
+        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return emptyList()
+        if (storagePathCandidates(docId).isEmpty()) return emptyList()
+        val opened = mutableListOf<Pair<String, String>>()
+        for (name in sidecarProbeNames(videoName, subtitleLanguages)) {
+            val id = siblingDocumentId(docId, name) ?: continue
+            val subUri = DocumentsContract.buildDocumentUri(authority, id)
+            try {
+                resolver.openFileDescriptor(subUri, "r")?.use { } ?: continue
+            } catch (_: SecurityException) {
+                break
+            } catch (e: FileNotFoundException) {
+                val msg = e.message?.lowercase().orEmpty()
+                if ("permission" in msg || "denied" in msg || "not allowed" in msg) break
+                continue
+            } catch (_: Exception) {
+                continue
+            }
+            opened += subUri.toString() to name
+        }
+        val chosen = subtitleSiblings(videoName, opened.map { it.second }).toSet()
+        return opened.filter { it.second in chosen }.mapNotNull { (subUri, name) ->
+            val playable = if (name.endsWith(".idx", ignoreCase = true)) {
+                val subName = name.dropLast(3) + "sub"
+                val sub = opened.firstOrNull { it.second.equals(subName, ignoreCase = true) } ?: return@mapNotNull null
+                stageVobSubUris(subUri, name, sub.first, sub.second)
+            } else {
+                stageText(subUri, name)
+            }
+            playable?.let { ExternalSubtitle(it, name.substringBeforeLast('.'), sidecarLanguage(name)) }
+        }
     }
 
     private fun fileSidecarsIn(dir: File, videoName: String): List<ExternalSubtitle> {
