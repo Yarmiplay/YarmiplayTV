@@ -70,13 +70,10 @@ import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.CompositeMediaSource
 import com.yarmiplaytv.media.LoadEpoch
-import com.yarmiplaytv.media.applyLoad
 import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
-import com.yarmiplaytv.media.jellyfin.JellyfinSource
-import com.yarmiplaytv.media.plex.PlexSource
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.browse.openItem
@@ -111,34 +108,24 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
     val room by container.sync.roomView.collectAsStateWithLifecycle()
     val settings by container.settings.collectAsStateWithLifecycle()
     val source by container.mediaSource.collectAsStateWithLifecycle()
-    val jellyfin by container.jellyfinServers.collectAsStateWithLifecycle()
-    val plex by container.plexServers.collectAsStateWithLifecycle()
     val nowPlaying by container.playlist.nowPlaying.collectAsStateWithLifecycle()
     val localFiles by container.local.files.collectAsStateWithLifecycle()
     val folders by container.local.folders.collectAsStateWithLifecycle()
-    var previews by remember { mutableStateOf<List<LibrarySection>>(emptyList()) }
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
     val loads = remember { LoadEpoch() }
     val ghostLibraries = rememberGhostLibraries(container)
 
+    // Jellyfin and Plex libraries stay on the Library tab, same as the phone. This load is only Continue watching.
     LaunchedEffect(source, serverChecks) {
         val ticket = loads.open()
         val s = source ?: run {
             if (loads.isCurrent(ticket)) {
-                previews = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false
+                recent = emptyList(); serverRecents = emptyList()
             }
             return@LaunchedEffect
         }
-        val loaded = catchingLoad { loadLibrarySections(s) }
-        val shown = applyLoad(ticket, loads, loaded, emptyList<LibrarySection>())
-        if (shown == null) return@LaunchedEffect
-        previews = shown.value
-        loadError = shown.error
-        needsSignIn = shown.needsSignIn
         if (s is CompositeMediaSource) {
             val rows = catchingLoad { recentByServer(s.sources) }
             if (!loads.isCurrent(ticket)) return@LaunchedEffect
@@ -209,22 +196,10 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                             DesktopActionCard(card.icon, card.title, card.detail, card.dot, card.onClick, Modifier.testTag(card.kind.tag))
                         }
                     }
-                    loadError?.let { err ->
-                        Text(err, color = AppColors.Error, modifier = Modifier.padding(top = 16.dp))
-                        if (needsSignIn) {
-                            TextButton({ nav.push(Screen.Servers) }, Modifier.testTag("library_sign_in")) { Text("Sign in") }
-                        }
-                    }
-                    val libraryNames = previews.map { it.library }
-                    // Media libraries each have a preview row below. Server libraries use that same heading and poster.
+                    // Server libraries only. Jellyfin and Plex libraries are the Library tab, not a Home row.
                     val libraryCards = homeLibraryCards(emptyList(), source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
                     if (libraryCards.isNotEmpty()) {
                         DesktopServerLibraryRow(libraryCards)
-                    }
-                    previews.forEach { section ->
-                        key(section.library.uniqueKey) {
-                            LibraryPreviewRow(container, nav, source, section, libraryNames)
-                        }
                     }
                     if (recent.isNotEmpty()) {
                         DesktopSectionTitle("Continue watching & recently added")
@@ -242,50 +217,6 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-/** One row of a library, with the rest of it on the Library tab. */
-@Composable
-private fun LibraryPreviewRow(
-    container: AppContainer,
-    nav: Navigator,
-    source: MediaSource?,
-    section: LibrarySection,
-    libraries: List<MediaItem>,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DesktopRowTitle(
-            if (source == null) section.library.name else libraryTitle(section.library, source, libraries),
-            Modifier.weight(1f),
-        )
-        TextButton(
-            onClick = { nav.switchTab(Screen.Library(section.library.uniqueKey)) },
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag(librarySeeAllTag(section.library)),
-            colors = ButtonDefaults.textButtonColors(contentColor = AppColors.Accent),
-        ) {
-            Text("See all", maxLines = 1, softWrap = false)
-        }
-    }
-    when {
-        section.error != null -> Text(
-            "Couldn't load ${section.library.name}: ${section.error}",
-            color = AppColors.Error,
-        )
-        section.items.isEmpty() -> Text("Nothing here", color = AppColors.TextDim)
-        else -> Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            section.items.take(LIBRARY_PREVIEW_COUNT).forEach { item ->
-                key(item.uniqueKey) {
-                    DesktopPoster(posterModel(container, nav, item, source), Modifier.testTag("home_poster_${item.uniqueKey}"))
                 }
             }
         }
@@ -311,7 +242,7 @@ private data class PosterModel(
     val onClick: () -> Unit,
 )
 
-/** The heading shared by every desktop Home row: media libraries, server libraries, and continue watching. */
+/** The heading shared by every desktop Home row: server libraries and continue watching. */
 @Composable
 private fun DesktopRowTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -331,7 +262,7 @@ private fun DesktopSectionTitle(text: String) {
 }
 
 /**
- * Server libraries on desktop Home, in the same heading and [DesktopPoster] size as a media library's preview.
+ * Server libraries on desktop Home, in the same heading and [DesktopPoster] size as Continue watching.
  * Phone and tablet keep [HomeLibraryPosterRow].
  */
 @Composable
@@ -376,7 +307,7 @@ private fun PosterFlow(posters: List<PosterModel>) {
     ) {
         posters.forEach { poster ->
             key(poster.key) {
-                DesktopPoster(poster)
+                DesktopPoster(poster, Modifier.testTag("home_poster_${poster.key}"))
             }
         }
     }

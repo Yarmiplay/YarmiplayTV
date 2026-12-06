@@ -25,7 +25,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -77,7 +76,7 @@ import java.util.concurrent.Executors
 
 /**
  * Search leaves the section tabs for a button beside Exit, and Library takes its place.
- * Phones and tablets keep libraries off Home; desktop Home keeps a short row of each one.
+ * Phones, tablets, and desktop keep Jellyfin libraries off Home. The Library tab is where they are browsed.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class LibraryNavUiTest {
@@ -149,25 +148,25 @@ class LibraryNavUiTest {
     }
 
     @Test
-    fun `desktop home previews each library and see all opens the full one`() = runDesktopComposeUiTest(1440, 900) {
+    fun `desktop home leaves Jellyfin libraries on the Library tab`() = runDesktopComposeUiTest(1440, 900) {
         show(DeviceKind.DESKTOP, 1440, 900)
         onNodeWithTag("tab_Library").assertIsDisplayed()
         onNodeWithTag("tab_Search").assertDoesNotExist()
         assertSearchBeside("home_exit_app")
         shot("desktop-home")
 
-        onNodeWithText("Movies").performScrollTo()
-        waitForIdle()
-        onNodeWithText("Amelie").assertExists()
-        onNodeWithText("The Matrix").assertExists()
-        onNodeWithText("Aardvark").assertDoesNotExist()
-        onNodeWithTag("see_all_jellyfin_preview_movies").assertExists()
+        assertTrue("desktop home still names a Jellyfin library", onAllNodesWithText("Movies").fetchSemanticsNodes().isEmpty())
+        assertTrue("desktop home still names a Jellyfin library", onAllNodesWithText("Shows").fetchSemanticsNodes().isEmpty())
+        assertTrue("desktop home still lists a Jellyfin title", onAllNodesWithText("Amelie").fetchSemanticsNodes().isEmpty())
+        assertTrue("desktop home still offers See all", onAllNodesWithTag("see_all_jellyfin_preview_movies").fetchSemanticsNodes().isEmpty())
         shot("desktop-home-libraries")
 
-        onNodeWithTag("see_all_jellyfin_preview_movies").performClick()
+        onNodeWithTag("tab_Library").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Amelie").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_filter_jellyfin_preview_movies").performClick()
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithTag("library").fetchSemanticsNodes().isNotEmpty() &&
-                onAllNodesWithText("Aardvark").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithText("Aardvark").fetchSemanticsNodes().isNotEmpty() &&
+                onAllNodesWithText("Harbor Lights").fetchSemanticsNodes().isEmpty()
         }
         onNodeWithText("Harbor Lights").assertDoesNotExist()
         assertTrue("titles start in A to Z order", readingOrder("Arrival") < readingOrder("Dune"))
@@ -189,11 +188,12 @@ class LibraryNavUiTest {
     }
 
     /**
-     * Server libraries used to take the phone row (small grey heading, 200dp tiles) while a media library's
-     * preview used the larger desktop heading and 240dp posters. Both rows now share that desktop poster.
+     * Server libraries used to take the phone row (small grey heading, 200dp tiles) while Continue watching
+     * used the larger desktop heading and 240dp posters. Both rows now share that desktop poster.
      */
     @Test
-    fun `server library cards match the media library row on desktop`() = runDesktopComposeUiTest(1200, 1600) {
+    fun `server library cards match continue watching on desktop`() = runDesktopComposeUiTest(1200, 1600) {
+        useLibrary(app, PreviewLibrary(withRecent = true))
         val cards = listOf(
             HomeLibraryCard("films", "Films", null, null, HomeLibraryIcon.MOVIE) {},
             HomeLibraryCard(
@@ -204,16 +204,16 @@ class LibraryNavUiTest {
                 HomeLibraryIcon.FOLDER,
             ) {},
         )
-        // The phone row desktop Home used to call, above the media-library previews.
+        // The phone row desktop Home used to call, above Continue watching.
         showLibraryRows(usePhoneRow = true, cards)
         waitForMovies()
         shot("desktop-home-rows-before")
         val phoneWidth = onNodeWithTag("home_library_films").fetchSemanticsNode().boundsInRoot.width
         val movieWidth = onNodeWithTag("home_poster_jellyfin:preview/amelie").fetchSemanticsNode().boundsInRoot.width
-        assertTrue("phone library card ($phoneWidth) should be narrower than a media poster ($movieWidth)", phoneWidth < movieWidth - 20f)
+        assertTrue("phone library card ($phoneWidth) should be narrower than a continue-watching poster ($movieWidth)", phoneWidth < movieWidth - 20f)
         assertTrue(
-            "phone heading should be smaller than a media library heading",
-            lineHeight("Libraries") < lineHeight("Movies") - 2f,
+            "phone heading should be smaller than a continue-watching heading",
+            lineHeight("Libraries") < lineHeight("Continue watching & recently added") - 2f,
         )
 
         showLibraryRows(usePhoneRow = false, cards)
@@ -222,9 +222,14 @@ class LibraryNavUiTest {
         val films = onNodeWithTag("home_library_films").fetchSemanticsNode().boundsInRoot
         val clips = onNodeWithTag("home_library_clips").fetchSemanticsNode().boundsInRoot
         val amelie = onNodeWithTag("home_poster_jellyfin:preview/amelie").fetchSemanticsNode().boundsInRoot
-        assertEquals("a posterless library card matches a media poster", amelie.width, films.width, 1f)
+        assertEquals("a posterless library card matches a continue-watching poster", amelie.width, films.width, 1f)
         assertEquals("a long title does not change the card width", films.width, clips.width, 1f)
-        assertEquals("library heading matches a media library heading", lineHeight("Movies"), lineHeight("Libraries"), 0.5f)
+        assertEquals(
+            "library heading matches the continue-watching heading",
+            lineHeight("Continue watching & recently added"),
+            lineHeight("Libraries"),
+            0.5f,
+        )
         assertTrue("the wrapped title stays inside the card", clips.height >= films.height)
     }
 
@@ -300,8 +305,8 @@ class LibraryNavUiTest {
     }
 }
 
-/** A server with two libraries. Home's preview keeps the first eight movies; the rest are only on Library. */
-private class PreviewLibrary : MediaSource {
+/** A server with two libraries. Home does not list them; [withRecent] adds one title under Continue watching. */
+private class PreviewLibrary(private val withRecent: Boolean = false) : MediaSource {
     override val key = "jellyfin:preview"
     override val kind = "jellyfin"
     override val displayName = "Preview"
@@ -340,7 +345,7 @@ private class PreviewLibrary : MediaSource {
         return (movies + shows).filter { it.name.lowercase().contains(q) }.take(limit)
     }
 
-    override suspend fun recent(limit: Int) = emptyList<MediaItem>()
+    override suspend fun recent(limit: Int) = if (withRecent) movies.take(limit) else emptyList()
 
     override suspend fun playable(item: MediaItem) = PlayableMedia(
         itemId = item.id, url = "http://preview/${item.id}", fileName = "${item.name}.mkv",
