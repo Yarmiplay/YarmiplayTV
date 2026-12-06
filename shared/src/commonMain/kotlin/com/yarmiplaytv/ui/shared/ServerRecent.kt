@@ -2,6 +2,7 @@ package com.yarmiplaytv.ui.shared
 
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaSource
+import com.yarmiplaytv.media.catchingLoad
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -15,7 +16,7 @@ data class ServerRecent(val server: MediaSource, val items: List<MediaItem>, val
 suspend fun recentByServer(servers: List<MediaSource>): List<ServerRecent> = coroutineScope {
     servers.map { s ->
         async {
-            runCatching { s.recent() }.fold(
+            catchingLoad { s.recent() }.fold(
                 onSuccess = { ServerRecent(s, it, null) },
                 onFailure = { ServerRecent(s, emptyList(), it.message ?: it.toString()) },
             )

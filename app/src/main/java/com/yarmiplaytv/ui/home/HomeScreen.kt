@@ -64,7 +64,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.CompositeMediaSource
-import com.yarmiplaytv.media.libraryLoadFailure
+import com.yarmiplaytv.media.LoadEpoch
+import com.yarmiplaytv.media.applyLoad
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
@@ -121,26 +123,36 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
     var loadError by remember { mutableStateOf<String?>(null) }
     var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
+    val loads = remember { LoadEpoch() }
     val ghostLibraries = rememberGhostLibraries(container)
     val libraryCards = homeLibraryCards(libraries, source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
     val firstFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
 
     LaunchedEffect(source, serverChecks) {
-        val s = source ?: run { libraries = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false; return@LaunchedEffect }
-        loadError = null
-        needsSignIn = false
-        runCatching { libraries = s.libraries() }.onFailure {
-            val failure = libraryLoadFailure(it)
-            loadError = failure.message
-            needsSignIn = failure.needsSignIn
+        val ticket = loads.open()
+        val s = source ?: run {
+            if (loads.isCurrent(ticket)) {
+                libraries = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false
+            }
+            return@LaunchedEffect
         }
+        val loaded = catchingLoad { s.libraries() }
+        val shown = applyLoad(ticket, loads, loaded, libraries)
+        if (shown == null) return@LaunchedEffect
+        libraries = shown.value
+        loadError = shown.error
+        needsSignIn = shown.needsSignIn
         if (s is CompositeMediaSource) {
+            val rows = catchingLoad { recentByServer(s.sources) }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             recent = emptyList()
-            serverRecents = recentByServer(s.sources)
+            serverRecents = rows.getOrElse { emptyList() }
         } else {
+            val latest = catchingLoad { s.recent() }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             serverRecents = emptyList()
-            runCatching { recent = s.recent() }
+            latest.onSuccess { recent = it }
         }
     }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }

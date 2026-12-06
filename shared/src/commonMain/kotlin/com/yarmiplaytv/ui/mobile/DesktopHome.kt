@@ -69,7 +69,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.CompositeMediaSource
-import com.yarmiplaytv.media.libraryLoadFailure
+import com.yarmiplaytv.media.LoadEpoch
+import com.yarmiplaytv.media.applyLoad
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
@@ -120,27 +122,33 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
     var loadError by remember { mutableStateOf<String?>(null) }
     var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
+    val loads = remember { LoadEpoch() }
     val ghostLibraries = rememberGhostLibraries(container)
 
     LaunchedEffect(source, serverChecks) {
+        val ticket = loads.open()
         val s = source ?: run {
-            previews = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false
+            if (loads.isCurrent(ticket)) {
+                previews = emptyList(); recent = emptyList(); serverRecents = emptyList(); loadError = null; needsSignIn = false
+            }
             return@LaunchedEffect
         }
-        loadError = null
-        needsSignIn = false
-        previews = runCatching { loadLibrarySections(s) }.getOrElse {
-            val failure = libraryLoadFailure(it)
-            loadError = failure.message
-            needsSignIn = failure.needsSignIn
-            emptyList()
-        }
+        val loaded = catchingLoad { loadLibrarySections(s) }
+        val shown = applyLoad(ticket, loads, loaded, emptyList<LibrarySection>())
+        if (shown == null) return@LaunchedEffect
+        previews = shown.value
+        loadError = shown.error
+        needsSignIn = shown.needsSignIn
         if (s is CompositeMediaSource) {
+            val rows = catchingLoad { recentByServer(s.sources) }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             recent = emptyList()
-            serverRecents = recentByServer(s.sources)
+            serverRecents = rows.getOrElse { emptyList() }
         } else {
+            val latest = catchingLoad { s.recent() }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             serverRecents = emptyList()
-            runCatching { recent = s.recent() }
+            latest.onSuccess { recent = it }
         }
     }
 

@@ -52,8 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.FileNames
+import com.yarmiplaytv.media.LoadEpoch
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.browse.aspectFor
@@ -137,9 +139,13 @@ fun MobileBrowseScreen(container: AppContainer, nav: Navigator, parent: MediaIte
     val source by container.mediaSource.collectAsStateWithLifecycle()
     var items by remember { mutableStateOf<List<MediaItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val loads = remember { LoadEpoch() }
     LaunchedEffect(parent.id, source) {
+        val ticket = loads.open()
         val s = source ?: return@LaunchedEffect
-        runCatching { s.children(parent) }.onSuccess { items = it }.onFailure { error = it.message }
+        val loaded = catchingLoad { s.children(parent) }
+        if (!loads.isCurrent(ticket)) return@LaunchedEffect
+        loaded.onSuccess { items = it }.onFailure { error = it.message }
     }
     Column(Modifier.fillMaxSize()) {
         MobileTopBar(parent.name, nav, subtitle = parent.seriesName?.takeIf { parent.type == MediaItemType.SEASON }) {
@@ -185,12 +191,19 @@ fun MobileSearchScreen(container: AppContainer, nav: Navigator, initialQuery: St
     var query by rememberSaveable { mutableStateOf(initialQuery.ifEmpty { pickFor?.let { FileNames.parse(it).title } ?: "" }) }
     var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    val searches = remember { LoadEpoch() }
     LaunchedEffect(query, source) {
+        val ticket = searches.open()
         val s = source ?: return@LaunchedEffect
-        if (query.length < 2) { results = emptyList(); return@LaunchedEffect }
+        if (query.length < 2) {
+            if (searches.isCurrent(ticket)) results = emptyList()
+            return@LaunchedEffect
+        }
         delay(400)
-        searching = true
-        results = runCatching { s.search(query) }.getOrDefault(emptyList())
+        if (searches.isCurrent(ticket)) searching = true
+        val found = catchingLoad { s.search(query) }
+        if (!searches.isCurrent(ticket)) return@LaunchedEffect
+        results = found.getOrElse { emptyList() }
         searching = false
     }
     Column(Modifier.fillMaxSize()) {
