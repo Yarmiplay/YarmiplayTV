@@ -80,7 +80,6 @@ import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryStyle
-import com.yarmiplaytv.libraries.continueWatching
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
@@ -293,7 +292,7 @@ private fun DesktopPosterLibrary(
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
     val atRoot = screen.parentId == null && state.query.isBlank()
-    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) continueWatching(state.items) else emptyList()
+    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
     val posters = state.items.map { libraryPoster(it, style) }
     val skeleton = state.loading && state.items.isEmpty()
@@ -322,7 +321,7 @@ private fun DesktopPosterLibrary(
         if (watching.isNotEmpty()) {
             item(key = "continue", span = full) {
                 DesktopStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, 168.dp, hand) { id ->
-                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                    openLibraryItem(state.watching + state.items, id, screen, style, nav, onVideo)
                 }
             }
         }
@@ -385,7 +384,11 @@ private fun DesktopStrip(
         DesktopSectionTitle(title)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(posters, key = { it.key }) { poster ->
-                LibraryPosterTile(poster, hand.width(if (poster.round) 136.dp else cardWidth), onClick)
+                LibraryPosterTile(
+                    poster,
+                    hand.width(if (poster.round) 136.dp else cardWidth).testTag("${tag}_card_${poster.key}"),
+                    onClick,
+                )
             }
         }
     }
@@ -410,12 +413,12 @@ private fun PosterLibrary(
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
     val atRoot = screen.parentId == null && state.query.isBlank()
-    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) continueWatching(state.items) else emptyList()
+    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
     Column(Modifier.fillMaxSize()) {
         if (watching.isNotEmpty()) {
             PosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, kind) { id ->
-                openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                openLibraryItem(state.watching + state.items, id, screen, style, nav, onVideo)
             }
         }
         if (live.isNotEmpty()) {
@@ -479,7 +482,7 @@ private fun PosterStrip(
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(posters, key = { it.key }) { poster ->
                 val cardWidth = if (wide) width else if (poster.round) 120.dp else width
-                LibraryPosterTile(poster, Modifier.width(cardWidth), onClick)
+                LibraryPosterTile(poster, Modifier.width(cardWidth).testTag("${tag}_card_${poster.key}"), onClick)
             }
         }
     }

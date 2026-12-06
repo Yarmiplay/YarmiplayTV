@@ -52,7 +52,6 @@ import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.nextEpisodeToWarm
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryStyle
-import com.yarmiplaytv.libraries.continueWatching
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
@@ -128,7 +127,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
     }
 
     val atRoot = screen.parentId == null && state.query.isBlank()
-    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) continueWatching(state.items) else emptyList()
+    val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
 
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
@@ -150,7 +149,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
         }
         if (watching.isNotEmpty()) {
             TvPosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }) { id ->
-                openItem(state.items, id, screen, style, nav) { selected = it }
+                openItem(state.watching + state.items, id, screen, style, nav) { selected = it }
             }
         }
         if (live.isNotEmpty()) {
@@ -245,7 +244,7 @@ private fun TvPosterStrip(title: String, tag: String, posters: List<LibraryPoste
                     chip = card.chip,
                     circular = card.circular,
                     onClick = { onClick(poster.key) },
-                    modifier = Modifier.width(if (wide) 280.dp else 160.dp),
+                    modifier = Modifier.width(if (wide) 280.dp else 160.dp).testTag("${tag}_card_${poster.key}"),
                 )
             }
         }

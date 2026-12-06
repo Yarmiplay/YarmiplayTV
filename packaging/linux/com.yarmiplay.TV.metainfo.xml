@@ -89,6 +89,7 @@
     <release version="3.5.5" date="2026-12-06">
       <description>
         <p>Home sections on desktop now share the same card sizes and text styles.</p>
+        <p>Continue watching fills in again for server libraries that group shows into lists.</p>
       </description>
     </release>
     <release version="3.5.4" date="2026-12-06">

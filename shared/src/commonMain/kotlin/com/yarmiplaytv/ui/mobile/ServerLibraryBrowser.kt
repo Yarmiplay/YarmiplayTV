@@ -24,8 +24,12 @@ import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryPage
 import com.yarmiplaytv.libraries.ServerLibraryPrep
 import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.continueWatchingFromFolder
+import com.yarmiplaytv.libraries.continueWatchingPlan
+import com.yarmiplaytv.libraries.ContinueWatchingSource
 import com.yarmiplaytv.libraries.serverLibraryStyle
 import com.yarmiplaytv.ui.nav.Screen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -50,6 +54,8 @@ class ServerLibraryBrowserState(
     val loadMore: () -> Unit,
     val retry: () -> Unit,
     val actions: ServerLibraryActions,
+    /** Continue watching at the library root. Empty when this page is not that root. */
+    val watching: List<ServerLibraryItem>,
 )
 
 /**
@@ -68,6 +74,8 @@ fun rememberServerLibraryBrowser(
     var libraries by remember { mutableStateOf<List<ServerLibrary>>(emptyList()) }
     var page by remember { mutableStateOf(ServerLibraryPage(emptyList(), null)) }
     var live by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
+    var folderWatchingId by remember { mutableStateOf<String?>(null) }
+    var folderWatching by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -110,6 +118,36 @@ fun rememberServerLibraryBrowser(
             val message = (failure as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR
             if (page.items.isEmpty() && libraries.isEmpty()) error = message else refreshError = message
         }
+    }
+
+    val atRoot = screen.parentId == null && query.isBlank()
+    val watchingSource = if (style == ServerLibraryStyle.ANIME && atRoot && screen.libraryId != null) {
+        continueWatchingPlan(page.items)
+    } else {
+        ContinueWatchingSource.None
+    }
+    LaunchedEffect(screen.libraryId, screen.parentId, query, page.items, style) {
+        val source = watchingSource
+        if (source !is ContinueWatchingSource.Folder) {
+            folderWatchingId = null
+            folderWatching = emptyList()
+            return@LaunchedEffect
+        }
+        val id = screen.libraryId ?: return@LaunchedEffect
+        val loaded = try {
+            client.items(id, source.id, null, null).items
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        folderWatchingId = source.id
+        folderWatching = continueWatchingFromFolder(loaded)
+    }
+    val watching = when (val source = watchingSource) {
+        is ContinueWatchingSource.Rows -> source.items
+        is ContinueWatchingSource.Folder -> if (folderWatchingId == source.id) folderWatching else emptyList()
+        ContinueWatchingSource.None -> emptyList()
     }
 
     LaunchedEffect(screen.libraryId, style, screen.parentId) {
@@ -160,6 +198,7 @@ fun rememberServerLibraryBrowser(
         loadMore = loadMore,
         retry = { reload++ },
         actions = actions,
+        watching = watching,
     )
 }
 
