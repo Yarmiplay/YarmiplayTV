@@ -27,7 +27,9 @@ import com.yarmiplaytv.tracking.detect.FingerprintCache
 import com.yarmiplaytv.tracking.detect.SkipDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,7 +37,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import java.util.concurrent.Executors
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -99,13 +104,13 @@ class SkipServiceTest {
 
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
-    private fun service(): SkipService {
-        val store = desktopSettingsStore(tmp.root.resolve("config"), scope)
-        val stored = store.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
+    private fun service(runningOn: CoroutineScope = scope): SkipService {
+        val store = desktopSettingsStore(tmp.root.resolve("config"), runningOn)
+        val stored = store.settings.stateIn(runningOn, SharingStarted.Eagerly, AppSettings())
         // Signed out: MyAnimeList is asked with the Client ID alone.
-        val mal = MalService(scope, store, stored, MalClient("client-id", apiUrl = server.url("/v2").toString()))
+        val mal = MalService(runningOn, store, stored, MalClient("client-id", apiUrl = server.url("/v2").toString()))
         return SkipService(
-            scope, player, nowPlaying, mal, AniSkipClient(apiUrl = server.url("/skip").toString()), servers, room, roomSkip, settings,
+            runningOn, player, nowPlaying, mal, AniSkipClient(apiUrl = server.url("/skip").toString()), servers, room, roomSkip, settings,
             notify = { notes += it }, detector = detector,
         )
     }
@@ -242,8 +247,13 @@ class SkipServiceTest {
         return season
     }
 
-    private fun playEpisode(season: FakeSeason, n: Int, chapters: List<Chapter> = emptyList()): SkipService {
-        val s = service()
+    private fun playEpisode(
+        season: FakeSeason,
+        n: Int,
+        chapters: List<Chapter> = emptyList(),
+        runningOn: CoroutineScope = scope,
+    ): SkipService {
+        val s = service(runningOn)
         nowPlaying.value = season.nowPlaying(n)
         player.state.value = PlaybackState(url = season.url(n), fileLoaded = true, duration = season.duration, paused = false, position = 0.0, chapters = chapters)
         return s
@@ -318,15 +328,33 @@ class SkipServiceTest {
 
     @Test
     fun `a file that changes while listening drops what was heard`() {
-        val season = listening().apply { hang = true }
-        val s = playEpisode(season, 2)
-        pauseLocalDetect()
-        eventually("reading", millis = 10_000) { season.reads.isNotEmpty() }
-        nowPlaying.value = NowPlaying("Other", "other.mkv", 5, 100.0, "file:///other.mkv")
-        player.state.value = PlaybackState(url = "file:///other.mkv", fileLoaded = true, duration = 100.0)
-        // Busy CI hosts (Build job packs unit tests + APK) need more than 15s for the IO cancel path.
-        eventually("the read to stop", millis = 90_000) { season.sawCancel }
-        assertTrue(s.segments.value.isEmpty())
+        // The Build job runs the whole suite on Dispatchers.Default. This case waits until the
+        // file-change collector cancels a read blocked in IO; on that shared pool the collector
+        // was still queued when a 90s wall clock ran out. Its own thread runs the collector as
+        // soon as the file changes, and the wait ends when the read has actually stopped.
+        val dispatcher = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "skip-file-change").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        val runningOn = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val season = listening().apply { hang = true }
+            val s = playEpisode(season, 2, runningOn = runningOn)
+            pauseLocalDetect()
+            eventually("reading", millis = 30_000) { season.reads.isNotEmpty() }
+            nowPlaying.value = NowPlaying("Other", "other.mkv", 5, 100.0, "file:///other.mkv")
+            player.state.value = PlaybackState(url = "file:///other.mkv", fileLoaded = true, duration = 100.0)
+            settle(dispatcher)
+            eventually("the read to stop", millis = 30_000) { season.sawCancel }
+            assertTrue(s.segments.value.isEmpty())
+        } finally {
+            runningOn.cancel()
+            dispatcher.close()
+        }
+    }
+
+    /** Runs after work already queued on [dispatcher], so a single-thread collector has seen the new file. */
+    private fun settle(dispatcher: ExecutorCoroutineDispatcher) = runBlocking {
+        withContext(dispatcher) { yield() }
     }
 
     private class SeekPlayer : Player {
