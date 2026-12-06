@@ -38,6 +38,80 @@ fun continueWatching(items: List<ServerLibraryItem>): List<ServerLibraryItem> =
     items.filter { it.malStatus == MalListStatus.WATCHING }
 
 /**
+ * Where Continue watching comes from.
+ * [Rows] is the older flat library: the root already lists series with a watching status.
+ * [Folder] is a library whose root groups those series into a list folder, so the series have to be loaded.
+ */
+sealed class ContinueWatchingSource {
+    data class Rows(val items: List<ServerLibraryItem>) : ContinueWatchingSource()
+    data class Folder(val id: String) : ContinueWatchingSource()
+    data object None : ContinueWatchingSource()
+}
+
+/**
+ * Root series win. A watching-list folder is used only when the root has none,
+ * so an older server that already lists those series is left as it was.
+ */
+fun continueWatchingPlan(items: List<ServerLibraryItem>): ContinueWatchingSource {
+    val series = continueWatching(items).filterNot { isWatchingListFolder(it) }
+    if (series.isNotEmpty()) return ContinueWatchingSource.Rows(series)
+    val folder = watchingListFolder(items) ?: return ContinueWatchingSource.None
+    return ContinueWatchingSource.Folder(folder.id)
+}
+
+/** The folder for the watching list, matched on the id, title, or count the server sends. */
+fun watchingListFolder(items: List<ServerLibraryItem>): ServerLibraryItem? =
+    items.firstOrNull { isWatchingListFolder(it) }
+
+/**
+ * Series inside the watching-list folder. In-progress titles come first.
+ * Within each group the server's order stands, which is most recently updated first.
+ * Cards stay the watching series the folder returned.
+ */
+fun continueWatchingFromFolder(items: List<ServerLibraryItem>): List<ServerLibraryItem> {
+    val marked = continueWatching(items).filterNot { isWatchingListFolder(it) }
+    val rows = marked.ifEmpty { items.filterNot { isWatchingListFolder(it) } }
+    return rows.sortedWith(compareByDescending { it.isInProgress() })
+}
+
+/** `list:watching`, including a library prefix the server may put on the id. */
+private fun isWatchingListId(id: String): Boolean {
+    val key = id.trim().lowercase().substringAfterLast('/')
+    if (key == "list:watching") return true
+    val head = key.substringBeforeLast(':', "")
+    val tail = key.substringAfterLast(':', "")
+    return tail == MalListStatus.WATCHING.wire && (head == "list" || head.endsWith(".list"))
+}
+
+private val LIST_SHOW_COUNT = Regex("""\d+\s+shows?""", RegexOption.IGNORE_CASE)
+
+/**
+ * A list folder, not a series that happens to be on the list.
+ * The server sends `list:watching` and the title Watching with a "N shows" subtitle, and no list status.
+ * A status on the folder still counts when the row is a list (a show count, no episode progress).
+ */
+private fun isWatchingListFolder(item: ServerLibraryItem): Boolean {
+    if (item.kind != ServerLibraryKind.FOLDER) return false
+    if (isWatchingListId(item.id)) return true
+    val titled = item.title.trim().equals(MalListStatus.WATCHING.label, ignoreCase = true)
+    val listed = item.id.trim().lowercase().substringAfterLast('/').startsWith("list:")
+    val count = item.subtitle?.trim()?.let { LIST_SHOW_COUNT.matches(it) } == true
+    if (titled && (listed || count)) return true
+    return item.malStatus == MalListStatus.WATCHING &&
+        count &&
+        item.malEpisodesWatched == null &&
+        item.episodeCount == null
+}
+
+/** Started, and not already at the episode count when the server sent one. */
+private fun ServerLibraryItem.isInProgress(): Boolean {
+    val watched = malEpisodesWatched ?: return false
+    if (watched <= 0) return false
+    val total = episodeCount
+    return total == null || total <= 0 || watched < total
+}
+
+/**
  * The next episode after [current] in [items]: the next episode number, or the next video when numbers are absent.
  * Items stay in the server's order.
  */

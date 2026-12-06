@@ -56,6 +56,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -134,6 +135,29 @@ class LibraryPostersUiTest {
     }
 
     @Test
+    fun `continue watching fills from the watching list folder on phone and desktop`() = runDesktopComposeUiTest {
+        for (kind in listOf(DeviceKind.DESKTOP, DeviceKind.PHONE)) {
+            val nav = show(
+                Screen.ServerLibraries("anime", "Shows", searchable = true, style = ServerLibraryStyle.ANIME),
+                kind,
+                GroupedLibraries,
+            )
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Continue watching").fetchSemanticsNodes().isNotEmpty() }
+            shown("Delta")
+            shown("Plan to Watch")
+            shown("Followed")
+            val delta = onNodeWithTag("library_continue_card_s4").fetchSemanticsNode().boundsInRoot.left
+            val fresh = onNodeWithTag("library_continue_card_s1").fetchSemanticsNode().boundsInRoot.left
+            assertTrue("in-progress card comes first on $kind", delta < fresh)
+            onNodeWithTag("library_card_list:plan_to_watch").assertIsDisplayed()
+            onNodeWithTag("library_continue_card_s4").performClick()
+            val opened = nav.current as Screen.ServerLibraries
+            assertEquals("s4", opened.parentId)
+            assertEquals("Delta", opened.libraryName)
+        }
+    }
+
+    @Test
     fun `channels show who is live`() = runDesktopComposeUiTest {
         show(Screen.ServerLibraries("channels", "Channels", style = ServerLibraryStyle.CHANNELS))
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Live now").fetchSemanticsNodes().isNotEmpty() }
@@ -149,7 +173,11 @@ class LibraryPostersUiTest {
         onAllNodesWithText(text, substring = true)[0].assertIsDisplayed()
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.show(screen: Screen.ServerLibraries) {
+    private fun androidx.compose.ui.test.ComposeUiTest.show(
+        screen: Screen.ServerLibraries,
+        kind: DeviceKind = DeviceKind.DESKTOP,
+        api: ServerLibraryApi = SampleLibraries,
+    ): Navigator {
         val lifecycle = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
@@ -159,12 +187,13 @@ class LibraryPostersUiTest {
                 MobileTheme(appPalette(app)) {
                     Surface(Modifier.size(1280.dp, 800.dp), color = AppColors.Background, contentColor = AppColors.OnSurface) {
                         Box(Modifier.fillMaxSize()) {
-                            ServerLibrariesScreen(app, nav, screen, DeviceKind.DESKTOP, SampleLibraries)
+                            ServerLibrariesScreen(app, nav, screen, kind, api)
                         }
                     }
                 }
             }
         }
+        return nav
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.shot(name: String) {
@@ -236,6 +265,64 @@ private object SampleLibraries : ServerLibraryApi {
         null,
     )
 
+    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
+        ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000)))
+    override suspend fun status(libraryId: String, ticket: String) =
+        ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000))
+    override suspend fun relaySize(relayId: String) = 1L
+}
+
+/** Root is one folder per list. The watching series live under `list:watching`, newest update first. */
+private object GroupedLibraries : ServerLibraryApi {
+    private fun folder(id: String, title: String) = ServerLibraryItem(
+        id = id,
+        title = title,
+        subtitle = "1 show",
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+    )
+
+    private val started = ServerLibraryItem(
+        id = "s4",
+        title = "Delta",
+        subtitle = null,
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+        malStatus = MalListStatus.WATCHING,
+        malEpisodesWatched = 3,
+        malScore = 8,
+        episodeCount = 12,
+    )
+    private val fresh = ServerLibraryItem(
+        id = "s1",
+        title = "New",
+        subtitle = null,
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+        malStatus = MalListStatus.WATCHING,
+        malEpisodesWatched = 0,
+        episodeCount = 12,
+    )
+
+    override suspend fun libraries() = emptyList<ServerLibrary>()
+
+    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) = when (parentId) {
+        null, "" -> ServerLibraryPage(
+            listOf(
+                folder("list:watching", "Watching").copy(subtitle = "2 shows"),
+                folder("list:plan_to_watch", "Plan to Watch"),
+                folder("list:followed", "Followed"),
+            ),
+            null,
+        )
+        "list:watching" -> ServerLibraryPage(listOf(fresh, started), null)
+        else -> ServerLibraryPage(emptyList(), null)
+    }
+
+    override suspend fun liveChannels() = ServerLibraryPage(emptyList(), null)
     override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
         ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000)))
     override suspend fun status(libraryId: String, ticket: String) =

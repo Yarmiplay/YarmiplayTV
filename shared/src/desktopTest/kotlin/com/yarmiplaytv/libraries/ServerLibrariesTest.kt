@@ -144,6 +144,71 @@ class ServerLibrariesTest {
     }
 
     @Test
+    fun `continue watching uses the watching list folder when the root has no watching series`() {
+        val root = parseLibraryListing(
+            """
+            {"items":[
+              {"id":"list:watching","title":"Watching","subtitle":"2 shows","kind":"folder"},
+              {"id":"list:plan_to_watch","title":"Plan to Watch","subtitle":"1 show","kind":"folder"},
+              {"id":"list:on_hold","title":"On Hold","subtitle":"1 show","kind":"folder"},
+              {"id":"list:completed","title":"Completed","subtitle":"1 show","kind":"folder"},
+              {"id":"list:dropped","title":"Dropped","subtitle":"1 show","kind":"folder"},
+              {"id":"list:followed","title":"Followed","subtitle":"1 show","kind":"folder"}
+            ]}
+            """.trimIndent(),
+            "http://media.example",
+        )
+        assertEquals(emptyList<String>(), continueWatching(root.items).map { it.id })
+        assertEquals(listOf("list:watching", "list:plan_to_watch", "list:on_hold", "list:completed", "list:dropped", "list:followed"), root.items.map { it.id })
+        val plan = continueWatchingPlan(root.items)
+        assertTrue(plan is ContinueWatchingSource.Folder)
+        assertEquals("list:watching", (plan as ContinueWatchingSource.Folder).id)
+
+        val inside = parseLibraryListing(
+            """
+            {"items":[
+              {"id":"s1","title":"New","kind":"folder","mal_status":"watching","mal_episodes_watched":0,"episode_count":12},
+              {"id":"s4","title":"Delta","kind":"folder","mal_status":"watching","mal_episodes_watched":3,"mal_score":8,"episode_count":12},
+              {"id":"s2","title":"Done","kind":"folder","mal_status":"watching","mal_episodes_watched":12,"episode_count":12}
+            ]}
+            """.trimIndent(),
+            "http://media.example",
+        )
+        val rows = continueWatchingFromFolder(inside.items)
+        assertEquals(listOf("s4", "s1", "s2"), rows.map { it.id })
+        assertEquals("3/12 · 8/10", libraryPoster(rows[0], ServerLibraryStyle.ANIME).subtitle)
+        assertEquals("Watching", libraryPoster(rows[0], ServerLibraryStyle.ANIME).chip)
+    }
+
+    @Test
+    fun `a watching list folder is recognised from its id, title, or list count`() {
+        fun folder(id: String, title: String, subtitle: String? = null, status: String? = null) =
+            """{"id":"$id","title":"$title","kind":"folder"""" +
+                (subtitle?.let { ""","subtitle":"$it"""" } ?: "") +
+                (status?.let { ""","mal_status":"$it"""" } ?: "") +
+                "}"
+
+        fun only(json: String) = parseLibraryListing("""{"items":[$json]}""", "http://media.example").items
+
+        assertEquals("list:WATCHING", watchingListFolder(only(folder("list:WATCHING", "Current")))?.id)
+        assertEquals("anime/list:watching", watchingListFolder(only(folder("anime/list:watching", "Current")))?.id)
+        assertEquals("grp", watchingListFolder(only(folder("grp", "Watching", "2 shows")))?.id)
+        assertEquals("grp", watchingListFolder(only(folder("grp", "Current", "2 shows", "watching")))?.id)
+        assertNull(watchingListFolder(only(folder("s9", "Watching", "1/12", "watching"))))
+        assertNull(watchingListFolder(only(folder("list:plan_to_watch", "Plan to Watch", "1 show"))))
+        assertNull(watchingListFolder(only(folder("list:followed", "Followed", "1 show"))))
+
+        val series = only(folder("s4", "Delta", status = "watching")).let { items ->
+            // The series row also carries episode progress, so it stays a series.
+            items.map { it.copy(malEpisodesWatched = 3, episodeCount = 12) }
+        }
+        val withFolder = series + only(folder("list:watching", "Watching", "1 show"))
+        val plan = continueWatchingPlan(withFolder)
+        assertTrue(plan is ContinueWatchingSource.Rows)
+        assertEquals(listOf("s4"), (plan as ContinueWatchingSource.Rows).items.map { it.id })
+    }
+
+    @Test
     fun `a bare item array is a page and the next episode stays in server order`() {
         val page = parseLibraryListing(
             """[{"id":"a","title":"A","kind":"video","episode_number":1},{"id":"b","title":"B","kind":"video","episode_number":3},{"id":"c","title":"C","kind":"video","episode_number":2}]""",
