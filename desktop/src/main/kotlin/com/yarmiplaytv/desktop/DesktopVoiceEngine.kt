@@ -18,6 +18,7 @@ import com.yarmiplaytv.voice.VoiceSound
 import com.yarmiplaytv.voice.participantSenderId
 import com.yarmiplaytv.voice.senderParticipantId
 import java.io.BufferedInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
@@ -45,6 +46,8 @@ class DesktopVoiceEngine : VoiceEngine {
     private val discordEngine = DiscordVoiceEngine(scope)
     @Volatile private var activeDiscord = false
     private var captureThread: Thread? = null
+    /** Set to end [captureThread]. Java Sound swallows interrupts, so the loops check this flag instead. */
+    private var captureStop: AtomicBoolean? = null
     private var captureLine: TargetDataLine? = null
     private var playbackLine: SourceDataLine? = null
     private var wasapiRender: WasapiRender? = null
@@ -265,11 +268,14 @@ class DesktopVoiceEngine : VoiceEngine {
     private fun stopCapture() {
         val t = captureThread
         captureThread = null
+        captureStop?.set(true)
+        captureStop = null
         t?.interrupt()
         closeCaptureLine()
         // Join so a rapid unmute doesn't open a second TargetDataLine while Windows still holds the first.
         if (t != null && t.isAlive) {
             runCatching { t.join(750) }
+            if (t.isAlive) println("DesktopVoice capture thread did not exit within 750 ms")
         }
     }
 
@@ -676,6 +682,9 @@ class DesktopVoiceEngine : VoiceEngine {
     private fun startCapture(media: VoiceMediaSession) {
         stopCapture()
         val preferredId = inputDeviceId
+        val stop = AtomicBoolean(false)
+        captureStop = stop
+        val stopped = { stop.get() || Thread.currentThread().isInterrupted || session.get() !== media }
         // Open the line on this worker thread so mute/unmute never blocks the UI on Java Sound.
         captureThread = thread(name = "voice-capture", isDaemon = true) {
             // Above normal so the mic buffer is read on time, and below maximum so DeepFilter
@@ -690,7 +699,7 @@ class DesktopVoiceEngine : VoiceEngine {
                     val accumulator = VoicePcm.FrameAccumulator(media.frameSamples)
                     var fallBackToJavaSound = false
                     try {
-                        while (!Thread.currentThread().isInterrupted && session.get() === media) {
+                        while (!stopped()) {
                             val active = cap ?: break
                             val pcm48 = active.readMono48k()
                             if (active.invalidated) {
@@ -738,7 +747,7 @@ class DesktopVoiceEngine : VoiceEngine {
                 println("DesktopVoice capture open failed device=${id ?: "system default"} (need mono PCM)")
                 return@thread
             }
-            if (session.get() !== media || Thread.currentThread().isInterrupted) {
+            if (stopped()) {
                 runCatching { line.stop(); line.close() }
                 return@thread
             }
@@ -763,13 +772,8 @@ class DesktopVoiceEngine : VoiceEngine {
                     "readSamples=$readSamples bytesPerRead=$frameBytes device=${id ?: "system default"}",
             )
             try {
-                while (!Thread.currentThread().isInterrupted && session.get() === media) {
-                    var read = 0
-                    while (read < frameBytes) {
-                        val n = line.read(buf, read, frameBytes - read)
-                        if (n < 0) return@thread
-                        read += n
-                    }
+                while (!stopped()) {
+                    if (!readCaptureFrame(line, buf, stopped)) return@thread
                     for (i in pcm.indices) {
                         val lo = buf[i * 2].toInt() and 0xff
                         val hi = buf[i * 2 + 1].toInt()
