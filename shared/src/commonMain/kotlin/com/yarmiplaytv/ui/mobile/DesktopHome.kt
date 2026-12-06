@@ -32,7 +32,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -82,6 +85,8 @@ import com.yarmiplaytv.ui.shared.recentByServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
+import com.yarmiplaytv.ui.shared.HomeLibraryCard
+import com.yarmiplaytv.ui.shared.HomeLibraryIcon
 import com.yarmiplaytv.ui.shared.homeCards
 import com.yarmiplaytv.ui.shared.homeLibraryCards
 import com.yarmiplaytv.ui.shared.openGhostLibrary
@@ -203,10 +208,10 @@ fun DesktopHomeScreen(container: AppContainer, nav: Navigator) {
                         }
                     }
                     val libraryNames = previews.map { it.library }
-                    // Each Jellyfin library already has a preview row. This row is only Anime and Channels.
+                    // Media libraries each have a preview row below. Server libraries use that same heading and poster.
                     val libraryCards = homeLibraryCards(emptyList(), source, ghostLibraries, { nav.push(Screen.Browse(it)) }) { openGhostLibrary(nav, it) }
                     if (libraryCards.isNotEmpty()) {
-                        HomeLibraryPosterRow(libraryCards, 200.dp)
+                        DesktopServerLibraryRow(libraryCards)
                     }
                     previews.forEach { section ->
                         key(section.library.uniqueKey) {
@@ -248,14 +253,9 @@ private fun LibraryPreviewRow(
         Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        DesktopRowTitle(
             if (source == null) section.library.name else libraryTitle(section.library, source, libraries),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            Modifier.weight(1f),
         )
         TextButton(
             onClick = { nav.switchTab(Screen.Library(section.library.uniqueKey)) },
@@ -276,7 +276,9 @@ private fun LibraryPreviewRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             section.items.take(LIBRARY_PREVIEW_COUNT).forEach { item ->
-                key(item.uniqueKey) { DesktopPoster(posterModel(container, nav, item, source)) }
+                key(item.uniqueKey) {
+                    DesktopPoster(posterModel(container, nav, item, source), Modifier.testTag("home_poster_${item.uniqueKey}"))
+                }
             }
         }
     }
@@ -301,15 +303,59 @@ private data class PosterModel(
     val onClick: () -> Unit,
 )
 
+/** The heading shared by every desktop Home row: media libraries, server libraries, and continue watching. */
 @Composable
-private fun DesktopSectionTitle(text: String) {
+private fun DesktopRowTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.SemiBold,
         color = AppColors.Text,
-        modifier = Modifier.padding(top = 28.dp, bottom = 14.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
     )
+}
+
+@Composable
+private fun DesktopSectionTitle(text: String) {
+    DesktopRowTitle(text, Modifier.padding(top = 28.dp, bottom = 14.dp))
+}
+
+/**
+ * Server libraries on desktop Home, in the same heading and [DesktopPoster] size as a media library's preview.
+ * Phone and tablet keep [HomeLibraryPosterRow].
+ */
+@Composable
+fun DesktopServerLibraryRow(cards: List<HomeLibraryCard>) {
+    DesktopSectionTitle("Libraries")
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("home_libraries"),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        cards.forEach { card ->
+            key(card.key) {
+                DesktopPoster(
+                    PosterModel(
+                        key = card.key,
+                        title = card.title,
+                        subtitle = card.subtitle,
+                        imageUrl = card.imageUrl,
+                        placeholder = libraryCardIcon(card.icon),
+                        onClick = card.onClick,
+                    ),
+                    Modifier.testTag("home_library_${card.key}"),
+                )
+            }
+        }
+    }
+}
+
+private fun libraryCardIcon(icon: HomeLibraryIcon): ImageVector = when (icon) {
+    HomeLibraryIcon.TV, HomeLibraryIcon.ANIME -> Icons.Filled.Tv
+    HomeLibraryIcon.MOVIE -> Icons.Filled.Movie
+    HomeLibraryIcon.CHANNEL -> Icons.Filled.PlayArrow
+    HomeLibraryIcon.FOLDER -> Icons.Filled.Folder
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -329,7 +375,7 @@ private fun PosterFlow(posters: List<PosterModel>) {
 }
 
 @Composable
-private fun DesktopPoster(poster: PosterModel) {
+private fun DesktopPoster(poster: PosterModel, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
@@ -340,7 +386,7 @@ private fun DesktopPoster(poster: PosterModel) {
         else -> BorderStroke(1.dp, Color.Transparent)
     }
     Column(
-        Modifier
+        modifier
             .graphicsLayer()
             .width(PosterWidth)
             .border(border, shape)

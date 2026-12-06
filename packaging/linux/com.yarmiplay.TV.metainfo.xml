@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.5.5" date="2026-12-06">
+      <description>
+        <p>Home sections on desktop now share the same card sizes and text styles.</p>
+      </description>
+    </release>
     <release version="3.5.4" date="2026-12-06">
       <description>
         <p>Server libraries look cleaner on desktop. Search sits in the top bar, Continue watching and Live now scroll with the posters at the same size, the library list uses cards, and Play opens in a dialog instead of a sheet from the bottom.</p>

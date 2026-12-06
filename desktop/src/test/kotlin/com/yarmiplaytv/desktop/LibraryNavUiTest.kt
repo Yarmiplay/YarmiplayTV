@@ -1,10 +1,19 @@
 package com.yarmiplaytv.desktop
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,9 +42,16 @@ import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.media.PlayableMedia
 import com.yarmiplaytv.media.ResolveResult
+import com.yarmiplaytv.ui.mobile.DesktopHomeScreen
+import com.yarmiplaytv.ui.mobile.DesktopServerLibraryRow
+import com.yarmiplaytv.ui.mobile.HomeLibraryPosterRow
 import com.yarmiplaytv.ui.mobile.MobileRoot
 import com.yarmiplaytv.ui.mobile.MobileTheme
 import com.yarmiplaytv.ui.mobile.appPalette
+import com.yarmiplaytv.ui.nav.Navigator
+import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.HomeLibraryCard
+import com.yarmiplaytv.ui.shared.HomeLibraryIcon
 import java.io.File
 import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +67,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -169,6 +186,78 @@ class LibraryNavUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Harbor Lights").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Back").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /**
+     * Server libraries used to take the phone row (small grey heading, 200dp tiles) while a media library's
+     * preview used the larger desktop heading and 240dp posters. Both rows now share that desktop poster.
+     */
+    @Test
+    fun `server library cards match the media library row on desktop`() = runDesktopComposeUiTest(1200, 1600) {
+        val cards = listOf(
+            HomeLibraryCard("films", "Films", null, null, HomeLibraryIcon.MOVIE) {},
+            HomeLibraryCard(
+                "clips",
+                "A very long library name that wraps onto several lines of the card",
+                "On the server",
+                "https://example.invalid/poster.jpg",
+                HomeLibraryIcon.FOLDER,
+            ) {},
+        )
+        // The phone row desktop Home used to call, above the media-library previews.
+        showLibraryRows(usePhoneRow = true, cards)
+        waitForMovies()
+        shot("desktop-home-rows-before")
+        val phoneWidth = onNodeWithTag("home_library_films").fetchSemanticsNode().boundsInRoot.width
+        val movieWidth = onNodeWithTag("home_poster_jellyfin:preview/amelie").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("phone library card ($phoneWidth) should be narrower than a media poster ($movieWidth)", phoneWidth < movieWidth - 20f)
+        assertTrue(
+            "phone heading should be smaller than a media library heading",
+            lineHeight("Libraries") < lineHeight("Movies") - 2f,
+        )
+
+        showLibraryRows(usePhoneRow = false, cards)
+        waitForMovies()
+        shot("desktop-home-rows-after")
+        val films = onNodeWithTag("home_library_films").fetchSemanticsNode().boundsInRoot
+        val clips = onNodeWithTag("home_library_clips").fetchSemanticsNode().boundsInRoot
+        val amelie = onNodeWithTag("home_poster_jellyfin:preview/amelie").fetchSemanticsNode().boundsInRoot
+        assertEquals("a posterless library card matches a media poster", amelie.width, films.width, 1f)
+        assertEquals("a long title does not change the card width", films.width, clips.width, 1f)
+        assertEquals("library heading matches a media library heading", lineHeight("Movies"), lineHeight("Libraries"), 0.5f)
+        assertTrue("the wrapped title stays inside the card", clips.height >= films.height)
+    }
+
+    private fun ComposeUiTest.showLibraryRows(usePhoneRow: Boolean, cards: List<HomeLibraryCard>) {
+        val lifecycle = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        val nav = Navigator(mutableStateListOf(Screen.Home))
+        app.deviceKind = DeviceKind.DESKTOP
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MobileTheme(appPalette(app)) {
+                    Column(Modifier.size(1200.dp, 1600.dp).verticalScroll(rememberScrollState())) {
+                        if (usePhoneRow) HomeLibraryPosterRow(cards, 200.dp) else DesktopServerLibraryRow(cards)
+                        Box(Modifier.fillMaxWidth().height(1100.dp)) { DesktopHomeScreen(app, nav) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.waitForMovies() {
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Amelie").fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+    }
+
+    /** Height of the first line, so a titleMedium heading and a titleLarge heading do not compare equal. */
+    private fun ComposeUiTest.lineHeight(text: String): Float {
+        val node = onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        val layout = layouts.single()
+        return layout.getLineBottom(0) - layout.getLineTop(0)
     }
 
     private fun ComposeUiTest.show(kind: DeviceKind, width: Int, height: Int) {
