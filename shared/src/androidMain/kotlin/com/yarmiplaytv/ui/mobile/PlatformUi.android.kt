@@ -44,6 +44,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.local.StorageAccess
 import com.yarmiplaytv.local.StorageAccessPolicy
+import com.yarmiplaytv.local.documentTreeIntent
+import com.yarmiplaytv.local.explicitRealActivity
 import com.yarmiplaytv.local.storageFolderUris
 import com.yarmiplaytv.player.Player
 import com.yarmiplaytv.player.SurfacePlayer
@@ -197,14 +199,19 @@ actual fun rememberSubtitlePicker(onPicked: (String) -> Unit): () -> Unit {
 @Composable
 actual fun rememberFolderPicker(container: AppContainer): () -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) container.local.addFolder(uri.toString())
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.data?.let { container.local.addFolder(it.toString()) }
     }
     return {
-        try {
-            launcher.launch(null)
-        } catch (_: ActivityNotFoundException) {
+        val intent = context.explicitRealActivity(documentTreeIntent())
+        if (intent == null) {
             Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
+        } else {
+            try {
+                launcher.launch(intent)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
+            }
         }
     }
 }
@@ -215,8 +222,8 @@ actual fun rememberStorageScan(container: AppContainer, onUnavailable: (String) 
     val allFiles = remember { context.declaresAllFilesAccess() }
     val access = if (allFiles) StorageAccess.AllFiles else StorageAccess.FolderPicker
     val reportUnavailable by rememberUpdatedState(onUnavailable)
-    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) container.local.addFolder(uri.toString())
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.data?.let { container.local.addFolder(it.toString()) }
     }
     fun addWhatIsReadable() {
         container.local.addFolders(storageFolderUris(context))
@@ -230,8 +237,15 @@ actual fun rememberStorageScan(container: AppContainer, onUnavailable: (String) 
     return StorageScan(StorageAccessPolicy.actionLabel(access)) {
         if (access == StorageAccess.FolderPicker) {
             // DocumentsUI lists volumes, including USB, and takes the D-pad on Android TV.
+            // The TV stub that only says no app can do this is not launched.
+            val intent = context.explicitRealActivity(documentTreeIntent())
+            if (intent == null) {
+                reportUnavailable(StorageAccessPolicy.NO_DOCUMENTS_UI)
+                Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
+                return@StorageScan
+            }
             try {
-                tree.launch(null)
+                tree.launch(intent)
             } catch (_: ActivityNotFoundException) {
                 reportUnavailable(StorageAccessPolicy.NO_DOCUMENTS_UI)
                 Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
@@ -317,19 +331,23 @@ private const val SAVE_MIME = "application/octet-stream"
 actual fun rememberDirectoryPicker(title: String, onPicked: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val current by rememberUpdatedState(onPicked)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            }
-            current(uri.toString())
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
+        current(uri.toString())
     }
     return {
-        try {
-            launcher.launch(null)
-        } catch (e: ActivityNotFoundException) {
+        val intent = context.explicitRealActivity(documentTreeIntent())
+        if (intent == null) {
             Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
+        } else {
+            try {
+                launcher.launch(intent)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, StorageAccessPolicy.NO_DOCUMENTS_UI, Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

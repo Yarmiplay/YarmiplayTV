@@ -3,6 +3,7 @@ package com.yarmiplaytv.local
 import com.yarmiplaytv.Logger
 import com.yarmiplaytv.data.SettingsStore
 import com.yarmiplaytv.media.ExternalSubtitle
+import com.yarmiplaytv.media.sidecarLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,6 +141,13 @@ abstract class LocalLibrary(
      * subtitles (neither via `/tree/`, nor an already-indexed folder, nor granted storage access).
      */
     open fun needsSidecarFolderAccess(videoUri: String, videoName: String): Boolean = false
+
+    /** One subtitle the user picked. Android copies a content URI into a file the player can open. */
+    open fun externalSubtitle(uri: String, displayName: String): ExternalSubtitle {
+        val name = displayName.substringAfterLast('/').substringAfterLast('\\').ifBlank { displayName }
+        val title = name.substringBeforeLast('.').ifBlank { name }
+        return ExternalSubtitle(uri, title, sidecarLanguage(name))
+    }
 
     /** The folder entry (with display name) for a folder URI. */
     abstract fun folderOf(uri: String): LocalFolder
