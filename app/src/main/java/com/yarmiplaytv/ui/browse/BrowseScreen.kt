@@ -61,8 +61,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.media.FileNames
+import com.yarmiplaytv.media.LoadEpoch
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.components.ActionButton
@@ -327,6 +329,7 @@ fun BrowseScreen(container: AppContainer, nav: Navigator, parent: MediaItem) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
     var items by remember { mutableStateOf<List<MediaItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val loads = remember { LoadEpoch() }
     // Survives Back via SaveableStateProvider so nested browse (show → season → back) restores the same poster.
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var refocusToken by remember { mutableIntStateOf(0) }
@@ -338,10 +341,11 @@ fun BrowseScreen(container: AppContainer, nav: Navigator, parent: MediaItem) {
     }
 
     LaunchedEffect(parent.uniqueKey, source) {
+        val ticket = loads.open()
         val s = source ?: return@LaunchedEffect
-        runCatching { s.children(parent) }
-            .onSuccess { items = it }
-            .onFailure { error = it.message }
+        val loaded = catchingLoad { s.children(parent) }
+        if (!loads.isCurrent(ticket)) return@LaunchedEffect
+        loaded.onSuccess { items = it }.onFailure { error = it.message }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -398,12 +402,19 @@ fun SearchScreen(container: AppContainer, nav: Navigator, initialQuery: String, 
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val fieldFocus = remember { FocusRequester() }
 
+    val searches = remember { LoadEpoch() }
     LaunchedEffect(query, source) {
+        val ticket = searches.open()
         val s = source ?: return@LaunchedEffect
-        if (query.length < 2) { results = emptyList(); return@LaunchedEffect }
+        if (query.length < 2) {
+            if (searches.isCurrent(ticket)) results = emptyList()
+            return@LaunchedEffect
+        }
         delay(400)
-        searching = true
-        results = runCatching { s.search(query) }.getOrDefault(emptyList())
+        if (searches.isCurrent(ticket)) searching = true
+        val found = catchingLoad { s.search(query) }
+        if (!searches.isCurrent(ticket)) return@LaunchedEffect
+        results = found.getOrElse { emptyList() }
         searching = false
     }
     LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }

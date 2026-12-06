@@ -41,9 +41,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.CompositeMediaSource
+import com.yarmiplaytv.media.LoadEpoch
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.media.jellyfin.JellyfinSource
 import com.yarmiplaytv.media.plex.PlexSource
 import com.yarmiplaytv.syncplay.ConnectionStatus
@@ -79,16 +81,27 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
     var recent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var serverRecents by remember { mutableStateOf<List<ServerRecent>>(emptyList()) }
     val ghostLibraries = rememberGhostLibraries(container)
+    val loads = remember { LoadEpoch() }
 
-    // Jellyfin libraries stay on the Library tab. Anime and Channels are the only library posters on this Home.
+    // Jellyfin libraries stay on the Library tab. Server libraries are the only library posters on this Home.
     LaunchedEffect(source) {
-        val s = source ?: run { recent = emptyList(); serverRecents = emptyList(); return@LaunchedEffect }
+        val ticket = loads.open()
+        val s = source ?: run {
+            if (loads.isCurrent(ticket)) {
+                recent = emptyList(); serverRecents = emptyList()
+            }
+            return@LaunchedEffect
+        }
         if (s is CompositeMediaSource) {
+            val rows = catchingLoad { recentByServer(s.sources) }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             recent = emptyList()
-            serverRecents = recentByServer(s.sources)
+            serverRecents = rows.getOrElse { emptyList() }
         } else {
+            val latest = catchingLoad { s.recent() }
+            if (!loads.isCurrent(ticket)) return@LaunchedEffect
             serverRecents = emptyList()
-            runCatching { recent = s.recent() }
+            latest.onSuccess { recent = it }
         }
     }
 

@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.5.6" date="2026-12-06">
+      <description>
+        <p>Home no longer shows a false library loading error.</p>
+      </description>
+    </release>
     <release version="3.5.5" date="2026-12-06">
       <description>
         <p>Home sections on desktop now share the same card sizes and text styles.</p>

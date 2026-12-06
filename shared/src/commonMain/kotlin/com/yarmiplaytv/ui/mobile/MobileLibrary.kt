@@ -37,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
+import com.yarmiplaytv.media.LoadEpoch
 import com.yarmiplaytv.media.MediaItem
-import com.yarmiplaytv.media.libraryLoadFailure
 import com.yarmiplaytv.media.MediaSource
+import com.yarmiplaytv.media.applyLoad
+import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.ui.browse.openItem
 import com.yarmiplaytv.ui.browse.serverNameOf
 import com.yarmiplaytv.ui.nav.Navigator
@@ -58,7 +60,7 @@ internal data class LibrarySection(val library: MediaItem, val items: List<Media
 internal suspend fun loadLibrarySections(source: MediaSource): List<LibrarySection> = coroutineScope {
     source.libraries().map { library ->
         async {
-            runCatching { source.children(library) }.fold(
+            catchingLoad { source.children(library) }.fold(
                 onSuccess = { LibrarySection(library, it, null) },
                 onFailure = { LibrarySection(library, emptyList(), it.message ?: "Couldn't load") },
             )
@@ -106,24 +108,31 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
     var error by remember { mutableStateOf<String?>(null) }
     var needsSignIn by remember { mutableStateOf(false) }
     val serverChecks by container.serverChecks.collectAsStateWithLifecycle()
+    val loads = remember { LoadEpoch() }
     var selectedKey by rememberSaveable { mutableStateOf(focusKey) }
     var sortName by rememberSaveable { mutableStateOf(LibrarySort.TitleAsc.name) }
     val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.TitleAsc
 
     LaunchedEffect(focusKey) { selectedKey = focusKey }
     LaunchedEffect(source, serverChecks) {
-        val s = source ?: run { sections = emptyList(); loading = false; error = null; needsSignIn = false; return@LaunchedEffect }
-        loading = true
-        error = null
-        needsSignIn = false
-        runCatching { loadLibrarySections(s) }
-            .onSuccess { sections = it }
-            .onFailure {
-                val failure = libraryLoadFailure(it)
-                error = failure.message
-                needsSignIn = failure.needsSignIn
-                sections = emptyList()
+        val ticket = loads.open()
+        val s = source ?: run {
+            if (loads.isCurrent(ticket)) {
+                sections = emptyList(); loading = false; error = null; needsSignIn = false
             }
+            return@LaunchedEffect
+        }
+        if (loads.isCurrent(ticket)) {
+            loading = true
+            error = null
+            needsSignIn = false
+        }
+        val loaded = catchingLoad { loadLibrarySections(s) }
+        val shown = applyLoad(ticket, loads, loaded, emptyList<LibrarySection>())
+        if (shown == null) return@LaunchedEffect
+        sections = shown.value
+        error = shown.error
+        needsSignIn = shown.needsSignIn
         loading = false
     }
 
