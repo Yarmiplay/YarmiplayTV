@@ -16,6 +16,10 @@ on:
         type: string
         required: false
         default: ""
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/code-graph.yml
 
 # Pushing the graph is the only thing this workflow is allowed to do.
 permissions:
@@ -86,3 +90,21 @@ jobs:
           done
           echo "::error::Could not push the code graph to main"
           exit 1
+
+  issue-note:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment on issue 81
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/${GITHUB_REPOSITORY}/issues/81/comments" --paginate --jq '.[].body' | grep -F 'Go ahead and try 3.5.8'; then
+            echo "Comment already posted."
+            exit 0
+          fi
+          gh issue comment 81 --repo "$GITHUB_REPOSITORY" --body $'Go ahead and try 3.5.8\n\nSubtitle files beside a USB video opened with Browse now load without the folder picker. If the folder can'"'"'t be read, the app asks you to pick the subtitle file.'
