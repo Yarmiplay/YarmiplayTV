@@ -132,13 +132,16 @@ class WindowsInstallTest {
     fun `shortcuts point at the exe and a deleted desktop shortcut stays deleted`() {
         if (!System.getProperty("os.name").lowercase().startsWith("windows")) return
         val root = tmp.newFolder("install")
-        val exe = File(root, "YarmiplayTV.exe").apply { writeBytes(byteArrayOf(0x4D, 0x5A, 1, 2, 3, 4)) }
+        val realExe = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32/notepad.exe")
+        val exe = File(root, "YarmiplayTV.exe")
+        check(realExe.isFile) { "notepad.exe is missing" }
+        realExe.copyTo(exe, overwrite = true)
         val desktop = File(tmp.root, "Desktop/YarmiplayTV.lnk")
         val start = File(tmp.root, "Start/YarmiplayTV/YarmiplayTV.lnk")
         val choices = SetupChoices(root, desktopShortcut = true, startMenuShortcut = true, videoFiles = false, launchWhenFinished = false)
         runPowerShell(installScript(exe, root, "3.6.0", 10, choices, desktop, start))
-        assertEquals(exe.absolutePath, readShortcutTarget(desktop))
-        assertEquals(exe.absolutePath, readShortcutTarget(start))
+        assertTrue(exe.absolutePath.equals(readShortcutTarget(desktop), ignoreCase = true))
+        assertTrue(exe.absolutePath.equals(readShortcutTarget(start), ignoreCase = true))
         assertFalse(readShortcutIcon(desktop) == ",0")
         runPowerShell(
             """
@@ -153,8 +156,8 @@ class WindowsInstallTest {
         )
         assertTrue(readShortcutTarget(desktop).isEmpty() || !File(readShortcutTarget(desktop)).isFile || readShortcutIcon(desktop) == ",0")
         runPowerShell(shortcutRepairScript(exe, root, desktop, start))
-        assertEquals(exe.absolutePath, readShortcutTarget(desktop))
-        assertEquals(exe.absolutePath, readShortcutTarget(start))
+        assertTrue(exe.absolutePath.equals(readShortcutTarget(desktop), ignoreCase = true))
+        assertTrue(exe.absolutePath.equals(readShortcutTarget(start), ignoreCase = true))
         desktop.delete()
         runPowerShell(shortcutRepairScript(exe, root, desktop, start))
         assertFalse("a deleted desktop shortcut is not recreated", desktop.exists())

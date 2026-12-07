@@ -577,9 +577,8 @@ private fun associationScript(exe: String, enable: Boolean): String = buildStrin
         appendLine("Remove-Item -LiteralPath ${psQuoted(prog)} -Recurse -Force -ErrorAction SilentlyContinue")
         for (ext in windowsVideoExtensions) {
             val key = "HKCU:\\Software\\Classes\\.$ext"
-            appendLine(
-                "if ((Get-Item -LiteralPath ${psQuoted(key)} -ErrorAction SilentlyContinue).GetValue('') -eq 'YarmiplayTV.video') { Set-Item -LiteralPath ${psQuoted(key)} -Value '' }",
-            )
+            appendLine("\$item = Get-Item -LiteralPath ${psQuoted(key)} -ErrorAction SilentlyContinue")
+            appendLine("if (\$item -and \$item.GetValue('') -eq 'YarmiplayTV.video') { Set-Item -LiteralPath ${psQuoted(key)} -Value '' }")
         }
     }
 }
