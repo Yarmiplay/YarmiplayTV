@@ -83,6 +83,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 internal fun runApp(args: List<String>) {
+    // Before libmpv or an update: a power loss may have left a zeroed tree or a half-finished rename.
+    prepareWindowsInstall()
     val configDir = DesktopPaths.portableDir() ?: DesktopPaths.migrateLegacyConfig()
     val boundsFile = File(configDir, "window.properties")
     val store = desktopSettingsStore(configDir)
@@ -129,8 +131,10 @@ internal fun runApp(args: List<String>) {
         exitProcess(1)
     }
     resolveInstalledLauncher()?.takeIf { it.isFile }?.let { launcher ->
-        app.relaunchApp = { startPackagedApp(launcher) }
+        app.relaunchApp = { startPackagedApp(facingLauncher(launcher)) }
     }
+    // The new tree is running. The previous version can be removed; until this point it stays for rollback.
+    noteWindowsLaunchSucceeded()
     val player = app.player as DesktopMpvPlayer
     DesktopVideo.surface = { _, modifier -> VideoSurface(player.renderer, modifier) }
     DesktopPlayerInput.changeVolume = { delta ->
@@ -190,6 +194,32 @@ internal fun runApp(args: List<String>) {
     app.relay?.close()
     player.close()
     exitProcess(0)
+}
+
+/**
+ * On Windows, finish or undo an interrupted update, then repair shortcuts whose target was saved empty.
+ * A restored or just-swapped tree is started again and this process exits. Other platforms do nothing.
+ */
+private fun prepareWindowsInstall() {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
+    val launcher = resolveInstalledLauncher() ?: return
+    val dir = parentDirOf(facingLauncher(launcher)) ?: return
+    if (!isSafeWindowsInstallDir(dir)) return
+    val recovery = runCatching { recoverWindowsInstall(dir) }.getOrNull()
+    if (recovery == InstallRecovery.RolledBack || recovery == InstallRecovery.FinishedSwap) {
+        val exe = File(dir, "YarmiplayTV.exe")
+        if (exe.isFile && startPackagedApp(exe)) exitProcess(0)
+    }
+    repairWindowsShortcuts(dir)
+}
+
+/** The new tree is up. The previous version can be removed; until now it stayed for rollback. */
+private fun noteWindowsLaunchSucceeded() {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
+    val launcher = resolveInstalledLauncher() ?: return
+    val dir = parentDirOf(facingLauncher(launcher)) ?: return
+    if (!isSafeWindowsInstallDir(dir) || !installHealthy(dir)) return
+    runCatching { discardRollback(dir) }
 }
 
 private fun createContainer(configDir: File, store: SettingsStore): AppContainer {

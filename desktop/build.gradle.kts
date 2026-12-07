@@ -119,7 +119,7 @@ tasks.test {
     testLogging { events("passed", "skipped", "failed") }
 }
 
-val appVersion = "3.5.9"
+val appVersion = "3.6.0"
 val libmpvDir = project(":player-mpv-desktop").layout.buildDirectory.dir("libmpv")
 
 /** Draws the app logo (the two play triangles of ic_logo.xml on the banner gradient) as png, ico and icns. */
@@ -462,6 +462,90 @@ tasks.register<PackageSetupExe>("packageSetupExe") {
     iconFile.set(generateAppIcons.flatMap { it.outputDir.file("icon.ico") })
     packageVersion.set(appVersion)
     setupExe.set(layout.buildDirectory.file("compose/binaries/main/exe/YarmiplayTV-$appVersion-setup.exe"))
+}
+
+// The jpackage launcher reads app\<exe-name>.cfg in-process, so a zeroed cfg exits 1 before Java. This task
+// renames that launcher to YarmiplayTV-app.exe (and copies the cfg) and puts LaunchGuard.cs in front of it.
+abstract class GuardWindowsLauncher : DefaultTask() {
+    // The image is createDistributable's output. This task rewrites the launcher in place, so the directory
+    // is not declared as an input or output (that would overlap the packaging tasks that read it next).
+    @get:Internal abstract val imageDir: DirectoryProperty
+    @get:InputFile abstract val stubSource: RegularFileProperty
+    @get:InputFile abstract val iconFile: RegularFileProperty
+
+    @TaskAction
+    fun guard() {
+        if (!System.getProperty("os.name").startsWith("Windows")) return
+        val csc = File("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
+        if (!csc.isFile) error("Windows launcher guard needs the .NET Framework compiler at ${csc.path}")
+        // createDistributable's directory is the parent of the image (…/app/YarmiplayTV/YarmiplayTV.exe).
+        val distribution = imageDir.get().asFile
+        val exe = distribution.walkTopDown().firstOrNull { it.isFile && it.name.equals("YarmiplayTV.exe", ignoreCase = true) }
+            ?: error("app image ${distribution.path} has no YarmiplayTV.exe")
+        val image = exe.parentFile
+        val work = File(distribution.parentFile, "launch-guard").apply { mkdirs() }
+        val compiled = File(work, "YarmiplayTV-guard.exe")
+        val compile = ProcessBuilder(
+            csc.absolutePath,
+            "/nologo",
+            "/target:winexe",
+            "/optimize+",
+            "/reference:System.Windows.Forms.dll",
+            "/win32icon:${iconFile.get().asFile.absolutePath}",
+            "/out:${compiled.absolutePath}",
+            stubSource.get().asFile.absolutePath,
+        ).redirectErrorStream(true).start()
+        val compileLog = compile.inputStream.bufferedReader().readText()
+        if (compile.waitFor() != 0) error("launcher guard failed to compile\n$compileLog")
+        val inner = File(image, "YarmiplayTV-app.exe")
+        // UTF-16LE, matching how the C# compiler stores the GuardId string.
+        val needle = "YPTVGUARD".toByteArray(Charsets.UTF_16LE)
+        if (!fileContains(exe, needle)) {
+            if (inner.exists()) inner.delete()
+            if (!exe.renameTo(inner)) {
+                exe.copyTo(inner, overwrite = true)
+                if (!exe.delete()) error("Couldn't move the jpackage launcher aside")
+            }
+        }
+        if (!inner.isFile) error("YarmiplayTV-app.exe is missing from ${image.path}")
+        compiled.copyTo(exe, overwrite = true)
+        val cfg = File(image, "app/YarmiplayTV.cfg")
+        if (!cfg.isFile) error("app image is missing app/YarmiplayTV.cfg")
+        cfg.copyTo(File(image, "app/YarmiplayTV-app.cfg"), overwrite = true)
+    }
+
+    private fun fileContains(file: File, needle: ByteArray): Boolean {
+        val bytes = file.readBytes()
+        if (needle.isEmpty() || bytes.size < needle.size) return false
+        for (i in 0..bytes.size - needle.size) {
+            var match = true
+            for (j in needle.indices) {
+                if (bytes[i + j] != needle[j]) {
+                    match = false
+                    break
+                }
+            }
+            if (match) return true
+        }
+        return false
+    }
+}
+
+tasks.register<GuardWindowsLauncher>("guardWindowsLauncher") {
+    onlyIf { System.getProperty("os.name").startsWith("Windows") }
+    dependsOn("createDistributable")
+    imageDir.set(tasks.named<AbstractJPackageTask>("createDistributable").flatMap { it.destinationDir })
+    stubSource.set(rootProject.layout.projectDirectory.file("packaging/windows/LaunchGuard.cs"))
+    iconFile.set(generateAppIcons.flatMap { it.outputDir.file("icon.ico") })
+}
+
+afterEvaluate {
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        val windowsPackages = listOf("packageMsi", "packageSetupExe", "packagePortableZip")
+        for (name in windowsPackages) {
+            tasks.findByName(name)?.dependsOn("guardWindowsLauncher")
+        }
+    }
 }
 
 // The portable Windows app: the app image zipped, with its launcher marked portable so it keeps its settings

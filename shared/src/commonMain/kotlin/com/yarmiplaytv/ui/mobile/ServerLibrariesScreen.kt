@@ -1,7 +1,13 @@
 package com.yarmiplaytv.ui.mobile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -13,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -63,6 +70,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -207,23 +215,59 @@ fun ServerLibrariesScreen(
 /** Desktop side margin, lined up with the top bar title. */
 private val DesktopSide = 16.dp
 
+/** Desktop library search. A short field in the top bar, the same 8 dp corners and 1 dp edge as the other controls. */
 @Composable
 private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit) {
-    OutlinedTextField(
-        query,
-        onQuery,
-        placeholder = { Text("Search") },
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(8.dp)
+    val border = when {
+        focused -> AppColors.Accent
+        hovered -> AppColors.TextDim.copy(alpha = 0.55f)
+        else -> AppColors.TextDim.copy(alpha = 0.32f)
+    }
+    BasicTextField(
+        value = query,
+        onValueChange = onQuery,
         singleLine = true,
-        shape = RoundedCornerShape(24.dp),
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton({ onQuery("") }, Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("library_search_clear")) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = AppColors.Text),
+        cursorBrush = SolidColor(AppColors.Accent),
+        interactionSource = interaction,
+        modifier = Modifier
+            .padding(end = 16.dp)
+            .width(320.dp)
+            .requiredHeight(40.dp)
+            .testTag("library_search")
+            .hoverable(interaction)
+            .background(AppColors.Surface, shape)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 12.dp),
+        decorationBox = { inner ->
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = AppColors.TextDim)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text("Search", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextDim)
+                    }
+                    inner()
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable { onQuery("") }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .testTag("library_search_clear"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search", modifier = Modifier.size(16.dp), tint = AppColors.TextDim)
+                    }
                 }
             }
         },
-        modifier = Modifier.padding(end = 16.dp).width(320.dp).testTag("library_search"),
     )
 }
 
