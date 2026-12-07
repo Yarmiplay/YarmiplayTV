@@ -101,6 +101,68 @@ class WindowsInstallTest {
     }
 
     @Test
+    fun `a folder that cannot be renamed is updated in place and keeps cache`() {
+        val parent = tmp.newFolder("Local")
+        val dest = image(File(parent, "YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 1, 1))
+        File(dest, "cache").mkdirs()
+        File(dest, "cache/poster.bin").writeText("cached")
+        File(dest, "data").mkdirs()
+        File(dest, "data/keep.txt").writeText("user")
+        File(dest, "app/old.jar").writeBytes(byteArrayOf(0x50, 0x4B, 9))
+        val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 2, 2))
+        val staging = stagingDirOf(dest)
+        stageAppImage(source, staging, "3.6.2", sync = {})
+        commitStagedInstall(dest, staging, rollbackDirOf(dest), moveDir = { _, _ -> false })
+        assertEquals("new-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("cached", File(dest, "cache/poster.bin").readText())
+        assertEquals("user", File(dest, "data/keep.txt").readText())
+        assertFalse(File(dest, "app/old.jar").exists())
+        assertFalse(staging.exists())
+        assertFalse(rollbackDirOf(dest).exists())
+        assertTrue(installHealthy(dest))
+        val log = installUpdateLog(dest).readText()
+        assertTrue(log.contains("Replacing files in place"))
+        assertTrue(log.contains("The new version is in place"))
+        assertEquals(File(parent, "YarmiplayTV-update.log").path, installUpdateLog(dest).path)
+    }
+
+    @Test
+    fun `an in-place copy that stops before the rename leaves the installed files`() {
+        val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 3, 3))
+        val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 4, 4))
+        val staging = stagingDirOf(dest)
+        stageAppImage(source, staging, "3.6.2", sync = {})
+        assertThrows(IllegalStateException::class.java) {
+            replaceTreeInPlace(dest, staging) { error("stopped") }
+        }
+        assertEquals("old-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertTrue(dest.walkTopDown().none { it.name.endsWith(INCOMING_SUFFIX) || it.name.endsWith(PREVIOUS_SUFFIX) })
+        assertTrue(stagingReady(staging))
+    }
+
+    @Test
+    fun `a half-renamed file is put back`() {
+        val dest = image(tmp.newFolder("YarmiplayTV"), "live", byteArrayOf(0x50, 0x4B, 5, 5))
+        val cfg = File(dest, "app/YarmiplayTV.cfg")
+        cfg.renameTo(File(cfg.path + PREVIOUS_SUFFIX))
+        File(cfg.path + INCOMING_SUFFIX).writeText("incoming")
+        recoverPartialFileSwaps(dest)
+        assertEquals("live", cfg.readText())
+        assertFalse(File(cfg.path + PREVIOUS_SUFFIX).exists())
+        assertFalse(File(cfg.path + INCOMING_SUFFIX).exists())
+    }
+
+    @Test
+    fun `an incoming copy beside the live file is discarded`() {
+        val dest = image(tmp.newFolder("YarmiplayTV"), "live", byteArrayOf(0x50, 0x4B, 6, 6))
+        val cfg = File(dest, "app/YarmiplayTV.cfg")
+        File(cfg.path + INCOMING_SUFFIX).writeText("incoming")
+        recoverPartialFileSwaps(dest)
+        assertEquals("live", cfg.readText())
+        assertFalse(File(cfg.path + INCOMING_SUFFIX).exists())
+    }
+
+    @Test
     fun `install writes shortcuts only after the new files are in place`() {
         val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 7, 7))
         val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 8))

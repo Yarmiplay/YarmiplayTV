@@ -165,6 +165,8 @@ class UpdateSourceTest {
         assertTrue(script.contains("YARMIPLAYTV_UPDATE_FAILED"))
         assertTrue(script.contains("Unblock-File"))
         assertTrue(script.contains("Get-Process -Name 'YarmiplayTV'"))
+        assertTrue(script.contains("Set-Location -LiteralPath \$env:TEMP"))
+        assertTrue(script.contains("Win32_Process"))
         assertTrue(script.contains("keep"))
     }
 
