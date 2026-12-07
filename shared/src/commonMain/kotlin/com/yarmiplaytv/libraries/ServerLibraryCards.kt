@@ -14,7 +14,7 @@ data class LibraryPoster(
     val round: Boolean,
 )
 
-/** The Libraries tile stays when Anime and Channels are not both taking its place. */
+/** The Libraries tile stays while any listed library is still a plain list. */
 fun librariesFallbackTile(serverVisible: Boolean, libraries: List<ServerLibrary>?): Boolean {
     if (!serverVisible) return false
     if (libraries == null) return true

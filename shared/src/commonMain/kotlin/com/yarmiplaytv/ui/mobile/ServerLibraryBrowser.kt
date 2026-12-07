@@ -154,7 +154,8 @@ fun rememberServerLibraryBrowser(
             live = emptyList()
             return@LaunchedEffect
         }
-        live = catchingLoad { client.liveChannels().items }.getOrElse { emptyList() }
+        val id = screen.libraryId ?: return@LaunchedEffect
+        live = catchingLoad { client.liveChannels(id).items }.getOrElse { emptyList() }
     }
 
     LaunchedEffect(moreTick) {

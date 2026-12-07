@@ -227,7 +227,15 @@ class ServerLibrariesTest {
         val films = ServerLibrary("films", "Films", true)
         assertEquals(ServerLibraryStyle.ANIME, serverLibraryStyle(anime))
         assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(channels))
+        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("news", "News", false)))
+        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("always", "24/7", false)))
+        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("custom", "24/7", false)))
         assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(films))
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("archive", "Newsroom", false)))
+        val offered = listOf(anime, channels, ServerLibrary("news", "News", false), ServerLibrary("always", "24/7", false))
+        assertEquals(listOf("anime", "channels", "news", "always"), offered.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
+        val turnedOff = listOf(anime, channels)
+        assertEquals(listOf("anime", "channels"), turnedOff.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
         assertTrue(librariesFallbackTile(true, null))
         assertTrue(librariesFallbackTile(true, listOf(films)))
         assertTrue(librariesFallbackTile(true, listOf(anime, films)))
@@ -269,12 +277,34 @@ class ServerLibrariesTest {
         try {
             val session = YarmiplaySession("secret-token", 1, server.url("/").toString().trimEnd('/'))
             val client = ServerLibraryClient({ session }, OkHttpClient.Builder().followRedirects(false).build())
-            val live = client.liveChannels()
+            val live = client.liveChannels("channels")
             assertEquals("n", live.items.single().id)
             assertTrue(live.items.single().live)
             val request = server.takeRequest()
             assertEquals("/yarmiplay/libraries/channels/live", request.path)
             assertEquals("Bearer secret-token", request.getHeader("Authorization"))
+            assertEquals("channels", liveLibraryId("twitch"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `news and always read their own live routes and a missing one is not a card`() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("""{"items":[{"id":"bulletin","title":"Bulletin","kind":"video","live":true}]}"""))
+        server.enqueue(MockResponse().setBody("""{"items":[{"id":"loop","title":"Loop","kind":"video","live":true}]}"""))
+        server.start()
+        try {
+            val session = YarmiplaySession("secret-token", 1, server.url("/").toString().trimEnd('/'))
+            val client = ServerLibraryClient({ session }, OkHttpClient.Builder().followRedirects(false).build())
+            assertEquals("bulletin", client.liveChannels("news").items.single().id)
+            assertEquals("/yarmiplay/libraries/news/live", server.takeRequest().path)
+            assertEquals("loop", client.liveChannels("always").items.single().id)
+            assertEquals("/yarmiplay/libraries/always/live", server.takeRequest().path)
+            val listed = listOf(ServerLibrary("channels", "Channels", false))
+            assertFalse(listed.any { it.id == "news" || it.id == "always" })
+            assertEquals(listOf("channels"), listed.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
         } finally {
             server.shutdown()
         }
@@ -598,6 +628,6 @@ class ServerLibrariesTest {
             sizeCalls.incrementAndGet()
             return 10L
         }
-        override suspend fun liveChannels() = ServerLibraryPage(emptyList(), null)
+        override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
     }
 }

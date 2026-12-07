@@ -266,7 +266,7 @@ private object SampleLibraries : ServerLibraryApi {
         )
     }
 
-    override suspend fun liveChannels() = ServerLibraryPage(
+    override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(
         listOf(ServerLibraryItem("noire", "Noire", null, null, ServerLibraryKind.VIDEO, null, live = true, liveTitle = "Ranked games", liveGame = "Chess")),
         null,
     )
@@ -328,7 +328,7 @@ private object GroupedLibraries : ServerLibraryApi {
         else -> ServerLibraryPage(emptyList(), null)
     }
 
-    override suspend fun liveChannels() = ServerLibraryPage(emptyList(), null)
+    override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
     override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
         ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000)))
     override suspend fun status(libraryId: String, ticket: String) =
