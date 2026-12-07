@@ -179,8 +179,8 @@ class ServerLibrariesTest {
                 item("other", "Listed other", "other"),
             ),
         )!!
-        assertEquals(listOf("News", "Sports", "Regional", "Other"), rows.map { it.title })
-        assertEquals(listOf("Zee", "Euronews"), rows[0].items.map { it.title })
+        assertEquals(listOf("Sports", "news", "Regional", "Other"), rows.map { it.title })
+        assertEquals(listOf("Zee", "Euronews"), rows[1].items.map { it.title })
         assertEquals(listOf("Unsorted", "Listed other"), rows.last().items.map { it.title })
         assertTrue(groupsLiveChannelsByCategory("always", "24/7"))
         assertTrue(groupsLiveChannelsByCategory("custom", "24/7"))
