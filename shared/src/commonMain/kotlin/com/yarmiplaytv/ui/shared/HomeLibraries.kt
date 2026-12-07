@@ -22,7 +22,7 @@ import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 
-/** Anime or Channels, shown as a poster beside the Jellyfin libraries. */
+/** A show library or a live-channel library, shown as a poster beside the Jellyfin libraries. */
 data class GhostLibraryPoster(
     val library: ServerLibrary,
     val style: ServerLibraryStyle,
@@ -36,8 +36,8 @@ data class GhostLibraryHome(
 )
 
 /**
- * Loads Anime and Channels once the server has advertised libraries. Until that list arrives, or when it
- * has other libraries too, [GhostLibraryHome.showTile] keeps the plain Libraries tile.
+ * Loads poster libraries once the server has advertised them. A library that is not in that list has no card.
+ * Until the list arrives, or when it has other libraries too, [GhostLibraryHome.showTile] keeps the plain Libraries tile.
  */
 @Composable
 fun rememberGhostLibraries(container: AppContainer): GhostLibraryHome {
@@ -90,7 +90,7 @@ class HomeLibraryCard(
     val onClick: () -> Unit,
 )
 
-/** Jellyfin libraries, then Anime and Channels, in the server's order. */
+/** Jellyfin libraries, then the server's poster libraries, in the server's order. */
 fun homeLibraryCards(
     jellyfin: List<MediaItem>,
     source: MediaSource?,

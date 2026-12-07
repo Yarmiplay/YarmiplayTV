@@ -128,9 +128,18 @@ fun serverLibraryStyle(id: String, name: String): ServerLibraryStyle {
     return when {
         key == "channels" || key == "twitch" || label == "channels" || label == "twitch" || label == "twitch channels" ->
             ServerLibraryStyle.CHANNELS
+        // News and 24/7 are the same live-channel grid. They are absent from the list when the host turns them off.
+        key == "news" || label == "news" || key == "always" || label == "24/7" ->
+            ServerLibraryStyle.CHANNELS
         key == "anime" || label == "anime" -> ServerLibraryStyle.ANIME
         else -> ServerLibraryStyle.LIST
     }
+}
+
+/** Live rows are read from the library's own id. The older channel alias still uses the channels route. */
+internal fun liveLibraryId(libraryId: String): String {
+    val id = libraryId.trim()
+    return if (id.equals("twitch", ignoreCase = true)) "channels" else id
 }
 
 /** One row in a library. Folders open another listing; videos can be requested. Newer fields are optional. */
@@ -206,8 +215,11 @@ interface ServerLibraryApi {
     /** Length of a relay file, from the same file endpoint playback already uses. */
     suspend fun relaySize(relayId: String): Long
 
-    /** Live channels only. Older servers that don't have this route fail the call; the grid still shows. */
-    suspend fun liveChannels(): ServerLibraryPage
+    /**
+     * Live rows for one library (`/yarmiplay/libraries/{id}/live`).
+     * Older servers that don't have this route fail the call; the grid still shows.
+     */
+    suspend fun liveChannels(libraryId: String): ServerLibraryPage
 }
 
 /**
@@ -259,8 +271,12 @@ class ServerLibraryClient(
         return parseLibraryListing(text, currentSession().baseUrl)
     }
 
-    override suspend fun liveChannels(): ServerLibraryPage {
-        val text = get(sessionUrl { addPathSegments("yarmiplay/libraries/channels/live") })
+    override suspend fun liveChannels(libraryId: String): ServerLibraryPage {
+        val text = get(sessionUrl {
+            addPathSegments("yarmiplay/libraries")
+            addPathSegment(pathId(liveLibraryId(libraryId)))
+            addPathSegment("live")
+        })
         return parseLibraryListing(text, currentSession().baseUrl)
     }
 

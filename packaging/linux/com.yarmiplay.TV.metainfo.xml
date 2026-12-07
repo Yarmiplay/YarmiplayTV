@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.1" date="2026-12-07">
+      <description>
+        <p>Live channels now include every live library the server offers, and a library that is turned off stays off the home screen.</p>
+      </description>
+    </release>
     <release version="3.6.0" date="2026-12-07">
       <description>
         <p>Windows updates now finish safely if the power goes out, and shortcuts keep pointing at the app. The library search field lines up with the title.</p>
