@@ -478,10 +478,12 @@ abstract class GuardWindowsLauncher : DefaultTask() {
         if (!System.getProperty("os.name").startsWith("Windows")) return
         val csc = File("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
         if (!csc.isFile) error("Windows launcher guard needs the .NET Framework compiler at ${csc.path}")
-        val image = imageDir.get().asFile
-        val exe = File(image, "YarmiplayTV.exe")
-        if (!exe.isFile) error("app image ${image.path} has no YarmiplayTV.exe")
-        val work = File(image.parentFile, "launch-guard").apply { mkdirs() }
+        // createDistributable's directory is the parent of the image (…/app/YarmiplayTV/YarmiplayTV.exe).
+        val distribution = imageDir.get().asFile
+        val exe = distribution.walkTopDown().firstOrNull { it.isFile && it.name.equals("YarmiplayTV.exe", ignoreCase = true) }
+            ?: error("app image ${distribution.path} has no YarmiplayTV.exe")
+        val image = exe.parentFile
+        val work = File(distribution.parentFile, "launch-guard").apply { mkdirs() }
         val compiled = File(work, "YarmiplayTV-guard.exe")
         val compile = ProcessBuilder(
             csc.absolutePath,
