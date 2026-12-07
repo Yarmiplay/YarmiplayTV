@@ -167,21 +167,30 @@ class LibraryPostersUiTest {
     }
 
     @Test
-    fun `a 24-7 library is one row per category and an older list stays flat`() = runDesktopComposeUiTest {
+    fun `a 24-7 library is a wrapping section per category and an older list stays flat`() = runDesktopComposeUiTest {
         for (kind in listOf(DeviceKind.DESKTOP, DeviceKind.PHONE)) {
-            show(Screen.ServerLibraries("always", "24/7", style = ServerLibraryStyle.CHANNELS), kind, CategorizedChannels, height = 1400.dp)
-            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Euronews").fetchSemanticsNodes().isNotEmpty() }
-            shown("News")
+            show(Screen.ServerLibraries("always", "24/7", style = ServerLibraryStyle.CHANNELS), kind, CategorizedChannels, height = 900.dp)
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Match Day").fetchSemanticsNodes().isNotEmpty() }
             shown("Sports")
             val scroller = if (kind == DeviceKind.DESKTOP) "library_posters" else "library_categories"
+            val first = onNodeWithTag("library_category_sports_card_match").fetchSemanticsNode().boundsInRoot
+            val beside = onNodeWithTag("library_category_sports_card_s1").fetchSemanticsNode().boundsInRoot
+            val header = onNodeWithTag("library_category_sports").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("the category header sits above its channels on $kind", header < first.top)
+            assertTrue("channels in a category sit beside each other on $kind", kotlin.math.abs(first.top - beside.top) < 2f && beside.left > first.left)
+            onNodeWithTag(scroller).performScrollToNode(hasTestTag("library_category_sports_card_s10"))
+            val tail = listOf("s6", "s7", "s8", "s9", "s10").mapNotNull { id ->
+                onAllNodesWithTag("library_category_sports_card_$id").fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+            }
+            val lowestTop = tail.maxOf { it.top }
+            val wrappedLeft = tail.filter { kotlin.math.abs(it.top - lowestTop) < 2f }.minOf { it.left }
+            assertTrue("a full category wraps onto the next line on $kind", lowestTop > first.top + 20f)
+            assertTrue("the wrapped line starts at the same edge on $kind", kotlin.math.abs(wrappedLeft - first.left) < 8f)
+            onNodeWithTag(scroller).performScrollToNode(hasTestTag("library_category_news"))
+            shown("News")
+            onNodeWithTag("library_category_news_card_euro").assertIsDisplayed()
             onNodeWithTag(scroller).performScrollToNode(hasTestTag("library_category_other"))
             shown("Other")
-            val news = onNodeWithTag("library_category_news").fetchSemanticsNode().boundsInRoot.top
-            val sports = onNodeWithTag("library_category_sports").fetchSemanticsNode().boundsInRoot.top
-            val other = onNodeWithTag("library_category_other").fetchSemanticsNode().boundsInRoot.top
-            assertTrue("News comes before Sports on $kind", news < sports)
-            assertTrue("Other is last on $kind", sports < other)
-            onNodeWithTag("library_category_news_card_euro").assertIsDisplayed()
             onNodeWithTag("library_category_other_card_plain").assertIsDisplayed()
         }
         show(Screen.ServerLibraries("channels", "Channels", style = ServerLibraryStyle.CHANNELS))
@@ -322,6 +331,7 @@ private object CategorizedChannels : ServerLibraryApi {
     override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) = ServerLibraryPage(
         listOf(
             channel("match", "Match Day", "Sports"),
+        ) + (1..10).map { channel("s$it", "Sports $it", "Sports") } + listOf(
             channel("euro", "Euronews", "News"),
             channel("plain", "Community", null),
         ),

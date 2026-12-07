@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,15 +35,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +92,10 @@ import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Anime and Channels on a TV: the same poster grid as Jellyfin, with focus restored onto the opened card.
@@ -177,7 +194,14 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
             }
             state.items.isEmpty() -> EmptyState(if (state.query.isBlank()) "Nothing here" else "No results")
             categories != null -> Box(Modifier.weight(1f).fillMaxWidth()) {
-                TvCategoryRows(categories, style, state.loadMore) { id ->
+                TvCategoryGrid(
+                    categories,
+                    style,
+                    state.loadMore,
+                    focusedKey,
+                    { focusedKey = it },
+                    refocusToken,
+                ) { id ->
                     openItem(state.items, id, screen, style, nav) { selected = it }
                 }
             }
@@ -241,27 +265,163 @@ private fun LibraryPoster.toTvPoster(): TvPoster = TvPoster(
     circular = round,
 )
 
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun TvCategoryRows(
+private fun TvCategoryGrid(
     rows: List<ChannelCategoryRow>,
     style: ServerLibraryStyle,
     onNearEnd: () -> Unit,
+    restoreKey: String?,
+    onFocusedKeyChange: (String) -> Unit,
+    refocusToken: Int,
     onClick: (String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val loadMore by rememberUpdatedState(onNearEnd)
-    LaunchedEffect(listState, rows.size) {
-        snapshotFlow {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            rows.isNotEmpty() && last >= listState.layoutInfo.totalItemsCount - 2
-        }.collect { if (it) loadMore() }
+    val posters = rows.flatMap { row -> row.items.map { libraryPoster(it, style).toTvPoster() } }
+    val sections = rows.map { it.items.size }
+    val keys = posters.map { it.key }
+    val aspect = posters.firstOrNull()?.aspectRatio ?: 1f
+    val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp))
+    val scope = rememberCoroutineScope()
+    val focus = remember(keys) { CategoryGridFocus(posters.size) }
+    val nearEnd by rememberUpdatedState(onNearEnd)
+    LaunchedEffect(keys, restoreKey, refocusToken) {
+        if (posters.isEmpty()) return@LaunchedEffect
+        val index = restoreFocusIndex(keys, restoreKey)
+        val gridIndex = categoryPosterGridIndex(index, sections)
+        repeat(12) {
+            revealCategoryPoster(gridState, gridIndex)
+            if (focus.request(index)) {
+                revealCategoryPoster(gridState, gridIndex)
+                return@LaunchedEffect
+            }
+            delay(32)
+        }
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("library_categories")) {
-        items(rows, key = { it.title }) { row ->
-            TvPosterStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }) { id ->
-                onClick(id)
+    LaunchedEffect(gridState, posters.size) {
+        snapshotFlow {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total = gridState.layoutInfo.totalItemsCount
+            total > 0 && last >= total - 6
+        }.collect { if (it) nearEnd() }
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(if (aspect < 1f) 110.dp else 130.dp),
+        state = gridState,
+        modifier = Modifier.fillMaxSize().testTag("library_categories").focusRestorer().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val rowsDelta = when (event.key) {
+                Key.DirectionDown -> 1
+                Key.DirectionUp -> -1
+                else -> return@onPreviewKeyEvent false
+            }
+            val columns = gridState.layoutInfo.maxSpan
+            val from = if (focus.landing >= 0) focus.landing else focus.cursor
+            val target = categoryGridTarget(from, columns, rowsDelta, sections) ?: return@onPreviewKeyEvent false
+            val gridIndex = categoryPosterGridIndex(target, sections)
+            if (focus.request(target)) {
+                scope.launch { revealCategoryPoster(gridState, gridIndex) }
+                return@onPreviewKeyEvent true
+            }
+            focus.landing = target
+            focus.job?.cancel()
+            focus.job = scope.launch {
+                val goal = target
+                revealCategoryPoster(gridState, gridIndex)
+                repeat(6) {
+                    if (!isActive || focus.landing != goal) return@launch
+                    if (focus.request(goal)) {
+                        revealCategoryPoster(gridState, gridIndex)
+                        return@launch
+                    }
+                    delay(16)
+                }
+                if (isActive && focus.landing == goal) revealCategoryPoster(gridState, gridIndex)
+            }
+            true
+        },
+        contentPadding = PaddingValues(horizontal = GridPad, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+        var posterIndex = 0
+        rows.forEach { row ->
+            val tag = categoryRowTag(row.title)
+            item(key = "category_${row.title}", span = full) {
+                SectionTitle(row.title, Modifier.testTag(tag))
+            }
+            row.items.forEach { _ ->
+                val index = posterIndex
+                posterIndex += 1
+                val poster = posters[index]
+                item(key = poster.key) {
+                    PosterCard(
+                        title = poster.title,
+                        subtitle = poster.subtitle,
+                        imageUrl = poster.imageUrl,
+                        aspectRatio = poster.aspectRatio,
+                        placeholderIcon = poster.placeholderIcon,
+                        badge = poster.badge,
+                        badgeColor = if (poster.badgeLive) AppColors.Error else AppColors.Accent,
+                        chip = poster.chip,
+                        circular = poster.circular,
+                        onClick = {
+                            onFocusedKeyChange(poster.key)
+                            onClick(poster.key)
+                        },
+                        modifier = Modifier
+                            .focusRequester(focus.requesters[index])
+                            .onFocusChanged {
+                                if (it.hasFocus) {
+                                    focus.arrived(index)
+                                    onFocusedKeyChange(poster.key)
+                                    scope.launch { revealCategoryPoster(gridState, categoryPosterGridIndex(index, sections)) }
+                                }
+                            }
+                            .testTag("${tag}_card_${poster.key}"),
+                    )
+                }
             }
         }
+    }
+}
+
+private class CategoryGridFocus(count: Int) {
+    val requesters = List(count) { FocusRequester() }
+    var cursor = 0
+    var landing = -1
+    var job: Job? = null
+
+    fun request(index: Int): Boolean {
+        val ok = runCatching { requesters[index].requestFocus() }.getOrDefault(false)
+        if (ok) arrived(index)
+        return ok
+    }
+
+    fun arrived(index: Int) {
+        cursor = index
+        landing = -1
+    }
+}
+
+private suspend fun revealCategoryPoster(state: LazyGridState, gridIndex: Int) {
+    repeat(3) {
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == gridIndex }
+        if (item == null) {
+            state.scrollToItem(gridIndex)
+            return@repeat
+        }
+        val pad = (item.size.height * 0.04f).toInt().coerceAtLeast(4)
+        val delta = scrollDeltaToShowFully(
+            itemTop = item.offset.y,
+            itemHeight = item.size.height,
+            viewportStart = info.viewportStartOffset,
+            viewportEnd = info.viewportEndOffset,
+            edgePadding = pad,
+        )
+        if (delta == 0) return
+        state.scroll { scrollBy(delta.toFloat()) }
     }
 }
 

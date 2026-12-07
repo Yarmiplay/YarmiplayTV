@@ -407,8 +407,12 @@ private fun DesktopPosterLibrary(
                 EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results", Modifier.padding(top = 48.dp))
             }
             categories != null -> categories.forEach { row ->
+                val tag = categoryRowTag(row.title)
                 item(key = "category_${row.title}", span = full) {
-                    DesktopStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }, 260.dp, hand) { id ->
+                    Column(Modifier.testTag(tag)) { DesktopSectionTitle(row.title) }
+                }
+                items(row.items.map { libraryPoster(it, style) }, key = { poster -> "category_${row.title}_${poster.key}" }) { poster ->
+                    LibraryPosterTile(poster, hand.testTag("${tag}_card_${poster.key}")) { id ->
                         openLibraryItem(state.items, id, screen, style, nav, onVideo)
                     }
                 }
@@ -454,29 +458,46 @@ private fun libraryCategoryRows(screen: Screen.ServerLibraries, items: List<Serv
     if (atRoot && groupsLiveChannelsByCategory(screen.libraryId, screen.libraryName)) channelCategoryRows(items) else null
 
 @Composable
-private fun CategoryStrips(
+private fun CategorySections(
     rows: List<ChannelCategoryRow>,
     style: ServerLibraryStyle,
     kind: DeviceKind,
     onNearEnd: () -> Unit,
     onClick: (String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val min = libraryGridMin(1f, kind)
+    val gridState = rememberLazyGridState()
     val loadMore by rememberUpdatedState(onNearEnd)
-    LaunchedEffect(listState, rows.size) {
+    LaunchedEffect(gridState, rows.size) {
         snapshotFlow {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            rows.isNotEmpty() && last >= listState.layoutInfo.totalItemsCount - 2
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total = gridState.layoutInfo.totalItemsCount
+            total > 0 && last >= total - 6
         }.collect { if (it) loadMore() }
     }
-    LazyColumn(
-        state = listState,
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(min),
+        state = gridState,
         modifier = Modifier.fillMaxSize().testTag("library_categories"),
-        contentPadding = PaddingValues(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(rows, key = { it.title }) { row ->
-            PosterStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }, kind, onClick = onClick)
+        val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
+            { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        rows.forEach { row ->
+            val tag = categoryRowTag(row.title)
+            item(key = "category_${row.title}", span = full) {
+                Text(
+                    row.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppColors.TextDim,
+                    modifier = Modifier.padding(top = 8.dp).testTag(tag),
+                )
+            }
+            items(row.items.map { libraryPoster(it, style) }, key = { poster -> "category_${row.title}_${poster.key}" }) { poster ->
+                LibraryPosterTile(poster, Modifier.testTag("${tag}_card_${poster.key}"), onClick)
+            }
         }
     }
 }
@@ -519,7 +540,7 @@ private fun PosterLibrary(
                 state.loading && state.items.isEmpty() -> LibraryPosterSkeleton(kind, if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f, style == ServerLibraryStyle.CHANNELS)
                 state.error != null && state.items.isEmpty() -> LibraryError(state.error, state.retry)
                 state.items.isEmpty() -> EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results")
-                categories != null -> CategoryStrips(categories, style, kind, state.loadMore) { id ->
+                categories != null -> CategorySections(categories, style, kind, state.loadMore) { id ->
                     openLibraryItem(state.items, id, screen, style, nav, onVideo)
                 }
                 else -> LibraryPosterGrid(

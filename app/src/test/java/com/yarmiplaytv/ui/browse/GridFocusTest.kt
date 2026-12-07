@@ -44,6 +44,25 @@ class GridFocusTest {
     }
 
     @Test
+    fun `category sections keep the same column and cross into the next section`() {
+        val sections = listOf(8, 3, 1)
+        assertEquals(5, categoryGridTarget(index = 0, columns = 5, rowsDelta = 1, sections = sections))
+        // Column 4 has no poster on the short second row, so Down lands on that row's last poster.
+        assertEquals(7, categoryGridTarget(index = 4, columns = 5, rowsDelta = 1, sections = sections))
+        // Last poster of Sports, same column in the next section.
+        assertEquals(10, categoryGridTarget(index = 7, columns = 5, rowsDelta = 1, sections = sections))
+        // Next section's first row is shorter than this column, so focus lands on its only poster.
+        assertEquals(11, categoryGridTarget(index = 10, columns = 5, rowsDelta = 1, sections = sections))
+        assertNull(categoryGridTarget(index = 11, columns = 5, rowsDelta = 1, sections = sections))
+        // Up from the first poster of a section returns to the previous section's last row, same column.
+        assertEquals(5, categoryGridTarget(index = 8, columns = 5, rowsDelta = -1, sections = sections))
+        assertNull(categoryGridTarget(index = 0, columns = 5, rowsDelta = -1, sections = sections))
+        assertEquals(1, categoryPosterGridIndex(posterIndex = 0, sections = sections))
+        assertEquals(4, categoryPosterGridIndex(posterIndex = 3, sections = sections))
+        assertEquals(10, categoryPosterGridIndex(posterIndex = 8, sections = sections))
+    }
+
+    @Test
     fun `restore focus prefers the item that was opened`() {
         val keys = listOf("a", "b", "c", "d")
         assertEquals(2, restoreFocusIndex(keys, "c"))
