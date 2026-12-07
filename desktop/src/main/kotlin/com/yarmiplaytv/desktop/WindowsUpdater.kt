@@ -258,7 +258,9 @@ internal const val PS_INSTALLER_CHANGED = -4
 
 /**
  * Waits for known PIDs, then any remaining YarmiplayTV process, then any program still running from
- * [installDir]. Leaves the helper's current directory so a later rename of that folder is allowed.
+ * [installDir]. Moves this process out of the install folder so Windows will allow that folder to be
+ * renamed. `Set-Location` only changes PowerShell's location, so the Win32 process directory is moved
+ * to TEMP as well.
  */
 internal fun psWaitForAppExit(pids: List<Long>, installDir: File? = null): String = buildString {
     if (pids.isNotEmpty()) {
@@ -279,6 +281,7 @@ internal fun psWaitForAppExit(pids: List<Long>, installDir: File? = null): Strin
         append("} while ((Get-Date) -lt \$yptvDeadline); ")
     }
     append("Set-Location -LiteralPath \$env:TEMP; ")
+    append("[System.IO.Directory]::SetCurrentDirectory(\$env:TEMP); ")
     append("Start-Sleep -Seconds 2; ")
 }
 
