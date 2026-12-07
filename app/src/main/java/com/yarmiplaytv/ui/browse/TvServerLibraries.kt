@@ -242,7 +242,6 @@ private fun LibraryPoster.toTvPoster(): TvPoster = TvPoster(
 )
 
 @Composable
-@Composable
 private fun TvCategoryRows(
     rows: List<ChannelCategoryRow>,
     style: ServerLibraryStyle,
