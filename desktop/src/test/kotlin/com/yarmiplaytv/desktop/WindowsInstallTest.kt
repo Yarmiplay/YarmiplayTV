@@ -187,16 +187,18 @@ class WindowsInstallTest {
 
     private fun readShortcutField(lnk: File, field: String): String {
         val script = """
+            ${'$'}ProgressPreference = 'SilentlyContinue'
             ${'$'}s = (New-Object -ComObject WScript.Shell).CreateShortcut(${psQuoted(lnk.absolutePath)})
             Write-Output ([string]${'$'}s.$field)
         """.trimIndent()
         val encoded = java.util.Base64.getEncoder().encodeToString(script.toByteArray(Charsets.UTF_16LE))
         val process = ProcessBuilder(
             "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded,
-        ).redirectErrorStream(true).start()
-        val text = process.inputStream.bufferedReader().readText().trim()
+        ).start()
+        val text = process.inputStream.bufferedReader().readText()
+        process.errorStream.bufferedReader().readText()
         process.waitFor()
-        return text
+        return text.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() && !it.startsWith("#<") }.orEmpty()
     }
 
     private class RecordingHost : SetupHost {
