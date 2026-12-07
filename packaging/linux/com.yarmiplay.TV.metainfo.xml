@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.2" date="2026-12-07">
+      <description>
+        <p>Windows updates now finish when the install folder is still open, and a failed update leaves the current version in place. The details are saved in YarmiplayTV-update.log next to the install folder.</p>
+      </description>
+    </release>
     <release version="3.6.1" date="2026-12-07">
       <description>
         <p>Live channels now include every live library the server offers, and a library that is turned off stays off the home screen.</p>

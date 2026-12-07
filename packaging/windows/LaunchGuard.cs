@@ -45,7 +45,8 @@ class LaunchGuard {
             ProcessStartInfo relaunch = new ProcessStartInfo();
             relaunch.FileName = temp;
             relaunch.UseShellExecute = false;
-            relaunch.WorkingDirectory = install;
+            // The copy must not keep the install folder as its current directory, or Windows refuses to rename it.
+            relaunch.WorkingDirectory = Path.GetTempPath();
             relaunch.Arguments = "--recover-install " + Quote(install) + " " + Join(forward);
             Process.Start(relaunch);
             return 0;
@@ -119,10 +120,23 @@ class LaunchGuard {
                 }
             }
             if (!MoveDir(staging, dest)) throw new IOException("Couldn't switch to the new version");
-        } catch (Exception) {
+        } catch (Exception ex) {
+            Log(dest, "Couldn't switch folders: " + ex.Message);
             if (!Directory.Exists(dest) && destWasHealthy) MoveDir(rollback, dest);
             if (moved && Directory.Exists(dest)) MoveData(Path.Combine(staging, "data"), Path.Combine(dest, "data"));
         }
+    }
+
+    static void Log(string install, string message) {
+        try {
+            string parent = Path.GetDirectoryName(install);
+            if (string.IsNullOrEmpty(parent)) return;
+            string name = Path.GetFileName(install.TrimEnd('\\'));
+            if (name.EndsWith(".new")) name = name.Substring(0, name.Length - 4);
+            if (name.EndsWith(".prev")) name = name.Substring(0, name.Length - 5);
+            string path = Path.Combine(parent, name + "-update.log");
+            File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + message + Environment.NewLine);
+        } catch (Exception) { }
     }
 
     static void TryRestore(string dest, string rollback, string staging) {

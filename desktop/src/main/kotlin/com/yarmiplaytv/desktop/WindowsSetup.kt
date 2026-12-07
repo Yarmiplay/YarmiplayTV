@@ -305,6 +305,7 @@ internal fun performInstall(
             error("The new files didn't check out")
         }
         progress(0.86f, "Switching to the new version…")
+        waitForInstallProcesses(dest)
         val previous = discovered.directory
         try {
             commitStagedInstall(dest, staging, rollbackDirOf(dest))

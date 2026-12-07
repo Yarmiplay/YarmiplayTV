@@ -256,12 +256,32 @@ private fun psHashDiffers(file: String, sha256: String): String =
 /** The exit code of the elevated PowerShell when the installer no longer has the checksum it was downloaded with. */
 internal const val PS_INSTALLER_CHANGED = -4
 
-/** Waits for known PIDs, then any remaining YarmiplayTV process, then a short settle for file locks. */
-internal fun psWaitForAppExit(pids: List<Long>): String = buildString {
+/**
+ * Waits for known PIDs, then any remaining YarmiplayTV process, then any program still running from
+ * [installDir]. Moves this process out of the install folder so Windows will allow that folder to be
+ * renamed. `Set-Location` only changes PowerShell's location, so the Win32 process directory is moved
+ * to TEMP as well.
+ */
+internal fun psWaitForAppExit(pids: List<Long>, installDir: File? = null): String = buildString {
     if (pids.isNotEmpty()) {
         append("Wait-Process -Id ${pids.joinToString(",")} -ErrorAction SilentlyContinue; ")
     }
     append("Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue; ")
+    if (installDir != null) {
+        val root = psQuoted(installDir.path.trimEnd('\\', '/'))
+        append("\$yptvRoot = $root; ")
+        append("\$yptvDeadline = (Get-Date).AddSeconds(30); ")
+        append("do { ")
+        append("\$yptvBusy = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ")
+        append("\$_.ProcessId -ne \$PID -and \$_.ExecutablePath -and ")
+        append("(\$_.ExecutablePath.TrimEnd('\\') -eq \$yptvRoot -or \$_.ExecutablePath.StartsWith(\$yptvRoot + '\\', [System.StringComparison]::OrdinalIgnoreCase)) ")
+        append("}); ")
+        append("if (\$yptvBusy.Count -eq 0) { break }; ")
+        append("Start-Sleep -Milliseconds 500 ")
+        append("} while ((Get-Date) -lt \$yptvDeadline); ")
+    }
+    append("Set-Location -LiteralPath \$env:TEMP; ")
+    append("[System.IO.Directory]::SetCurrentDirectory(\$env:TEMP); ")
     append("Start-Sleep -Seconds 2; ")
 }
 
@@ -324,7 +344,7 @@ internal class WindowsUpdater(
         )
         val setupArgs = windowsCommandLine(listOf("--silent", "--dir", targetDir.path))
         val status = updateStatusFile().path
-        append(psWaitForAppExit(pids))
+        append(psWaitForAppExit(pids, targetDir))
         append("Unblock-File -LiteralPath ${psQuoted(exe.path)} -ErrorAction SilentlyContinue; ")
         append("Remove-Item -LiteralPath ${psQuoted(status)} -Force -ErrorAction SilentlyContinue; ")
         append(psStartWait(exe.path, psQuoted(setupArgs), elevateIfNeededDir = targetDir.path, expectedSha256 = expectedSha256))
@@ -344,7 +364,8 @@ internal class WindowsUpdater(
     /** [cleanupDir], when given, is the download's own folder, removed with the package. */
     internal fun msiScript(msi: File, pids: List<Long>, relaunch: Boolean, cleanupDir: File? = null): String = buildString {
         // The launcher runs the app in a child process and holds YarmiplayTV.exe open until it exits too.
-        append(psWaitForAppExit(pids))
+        val installDir = parentDirOf(launcher)
+        append(psWaitForAppExit(pids, installDir))
         append("Unblock-File -LiteralPath ${psQuoted(msi.path)} -ErrorAction SilentlyContinue; ")
         append("\$log = Join-Path \$env:TEMP 'YarmiplayTV-msiexec.log'; ")
         append("Remove-Item -LiteralPath \$log -Force -ErrorAction SilentlyContinue; ")

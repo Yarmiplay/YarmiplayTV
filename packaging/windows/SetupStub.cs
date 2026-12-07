@@ -14,6 +14,9 @@ class SetupStub {
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool SetCurrentDirectory(string path);
+
     [STAThread]
     static int Main() {
         try { SetProcessDPIAware(); } catch (Exception) { }
@@ -26,6 +29,9 @@ class SetupStub {
     }
 
     static int Run() {
+        // The in-app updater starts setup with the install folder as the current directory. Windows then
+        // refuses to rename that folder. Leave it before anything is extracted.
+        try { SetCurrentDirectory(Path.GetTempPath()); } catch (Exception) { }
         string self = Process.GetCurrentProcess().MainModule.FileName;
         // A name nobody can guess, and never a folder that is already there: the files in it run, elevated when
         // the install needs it.
