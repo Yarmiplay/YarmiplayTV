@@ -300,17 +300,30 @@ class SkipServiceTest {
 
     @Test
     fun `turning listening off stops it, and on starts it again`() {
-        val season = listening().apply { hang = true }
-        val s = playEpisode(season, 2)
-        pauseLocalDetect()
-        eventually("reading", millis = 10_000) { season.reads.isNotEmpty() }
-        settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = false))
-        // Busy CI hosts (Build job packs unit tests + APK) need more than 15s for the IO cancel path.
-        eventually("the read to stop", millis = 90_000) { season.sawCancel }
-        season.hang = false
-        settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = true))
-        pauseLocalDetect()
-        eventually("the opening and ending", millis = 60_000) { s.segments.value.size == 2 }
+        // The Build job runs this beside the APK on Dispatchers.Default. The setting collector was still
+        // queued there when the read, blocked on the shared IO pool, was supposed to notice it had been
+        // cancelled. Its own thread runs that collector as soon as the setting changes.
+        val dispatcher = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "skip-listen-toggle").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        val runningOn = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val season = listening().apply { hang = true }
+            val s = playEpisode(season, 2, runningOn = runningOn)
+            pauseLocalDetect()
+            eventually("reading", millis = 30_000) { season.reads.isNotEmpty() }
+            settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = false))
+            settle(dispatcher)
+            eventually("the read to stop", millis = 30_000) { season.sawCancel }
+            season.hang = false
+            settings.value = AppSettings(playback = PlaybackPrefs(detectSkips = true))
+            settle(dispatcher)
+            pauseLocalDetect()
+            eventually("the opening and ending", millis = 60_000) { s.segments.value.size == 2 }
+        } finally {
+            runningOn.cancel()
+            dispatcher.close()
+        }
     }
 
     @Test

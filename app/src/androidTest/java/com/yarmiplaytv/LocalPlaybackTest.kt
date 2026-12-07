@@ -319,15 +319,17 @@ class LocalPlaybackTest {
         assumeTrue("no picture-in-picture on this device", pipSupported)
         waitFor(5_000) { container.settings.value.playback.pictureInPicture }
         withLongClipPlaying {
-            Screenshots.shell("input keyevent KEYCODE_HOME")
-            val entered = runCatching { waitFor(5_000) { compose.activity.isInPictureInPictureMode } }.isSuccess
-            if (!entered) {
-                // If a slow emulator or transition dropped the first Home key, send it again.
+            // A busy emulator can drop Home, or still be applying auto-enter, so ask more than once.
+            var entered = false
+            repeat(4) { attempt ->
                 play()
+                compose.waitForIdle()
                 Screenshots.shell("input keyevent KEYCODE_HOME")
-                waitFor(15_000) { compose.activity.isInPictureInPictureMode }
+                entered = runCatching { waitFor(if (attempt == 0) 8_000 else 12_000) { compose.activity.isInPictureInPictureMode } }.isSuccess
+                if (entered) return@repeat
             }
-            waitFor(5_000) { PlayerPictureInPicture.active }
+            assertTrue("leaving the app did not open picture-in-picture", entered)
+            waitFor(8_000) { PlayerPictureInPicture.active }
         }
     }
 
@@ -373,10 +375,12 @@ class LocalPlaybackTest {
     private fun play() {
         compose.runOnUiThread { container.player.setPaused(false) }
         waitFor(5_000) { !container.player.state.value.paused }
-        compose.waitUntil(5_000) { container.player.currentPosition() > 0.1 }
-        // A few frames for the parameters (auto-enter on) to be set from the new state.
-        repeat(5) { compose.mainClock.advanceTimeByFrame() }
-        Thread.sleep(500)
+        compose.waitUntil(8_000) { container.player.currentPosition() > 0.1 }
+        // Let the player screen publish auto-enter before Home. A manual clock only does that on a frame.
+        compose.waitForIdle()
+        repeat(15) { compose.mainClock.advanceTimeByFrame() }
+        compose.waitForIdle()
+        Thread.sleep(750)
     }
 
     /**

@@ -162,6 +162,8 @@ data class ServerLibraryItem(
     val liveTitle: String? = null,
     val liveGame: String? = null,
     val liveImageUrl: String? = null,
+    /** Set by a server that categorizes live channels. Omitted by older servers, which stay a flat list. */
+    val category: String? = null,
 )
 
 data class ServerLibraryPage(val items: List<ServerLibraryItem>, val nextCursor: String?)
@@ -760,6 +762,7 @@ private fun parseLibraryItem(o: JsonObject, baseUrl: String): ServerLibraryItem?
         liveTitle = o.text("live_title"),
         liveGame = o.text("live_game"),
         liveImageUrl = serverLibraryImageUrl(baseUrl, o.text("live_image")),
+        category = o.text("category"),
     )
 }
 

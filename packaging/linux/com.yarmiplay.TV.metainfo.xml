@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.3" date="2026-12-07">
+      <description>
+        <p>When a server sends a category for each channel in its always-on library, those channels are shown in one row per category. Channels without a category stay together at the end. A server that does not send categories keeps one list.</p>
+      </description>
+    </release>
     <release version="3.6.2" date="2026-12-07">
       <description>
         <p>Windows updates now finish when the install folder is still open, and a failed update leaves the current version in place. The details are saved in YarmiplayTV-update.log next to the install folder.</p>

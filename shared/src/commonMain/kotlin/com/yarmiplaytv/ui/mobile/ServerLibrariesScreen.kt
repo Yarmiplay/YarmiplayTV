@@ -88,6 +88,10 @@ import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.ChannelCategoryRow
+import com.yarmiplaytv.libraries.categoryRowTag
+import com.yarmiplaytv.libraries.channelCategoryRows
+import com.yarmiplaytv.libraries.groupsLiveChannelsByCategory
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
@@ -338,6 +342,7 @@ private fun DesktopPosterLibrary(
     val atRoot = screen.parentId == null && state.query.isBlank()
     val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
+    val categories = libraryCategoryRows(screen, state.items, atRoot)
     val posters = state.items.map { libraryPoster(it, style) }
     val skeleton = state.loading && state.items.isEmpty()
     val aspect = posters.firstOrNull()?.aspect ?: if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f
@@ -376,7 +381,7 @@ private fun DesktopPosterLibrary(
                 }
             }
         }
-        if (watching.isNotEmpty() || live.isNotEmpty()) {
+        if ((watching.isNotEmpty() || live.isNotEmpty()) && categories == null) {
             val title = when {
                 style == ServerLibraryStyle.CHANNELS -> "All channels"
                 screen.parentId != null -> "Episodes"
@@ -400,6 +405,13 @@ private fun DesktopPosterLibrary(
             }
             state.items.isEmpty() -> item(key = "empty", span = full) {
                 EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results", Modifier.padding(top = 48.dp))
+            }
+            categories != null -> categories.forEach { row ->
+                item(key = "category_${row.title}", span = full) {
+                    DesktopStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }, 260.dp, hand) { id ->
+                        openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                    }
+                }
             }
             else -> items(posters, key = { it.key }) { poster ->
                 LibraryPosterTile(poster, hand.testTag("library_card_${poster.key}")) { id ->
@@ -438,6 +450,37 @@ private fun DesktopStrip(
     }
 }
 
+private fun libraryCategoryRows(screen: Screen.ServerLibraries, items: List<ServerLibraryItem>, atRoot: Boolean) =
+    if (atRoot && groupsLiveChannelsByCategory(screen.libraryId, screen.libraryName)) channelCategoryRows(items) else null
+
+@Composable
+private fun CategoryStrips(
+    rows: List<ChannelCategoryRow>,
+    style: ServerLibraryStyle,
+    kind: DeviceKind,
+    onNearEnd: () -> Unit,
+    onClick: (String) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val loadMore by rememberUpdatedState(onNearEnd)
+    LaunchedEffect(listState, rows.size) {
+        snapshotFlow {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            rows.isNotEmpty() && last >= listState.layoutInfo.totalItemsCount - 2
+        }.collect { if (it) loadMore() }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().testTag("library_categories"),
+        contentPadding = PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(rows, key = { it.title }) { row ->
+            PosterStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }, kind, onClick = onClick)
+        }
+    }
+}
+
 private fun libraryGridMin(aspect: Float, kind: DeviceKind) = when {
     aspect < 1f && kind.isLarge -> 150.dp
     aspect < 1f -> 110.dp
@@ -459,6 +502,7 @@ private fun PosterLibrary(
     val atRoot = screen.parentId == null && state.query.isBlank()
     val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
+    val categories = libraryCategoryRows(screen, state.items, atRoot)
     Column(Modifier.fillMaxSize()) {
         if (watching.isNotEmpty()) {
             PosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, kind) { id ->
@@ -475,6 +519,9 @@ private fun PosterLibrary(
                 state.loading && state.items.isEmpty() -> LibraryPosterSkeleton(kind, if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f, style == ServerLibraryStyle.CHANNELS)
                 state.error != null && state.items.isEmpty() -> LibraryError(state.error, state.retry)
                 state.items.isEmpty() -> EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results")
+                categories != null -> CategoryStrips(categories, style, kind, state.loadMore) { id ->
+                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                }
                 else -> LibraryPosterGrid(
                     state.items.map { libraryPoster(it, style) },
                     kind,
