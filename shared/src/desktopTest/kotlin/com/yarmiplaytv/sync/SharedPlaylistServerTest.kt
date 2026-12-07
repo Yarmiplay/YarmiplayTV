@@ -187,14 +187,16 @@ class SharedPlaylistServerTest {
         assertEquals(true, onMain { alice.sync.feed.value.any { it.text == "Restored this room's playlist (2 entries)" } })
 
         // A room that already has a playlist keeps it, and that's what's remembered from then on.
+        // The add reaches the server before Alice rejoins, so her empty-room restore cannot overwrite it.
         onMain { alice.sync.disconnect() }
         Thread.sleep(1_000)
         val bob = join("bob", bobPlayer)
         onMain { bob.playlist.shared.add(listOf("bob.mkv")) }
+        awaitTrue("bob's playlist to be in the room") { bob.sync.room.value.playlist == listOf("bob.mkv") }
         onMain { alice.sync.connect(SyncplayConfig(host, port, "alice", room)) }
         awaitTrue("alice to rejoin") { alice.sync.room.value.status == ConnectionStatus.CONNECTED }
+        awaitTrue("alice to see bob's playlist") { alice.sync.room.value.playlist == listOf("bob.mkv") }
         awaitTrue("alice to remember bob's playlist") { runBlocking { alice.settingsStore.roomPlaylist("${alice.sync.server}/$room") } == listOf("bob.mkv") }
-        assertEquals(listOf("bob.mkv"), alice.sync.room.value.playlist)
 
         // Emptying the playlist forgets it.
         onMain { alice.playlist.shared.remove(setOf(0)) }
