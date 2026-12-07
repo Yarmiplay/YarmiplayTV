@@ -140,8 +140,8 @@ class WindowsInstallTest {
         val start = File(tmp.root, "Start/YarmiplayTV/YarmiplayTV.lnk")
         val choices = SetupChoices(root, desktopShortcut = true, startMenuShortcut = true, videoFiles = false, launchWhenFinished = false)
         runPowerShell(installScript(exe, root, "3.6.0", 10, choices, desktop, start))
-        assertTrue(exe.absolutePath.equals(readShortcutTarget(desktop), ignoreCase = true))
-        assertTrue(exe.absolutePath.equals(readShortcutTarget(start), ignoreCase = true))
+        assertSameShortcut(exe, desktop)
+        assertSameShortcut(exe, start)
         assertFalse(readShortcutIcon(desktop) == ",0")
         runPowerShell(
             """
@@ -156,8 +156,8 @@ class WindowsInstallTest {
         )
         assertTrue(readShortcutTarget(desktop).isEmpty() || !File(readShortcutTarget(desktop)).isFile || readShortcutIcon(desktop) == ",0")
         runPowerShell(shortcutRepairScript(exe, root, desktop, start))
-        assertTrue(exe.absolutePath.equals(readShortcutTarget(desktop), ignoreCase = true))
-        assertTrue(exe.absolutePath.equals(readShortcutTarget(start), ignoreCase = true))
+        assertSameShortcut(exe, desktop)
+        assertSameShortcut(exe, start)
         desktop.delete()
         runPowerShell(shortcutRepairScript(exe, root, desktop, start))
         assertFalse("a deleted desktop shortcut is not recreated", desktop.exists())
@@ -171,6 +171,14 @@ class WindowsInstallTest {
         File(root, "app/YarmiplayTV.cfg").writeText(cfg)
         File(root, "app/app.jar").writeBytes(jar)
         return root
+    }
+
+    private fun assertSameShortcut(exe: File, lnk: File) {
+        val got = readShortcutTarget(lnk)
+        val same = runCatching {
+            exe.canonicalFile.absolutePath.equals(File(got).canonicalFile.absolutePath, ignoreCase = true)
+        }.getOrDefault(false)
+        assertTrue("shortcut ${lnk.name} target [$got] is not ${exe.absolutePath}", same)
     }
 
     private fun readShortcutTarget(lnk: File): String = readShortcutField(lnk, "TargetPath")
