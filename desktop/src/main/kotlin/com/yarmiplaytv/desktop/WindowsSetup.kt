@@ -278,25 +278,50 @@ internal fun performInstall(
             progress(0.05f, "Removing the previous version…")
             host.uninstallProducts(discovered.msiProductCodes) { progress(0.08f, it) }
         }
-        progress(0.12f, "Copying files…")
-        if (!dest.mkdirs() && !dest.isDirectory) {
-            error("Couldn't create the install folder (${dest.path})")
+        // A half-finished rename from an earlier update is completed or undone before anything is copied.
+        progress(0.1f, "Checking the current install…")
+        recoverWindowsInstall(dest)
+        val staging = stagingDirOf(dest)
+        if (staging.exists()) {
+            moveDirectory(File(staging, "data"), File(dest, "data"))
+            staging.deleteRecursively()
         }
+        progress(0.12f, "Copying files…")
         try {
-            copyAppImage(source, dest) { fraction ->
+            stageAppImage(source, staging, APP_VERSION, onFraction = { fraction ->
                 val pct = (fraction * 100).toInt().coerceIn(0, 100)
-                progress(0.12f + 0.73f * fraction, "Copying files · $pct%")
+                progress(0.12f + 0.68f * fraction, "Copying files · $pct%")
+            })
+        } catch (e: Exception) {
+            if (staging.exists()) {
+                moveDirectory(File(staging, "data"), File(dest, "data"))
+                staging.deleteRecursively()
             }
+            error(formatReplaceFailure(dest, e))
+        }
+        progress(0.82f, "Checking the new files…")
+        if (!stagingReady(staging)) {
+            staging.deleteRecursively()
+            error("The new files didn't check out")
+        }
+        progress(0.86f, "Switching to the new version…")
+        val previous = discovered.directory
+        try {
+            commitStagedInstall(dest, staging, rollbackDirOf(dest))
         } catch (e: Exception) {
             error(formatReplaceFailure(dest, e))
         }
-        val previous = discovered.directory
         if (discovered.managedByUs && previous != null && isSafeWindowsInstallDir(previous) &&
             previous.canonicalFile != dest.canonicalFile && File(previous, "YarmiplayTV.exe").isFile
         ) {
-            progress(0.88f, "Removing the previous copy…")
+            progress(0.9f, "Removing the previous copy…")
             previous.deleteRecursively()
         }
+        if (!installHealthy(dest)) {
+            recoverWindowsInstall(dest)
+            error("The new install didn't check out")
+        }
+        // Shortcuts are written only after the new tree is the live one, and they point at that exe.
         progress(0.92f, "Adding shortcuts…")
         val exe = File(dest, "YarmiplayTV.exe")
         val kb = (dest.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1024L).toInt().coerceAtLeast(1)
@@ -381,6 +406,66 @@ internal fun probeScript(): String = """
     Write-Output ('assoc=' + [int]${'$'}assoc)
 """.trimIndent()
 
+/**
+ * Writes a shortcut from C#, not from a PowerShell variable assigned to `WshShortcut.TargetPath`.
+ * Windows PowerShell's COM adapter passes that string by reference, and the setter writes an empty
+ * string back, so the shortcut is saved with an empty target and `IconLocation` `,0`.
+ * The file is flushed (`FileStream.Flush(true)` → FlushFileBuffers) and read back; an empty target throws.
+ */
+internal fun shortcutWriterScript(): String = buildString {
+    appendLine("Add-Type -TypeDefinition @'")
+    appendLine(SHORTCUT_CSHARP)
+    appendLine("'@")
+}
+
+private const val SHORTCUT_CSHARP = """
+using System;
+using System.IO;
+using System.Reflection;
+
+public class YptvShortcut {
+  public static void Write(string lnkPath, string target, string workDir) {
+    if (string.IsNullOrEmpty(target)) throw new ArgumentException("shortcut target is empty");
+    if (!File.Exists(target)) throw new FileNotFoundException("shortcut target is missing", target);
+    string parent = Path.GetDirectoryName(lnkPath);
+    if (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent)) Directory.CreateDirectory(parent);
+    Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+    object shell = Activator.CreateInstance(shellType);
+    object link = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+    Type linkType = link.GetType();
+    string targetCopy = new string(target.ToCharArray());
+    string workCopy = new string((workDir ?? "").ToCharArray());
+    linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { targetCopy });
+    linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { workCopy });
+    linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { targetCopy + ",0" });
+    linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "YarmiplayTV" });
+    linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, new object[0]);
+    using (FileStream fs = new FileStream(lnkPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) {
+      fs.Flush(true);
+    }
+    object check = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+    string got = (string)check.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, check, new object[0]);
+    if (string.IsNullOrEmpty(got)) throw new InvalidOperationException("shortcut target was not saved: " + lnkPath);
+  }
+
+  public static bool Broken(string lnkPath) {
+    if (!File.Exists(lnkPath)) return false;
+    try {
+      Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+      object shell = Activator.CreateInstance(shellType);
+      object link = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+      string target = (string)link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, new object[0]);
+      string icon = (string)link.GetType().InvokeMember("IconLocation", BindingFlags.GetProperty, null, link, new object[0]);
+      if (string.IsNullOrEmpty(target) || !File.Exists(target)) return true;
+      if (string.IsNullOrEmpty(icon) || icon == ",0" || icon.StartsWith(",")) return true;
+      return false;
+    } catch (Exception) {
+      return true;
+    }
+  }
+}
+"""
+
 internal fun installScript(
     exe: File,
     dir: File,
@@ -392,17 +477,7 @@ internal fun installScript(
 ): String = buildString {
     appendLine("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8")
     appendLine("\$ErrorActionPreference = 'Stop'")
-    appendLine("\$shell = New-Object -ComObject WScript.Shell")
-    appendLine("function Set-Link(\$path, \$target, \$work) {")
-    appendLine("  \$parent = Split-Path -Parent \$path")
-    appendLine("  if (-not (Test-Path -LiteralPath \$parent)) { New-Item -ItemType Directory -Force -Path \$parent | Out-Null }")
-    appendLine("  \$link = \$shell.CreateShortcut(\$path)")
-    appendLine("  \$link.TargetPath = \$target")
-    appendLine("  \$link.WorkingDirectory = \$work")
-    appendLine("  \$link.IconLocation = (\$target + ',0')")
-    appendLine("  \$link.Description = 'YarmiplayTV'")
-    appendLine("  \$link.Save()")
-    appendLine("}")
+    append(shortcutWriterScript())
     linkLine(choices.desktopShortcut, desktopLnk, exe, dir)
     linkLine(choices.startMenuShortcut, startLnk, exe, dir)
     append(associationScript(exe.absolutePath, choices.videoFiles))
@@ -446,10 +521,40 @@ internal fun deleteAfterExitScript(dir: File, pids: List<Long>): String = buildS
     append("Remove-Item -LiteralPath ${psQuoted(dir.absolutePath)} -Recurse -Force -ErrorAction SilentlyContinue")
 }
 
+/**
+ * Rewrites a shortcut that is already there when its target is empty or missing, or its icon is `,0`.
+ * A shortcut the user deleted is left deleted.
+ */
+internal fun shortcutRepairScript(exe: File, dir: File, desktopLnk: File, startLnk: File): String = buildString {
+    appendLine("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8")
+    appendLine("\$ErrorActionPreference = 'Stop'")
+    append(shortcutWriterScript())
+    repairLine(desktopLnk, exe, dir)
+    repairLine(startLnk, exe, dir)
+}
+
+/** Runs on Windows at startup. Failures are ignored so a shortcut problem cannot stop the app. */
+internal fun repairWindowsShortcuts(installDir: File) {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
+    val exe = File(installDir, "YarmiplayTV.exe")
+    if (!exe.isFile) return
+    val probe = runCatching { parseProbe(runProbe()) }.getOrNull() ?: return
+    runCatching {
+        runPowerShell(shortcutRepairScript(exe, installDir, probe.paths.desktopShortcut, probe.paths.startMenuShortcut))
+    }
+}
+
+private fun StringBuilder.repairLine(lnk: File, exe: File, dir: File) {
+    val path = psQuoted(lnk.absolutePath)
+    appendLine("if ((Test-Path -LiteralPath $path) -and [YptvShortcut]::Broken($path)) {")
+    appendLine("  [YptvShortcut]::Write($path, ${psQuoted(exe.absolutePath)}, ${psQuoted(dir.absolutePath)})")
+    appendLine("}")
+}
+
 private fun StringBuilder.linkLine(create: Boolean, lnk: File, exe: File, dir: File) {
     if (create) {
         appendLine(
-            "Set-Link ${psQuoted(lnk.absolutePath)} ${psQuoted(exe.absolutePath)} ${psQuoted(dir.absolutePath)}",
+            "[YptvShortcut]::Write(${psQuoted(lnk.absolutePath)}, ${psQuoted(exe.absolutePath)}, ${psQuoted(dir.absolutePath)})",
         )
     } else {
         appendLine("Remove-Item -LiteralPath ${psQuoted(lnk.absolutePath)} -Force -ErrorAction SilentlyContinue")
@@ -502,7 +607,7 @@ private fun setupSourceDir(): File {
     return parentDirOf(launcher) ?: error("This installer has to run from the YarmiplayTV setup package")
 }
 
-private fun runPowerShell(script: String) {
+internal fun runPowerShell(script: String) {
     val encoded = Base64.getEncoder().encodeToString(script.toByteArray(Charsets.UTF_16LE))
     val process = ProcessBuilder(
         "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",

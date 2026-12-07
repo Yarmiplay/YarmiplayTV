@@ -177,7 +177,23 @@ jobs:
           $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YarmiplayTV'
           if ($key.DisplayVersion -ne $version) { throw "uninstall entry is $($key.DisplayVersion)" }
           $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'YarmiplayTV.lnk'
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'YarmiplayTV\YarmiplayTV.lnk'
           if (-not (Test-Path -LiteralPath $desk)) { throw "desktop shortcut missing" }
+          if (-not (Test-Path -LiteralPath $start)) { throw "start menu shortcut missing" }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($lnk in @($desk, $start)) {
+            $s = $shell.CreateShortcut($lnk)
+            $target = [string]$s.TargetPath
+            $icon = [string]$s.IconLocation
+            "shortcut $lnk target=[$target] icon=[$icon]" | Tee-Object -FilePath "$env:RUNNER_TEMP/setup-logs/shortcut.txt" -Append
+            if ([string]::IsNullOrWhiteSpace($target)) { throw "shortcut has an empty target: $lnk" }
+            if ($target.TrimEnd('\') -ine $exe.FullName.TrimEnd('\')) { throw "shortcut target [$target] is not $($exe.FullName)" }
+            if ([string]::IsNullOrWhiteSpace($icon) -or $icon -eq ',0') { throw "shortcut icon is [$icon] for $lnk" }
+          }
+          $cfg = Join-Path $exe.DirectoryName 'app\YarmiplayTV.cfg'
+          if (-not (Test-Path -LiteralPath $cfg)) { throw "cfg missing" }
+          $cfgBytes = [System.IO.File]::ReadAllBytes($cfg)
+          if ($cfgBytes.Length -eq 0 -or -not ($cfgBytes | Where-Object { $_ -ne 0 })) { throw "cfg is empty or all zeros" }
 
       - name: Upload logs
         if: always()

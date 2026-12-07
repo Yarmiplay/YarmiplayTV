@@ -261,7 +261,7 @@ internal fun psWaitForAppExit(pids: List<Long>): String = buildString {
     if (pids.isNotEmpty()) {
         append("Wait-Process -Id ${pids.joinToString(",")} -ErrorAction SilentlyContinue; ")
     }
-    append("Get-Process -Name 'YarmiplayTV' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue; ")
+    append("Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue; ")
     append("Start-Sleep -Seconds 2; ")
 }
 
@@ -319,7 +319,9 @@ internal class WindowsUpdater(
         cleanupDir: File? = null,
     ): String = buildString {
         val targetDir = resolveWindowsInstallDir(launcher, home = home, env = env)
-        val relaunchExe = if (isSafeWindowsInstallDir(parentDirOf(launcher), home, env)) launcher else File(targetDir, "YarmiplayTV.exe")
+        val relaunchExe = facingLauncher(
+            if (isSafeWindowsInstallDir(parentDirOf(launcher), home, env)) launcher else File(targetDir, "YarmiplayTV.exe"),
+        )
         val setupArgs = windowsCommandLine(listOf("--silent", "--dir", targetDir.path))
         val status = updateStatusFile().path
         append(psWaitForAppExit(pids))

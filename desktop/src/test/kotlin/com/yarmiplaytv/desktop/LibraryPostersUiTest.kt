@@ -110,6 +110,12 @@ class LibraryPostersUiTest {
         shown("5/12")
         shown("8/10")
         shown("Completed")
+        val search = onNodeWithTag("library_search").fetchSemanticsNode().boundsInRoot
+        assertTrue("search field stays short (${search.height} x ${search.width})", search.height * 6 < search.width)
+        val title = onNodeWithText("Anime").fetchSemanticsNode().boundsInRoot
+        val searchMid = (search.top + search.bottom) / 2f
+        val titleMid = (title.top + title.bottom) / 2f
+        assertTrue("search lines up with the title ($searchMid vs $titleMid)", kotlin.math.abs(searchMid - titleMid) < 16f)
         shot("anime-library")
 
         show(

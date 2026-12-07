@@ -240,7 +240,8 @@ internal fun appProcessIds(launcher: File?): List<Long> {
             if (launcherPath != null && cmd.equals(launcherPath, ignoreCase = true)) return@filter true
             if (launcher != null && cmd.equals(launcher.path, ignoreCase = true)) return@filter true
             val name = cmd.substringAfterLast('\\').substringAfterLast('/')
-            name.equals("YarmiplayTV.exe", ignoreCase = true) || name.equals("YarmiplayTV", ignoreCase = true)
+            name.equals("YarmiplayTV.exe", ignoreCase = true) || name.equals("YarmiplayTV", ignoreCase = true) ||
+                name.equals("YarmiplayTV-app.exe", ignoreCase = true)
         }
         .map { it.first }
         .toList()
