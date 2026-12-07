@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -29,8 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,10 @@ import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.nextEpisodeToWarm
 import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.ChannelCategoryRow
+import com.yarmiplaytv.libraries.categoryRowTag
+import com.yarmiplaytv.libraries.channelCategoryRows
+import com.yarmiplaytv.libraries.groupsLiveChannelsByCategory
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
@@ -129,6 +137,11 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
     val atRoot = screen.parentId == null && state.query.isBlank()
     val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
+    val categories = if (atRoot && groupsLiveChannelsByCategory(screen.libraryId, screen.libraryName)) {
+        channelCategoryRows(state.items)
+    } else {
+        null
+    }
 
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
         Column(Modifier.padding(start = GridPad, top = 28.dp, end = GridPad)) {
@@ -163,6 +176,11 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                 ActionButton("Try again", state.retry, Modifier.testTag("library_retry"))
             }
             state.items.isEmpty() -> EmptyState(if (state.query.isBlank()) "Nothing here" else "No results")
+            categories != null -> Box(Modifier.weight(1f).fillMaxWidth()) {
+                TvCategoryRows(categories, style, state.loadMore) { id ->
+                    openItem(state.items, id, screen, style, nav) { selected = it }
+                }
+            }
             else -> ItemGrid(
                 posters = state.items.map { item -> item.toTvPoster(style) },
                 onClick = { poster ->
@@ -222,6 +240,30 @@ private fun LibraryPoster.toTvPoster(): TvPoster = TvPoster(
     chip = chip,
     circular = round,
 )
+
+@Composable
+private fun TvCategoryRows(
+    rows: List<ChannelCategoryRow>,
+    style: ServerLibraryStyle,
+    onNearEnd: () -> Unit,
+    onClick: (String) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val loadMore by rememberUpdatedState(onNearEnd)
+    LaunchedEffect(listState, rows.size) {
+        snapshotFlow {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            rows.isNotEmpty() && last >= listState.layoutInfo.totalItemsCount - 2
+        }.collect { if (it) loadMore() }
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("library_categories")) {
+        items(rows, key = { it.title }) { row ->
+            TvPosterStrip(row.title, categoryRowTag(row.title), row.items.map { libraryPoster(it, style) }) { id ->
+                onClick(id)
+            }
+        }
+    }
+}
 
 @Composable
 private fun TvPosterStrip(title: String, tag: String, posters: List<LibraryPoster>, wide: Boolean = false, onClick: (String) -> Unit) {

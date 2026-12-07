@@ -14,10 +14,13 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -164,6 +167,29 @@ class LibraryPostersUiTest {
     }
 
     @Test
+    fun `a 24-7 library is one row per category and an older list stays flat`() = runDesktopComposeUiTest {
+        for (kind in listOf(DeviceKind.DESKTOP, DeviceKind.PHONE)) {
+            show(Screen.ServerLibraries("always", "24/7", style = ServerLibraryStyle.CHANNELS), kind, CategorizedChannels, height = 1400.dp)
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Euronews").fetchSemanticsNodes().isNotEmpty() }
+            shown("News")
+            shown("Sports")
+            val scroller = if (kind == DeviceKind.DESKTOP) "library_posters" else "library_categories"
+            onNodeWithTag(scroller).performScrollToNode(hasTestTag("library_category_other"))
+            shown("Other")
+            val news = onNodeWithTag("library_category_news").fetchSemanticsNode().boundsInRoot.top
+            val sports = onNodeWithTag("library_category_sports").fetchSemanticsNode().boundsInRoot.top
+            val other = onNodeWithTag("library_category_other").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("News comes before Sports on $kind", news < sports)
+            assertTrue("Other is last on $kind", sports < other)
+            onNodeWithTag("library_category_news_card_euro").assertIsDisplayed()
+            onNodeWithTag("library_category_other_card_plain").assertIsDisplayed()
+        }
+        show(Screen.ServerLibraries("channels", "Channels", style = ServerLibraryStyle.CHANNELS))
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Live now").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("library_category_news").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun `channels show who is live`() = runDesktopComposeUiTest {
         show(Screen.ServerLibraries("channels", "Channels", style = ServerLibraryStyle.CHANNELS))
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Live now").fetchSemanticsNodes().isNotEmpty() }
@@ -183,6 +209,7 @@ class LibraryPostersUiTest {
         screen: Screen.ServerLibraries,
         kind: DeviceKind = DeviceKind.DESKTOP,
         api: ServerLibraryApi = SampleLibraries,
+        height: Dp = 800.dp,
     ): Navigator {
         val lifecycle = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
@@ -191,7 +218,7 @@ class LibraryPostersUiTest {
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
                 MobileTheme(appPalette(app)) {
-                    Surface(Modifier.size(1280.dp, 800.dp), color = AppColors.Background, contentColor = AppColors.OnSurface) {
+                    Surface(Modifier.size(1280.dp, height), color = AppColors.Background, contentColor = AppColors.OnSurface) {
                         Box(Modifier.fillMaxSize()) {
                             ServerLibrariesScreen(app, nav, screen, kind, api)
                         }
@@ -275,6 +302,39 @@ private object SampleLibraries : ServerLibraryApi {
         ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000)))
     override suspend fun status(libraryId: String, ticket: String) =
         ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("episode.mkv", "abc123", 1_000))
+    override suspend fun relaySize(relayId: String) = 1L
+}
+
+/** 24/7 folders with the categories a current server sends, plus one channel that has none. */
+private object CategorizedChannels : ServerLibraryApi {
+    private fun channel(id: String, title: String, category: String?) = ServerLibraryItem(
+        id = id,
+        title = title,
+        subtitle = "Live",
+        imageUrl = null,
+        kind = ServerLibraryKind.FOLDER,
+        durationSeconds = null,
+        live = true,
+        category = category,
+    )
+
+    override suspend fun libraries() = listOf(ServerLibrary("always", "24/7", false))
+    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) = ServerLibraryPage(
+        listOf(
+            channel("match", "Match Day", "Sports"),
+            channel("euro", "Euronews", "News"),
+            channel("plain", "Community", null),
+        ),
+        null,
+    )
+    override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(
+        listOf(channel("euro", "Euronews", "News")),
+        null,
+    )
+    override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
+        ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("live.mkv", "abc123", 1_000)))
+    override suspend fun status(libraryId: String, ticket: String) =
+        ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("live.mkv", "abc123", 1_000))
     override suspend fun relaySize(relayId: String) = 1L
 }
 

@@ -126,6 +126,7 @@ class ServerLibrariesTest {
 
         val channel = page.items[3]
         assertNull(channel.imageUrl)
+        assertNull(channel.category)
         assertTrue(channel.live)
         assertEquals("Ranked", channel.liveTitle)
         assertEquals("Chess", channel.liveGame)
@@ -141,6 +142,50 @@ class ServerLibrariesTest {
         assertNull(bad.malScore)
         assertNull(malScoreText(0))
         assertEquals(listOf(show), continueWatching(page.items))
+    }
+
+    @Test
+    fun `a category is kept and a missing or null one stays unset`() {
+        val page = parseLibraryListing(
+            """
+            [
+              {"id":"ceuronews","title":"Euronews","kind":"folder","subtitle":"Live","live":true,"live_title":"Live","category":"News"},
+              {"id":"plain","title":"Plain","kind":"folder"},
+              {"id":"none","title":"None","kind":"video","category":null},
+              {"id":"blank","title":"Blank","kind":"video","category":"  "}
+            ]
+            """.trimIndent(),
+            "http://media.example:8999",
+        )
+        assertEquals("News", page.items[0].category)
+        assertNull(page.items[1].category)
+        assertNull(page.items[2].category)
+        assertNull(page.items[3].category)
+    }
+
+    @Test
+    fun `24-7 channels group by category and an older server stays one list`() {
+        fun item(id: String, title: String, category: String? = null) = ServerLibraryItem(
+            id, title, null, null, ServerLibraryKind.FOLDER, null, category = category,
+        )
+        assertNull(channelCategoryRows(listOf(item("a", "Alpha"), item("b", "Beta"))))
+        val rows = channelCategoryRows(
+            listOf(
+                item("live-sports", "Match", "Sports"),
+                item("news-z", "Zee", "news"),
+                item("news-a", "Euronews", "News"),
+                item("extra", "Local", "Regional"),
+                item("plain", "Unsorted"),
+                item("other", "Listed other", "other"),
+            ),
+        )!!
+        assertEquals(listOf("News", "Sports", "Regional", "Other"), rows.map { it.title })
+        assertEquals(listOf("Zee", "Euronews"), rows[0].items.map { it.title })
+        assertEquals(listOf("Unsorted", "Listed other"), rows.last().items.map { it.title })
+        assertTrue(groupsLiveChannelsByCategory("always", "24/7"))
+        assertTrue(groupsLiveChannelsByCategory("custom", "24/7"))
+        assertFalse(groupsLiveChannelsByCategory("news", "News"))
+        assertFalse(groupsLiveChannelsByCategory("channels", "Channels"))
     }
 
     @Test
