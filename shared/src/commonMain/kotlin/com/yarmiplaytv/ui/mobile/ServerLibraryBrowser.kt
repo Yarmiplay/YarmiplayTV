@@ -71,9 +71,18 @@ fun rememberServerLibraryBrowser(
     val client = remember(container, api) { api ?: ServerLibraryClient({ container.sync.session.value }) }
     val actions = remember(client) { ServerLibraryActions(client) }
     val scope = rememberCoroutineScope()
+    val style = screen.resolvedStyle()
+    // The app keeps each poster library's first page: a library opened again (or from home) shows it at once while
+    // this screen refreshes it. A screen given its own api (tests) starts empty.
+    val kept = container.ghostLibraries.takeIf { api == null }
+    val rootId = screen.libraryId?.takeIf { screen.parentId == null }
     var libraries by remember { mutableStateOf<List<ServerLibrary>>(emptyList()) }
-    var page by remember { mutableStateOf(ServerLibraryPage(emptyList(), null)) }
-    var live by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
+    var page by remember {
+        mutableStateOf(rootId?.let { kept?.cachedPage(it) } ?: ServerLibraryPage(emptyList(), null))
+    }
+    var live by remember {
+        mutableStateOf(rootId?.takeIf { style == ServerLibraryStyle.CHANNELS }?.let { kept?.cachedLive(it) }.orEmpty())
+    }
     var folderWatchingId by remember { mutableStateOf<String?>(null) }
     var folderWatching by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -86,7 +95,6 @@ fun rememberServerLibraryBrowser(
     var moreTick by remember { mutableIntStateOf(0) }
     val tickets = remember { intArrayOf(0) }
     val folderTickets = remember { intArrayOf(0) }
-    val style = screen.resolvedStyle()
 
     LaunchedEffect(refreshError) {
         val message = refreshError ?: return@LaunchedEffect
@@ -114,7 +122,11 @@ fun rememberServerLibraryBrowser(
         refreshing = false
         result.onSuccess { (libs, next) ->
             if (libs != null) libraries = libs
-            if (next != null) page = next
+            if (next != null) {
+                page = next
+                val id = screen.libraryId
+                if (id != null && screen.parentId == null && query.isBlank()) kept?.storePage(id, next)
+            }
         }.onFailure { failure ->
             val message = (failure as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR
             if (page.items.isEmpty() && libraries.isEmpty()) error = message else refreshError = message
@@ -155,7 +167,13 @@ fun rememberServerLibraryBrowser(
             return@LaunchedEffect
         }
         val id = screen.libraryId ?: return@LaunchedEffect
-        live = catchingLoad { client.liveChannels(id).items }.getOrElse { emptyList() }
+        val loaded = catchingLoad { client.liveChannels(id).items }.getOrNull()
+        if (loaded != null) {
+            live = loaded
+            kept?.storeLive(id, loaded)
+        } else if (kept?.cachedLive(id) == null) {
+            live = emptyList()
+        }
     }
 
     LaunchedEffect(moreTick) {

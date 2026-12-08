@@ -1,0 +1,152 @@
+package com.yarmiplaytv.ui.shared
+
+import com.yarmiplaytv.libraries.ServerLibrary
+import com.yarmiplaytv.libraries.ServerLibraryApi
+import com.yarmiplaytv.libraries.ServerLibraryClient
+import com.yarmiplaytv.libraries.ServerLibraryItem
+import com.yarmiplaytv.libraries.ServerLibraryPage
+import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.librariesFallbackTile
+import com.yarmiplaytv.libraries.serverLibrariesVisible
+import com.yarmiplaytv.libraries.serverLibraryStyle
+import com.yarmiplaytv.media.catchingLoad
+import com.yarmiplaytv.syncplay.RoomState
+import com.yarmiplaytv.syncplay.YarmiplaySession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The server's poster libraries for the whole app, not one screen: loaded as soon as the server advertises them and
+ * kept while the app runs. Coming back to the home screen shows them at once; a stale list is refreshed in the
+ * background without taking the cards off screen. Each library's first page (and its live channels) are kept too, so
+ * opening a library shows its posters at once while the screen refreshes them.
+ *
+ * Everything is keyed by the server: a different server (or protocol) starts empty. A dropped connection only hides
+ * the cards; the same server coming back shows them again before the refresh lands.
+ */
+class GhostLibraryStore(
+    private val scope: CoroutineScope,
+    roomView: StateFlow<RoomState>,
+    session: StateFlow<YarmiplaySession?>,
+    private val api: ServerLibraryApi = ServerLibraryClient({ session.value }),
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private data class Target(val visible: Boolean, val server: String?)
+
+    private data class Cache(val server: String, val libraries: List<ServerLibrary>?, val posters: List<GhostLibraryPoster>)
+
+    private val cache = MutableStateFlow<Cache?>(null)
+    private val target = MutableStateFlow(Target(false, null))
+    private val pages = ConcurrentHashMap<String, ServerLibraryPage>()
+    private val lives = ConcurrentHashMap<String, List<ServerLibraryItem>>()
+    private var job: Job? = null
+    private var loadedAt = 0L
+
+    /** What the home screen shows: the same values [rememberGhostLibraries] computed per screen before. */
+    val home: StateFlow<GhostLibraryHome> = combine(target, cache) { t, c -> homeFor(t, c) }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, homeFor(target.value, cache.value))
+
+    init {
+        scope.launch {
+            combine(roomView, session) { room, s ->
+                Target(serverLibrariesVisible(room), s?.let { "${it.baseUrl}#${it.protocol}" })
+            }.distinctUntilChanged().collect(::retarget)
+        }
+    }
+
+    /** Loads again when the list is older than [maxAgeMs] and no load is running. The cards stay meanwhile. */
+    fun refresh(maxAgeMs: Long = REFRESH_AFTER_MS) {
+        val t = target.value
+        val server = t.server ?: return
+        if (!t.visible || job?.isActive == true) return
+        if (cache.value?.server == server && now() - loadedAt < maxAgeMs) return
+        load(server)
+    }
+
+    /** The first page of [libraryId] (root, no search) last loaded from the current server. */
+    fun cachedPage(libraryId: String): ServerLibraryPage? = target.value.server?.let { pages[keyOf(it, libraryId)] }
+
+    /** The live channels of [libraryId] last loaded from the current server. */
+    fun cachedLive(libraryId: String): List<ServerLibraryItem>? = target.value.server?.let { lives[keyOf(it, libraryId)] }
+
+    /** A library screen loaded [libraryId]'s first page: the next visit starts from it. */
+    fun storePage(libraryId: String, page: ServerLibraryPage) {
+        target.value.server?.let { pages[keyOf(it, libraryId)] = page }
+    }
+
+    fun storeLive(libraryId: String, live: List<ServerLibraryItem>) {
+        target.value.server?.let { lives[keyOf(it, libraryId)] = live }
+    }
+
+    private fun retarget(next: Target) {
+        val previous = target.value
+        if (next.server != previous.server) {
+            job?.cancel()
+            job = null
+            pages.clear()
+            lives.clear()
+            cache.value = null
+            loadedAt = 0L
+        }
+        target.value = next
+        val server = next.server ?: return
+        // Visible again (or for the first time): show what's kept and refresh it behind the cards.
+        if (next.visible && (!previous.visible || next.server != previous.server)) load(server)
+    }
+
+    private fun load(server: String) {
+        job?.cancel()
+        job = scope.launch {
+            val loaded = catchingLoad { api.libraries() }.getOrNull() ?: return@launch
+            if (target.value.server != server) return@launch
+            val known = cache.value?.takeIf { it.server == server }?.posters.orEmpty().associate { it.library.id to it.imageUrl }
+            val styled = loaded.mapNotNull { library ->
+                serverLibraryStyle(library).takeIf { it != ServerLibraryStyle.LIST }?.let { library to it }
+            }
+            // The cards first, with the images already known: each library's first page fills the rest in parallel.
+            cache.value = Cache(server, loaded, styled.map { (library, style) -> GhostLibraryPoster(library, style, known[library.id]) })
+            loadedAt = now()
+            val posters = coroutineScope {
+                styled.map { (library, style) ->
+                    async {
+                        if (style == ServerLibraryStyle.CHANNELS) {
+                            launch {
+                                catchingLoad { api.liveChannels(library.id).items }.getOrNull()
+                                    ?.let { if (target.value.server == server) lives[keyOf(server, library.id)] = it }
+                            }
+                        }
+                        val page = catchingLoad { api.items(library.id, null, null, null) }.getOrNull()
+                        if (page != null && target.value.server == server) pages[keyOf(server, library.id)] = page
+                        GhostLibraryPoster(library, style, page?.items?.firstNotNullOfOrNull { it.imageUrl } ?: known[library.id])
+                    }
+                }.awaitAll()
+            }
+            if (target.value.server == server) cache.value = Cache(server, loaded, posters)
+        }
+    }
+
+    private companion object {
+        /** Coming back home after this long reloads the list behind the cards. */
+        const val REFRESH_AFTER_MS = 30_000L
+
+        fun keyOf(server: String, libraryId: String) = "$server|$libraryId"
+
+        fun homeFor(t: Target, c: Cache?): GhostLibraryHome {
+            if (!t.visible) return GhostLibraryHome(emptyList(), librariesFallbackTile(false, emptyList()))
+            val kept = c?.takeIf { it.server == t.server }
+            return GhostLibraryHome(kept?.posters.orEmpty(), librariesFallbackTile(true, kept?.libraries))
+        }
+    }
+}

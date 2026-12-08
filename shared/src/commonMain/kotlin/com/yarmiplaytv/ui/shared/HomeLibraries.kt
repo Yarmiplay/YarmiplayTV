@@ -3,22 +3,13 @@ package com.yarmiplaytv.ui.shared
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.libraries.ServerLibrary
-import com.yarmiplaytv.libraries.ServerLibraryClient
 import com.yarmiplaytv.libraries.ServerLibraryStyle
-import com.yarmiplaytv.libraries.librariesFallbackTile
-import com.yarmiplaytv.libraries.serverLibrariesVisible
-import com.yarmiplaytv.libraries.serverLibraryStyle
 import com.yarmiplaytv.media.CompositeMediaSource
-import com.yarmiplaytv.media.LoadEpoch
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaSource
-import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 
@@ -36,47 +27,16 @@ data class GhostLibraryHome(
 )
 
 /**
- * Loads poster libraries once the server has advertised them. A library that is not in that list has no card.
- * Until the list arrives, or when it has other libraries too, [GhostLibraryHome.showTile] keeps the plain Libraries tile.
+ * The poster libraries for the home row, from the app-wide [GhostLibraryStore]: shown at once from what is kept, and
+ * refreshed behind the cards when the list is old. Until the list arrives, or when it has other libraries too,
+ * [GhostLibraryHome.showTile] keeps the plain Libraries tile.
  */
 @Composable
 fun rememberGhostLibraries(container: AppContainer): GhostLibraryHome {
-    val room by container.sync.roomView.collectAsStateWithLifecycle()
-    val session by container.sync.session.collectAsStateWithLifecycle()
-    val visible = serverLibrariesVisible(room)
-    val loads = remember { LoadEpoch() }
-    var libraries by remember { mutableStateOf<List<ServerLibrary>?>(null) }
-    var posters by remember { mutableStateOf<List<GhostLibraryPoster>>(emptyList()) }
-    LaunchedEffect(visible, session?.baseUrl, session?.protocol) {
-        val ticket = loads.open()
-        if (!visible) {
-            if (loads.isCurrent(ticket)) {
-                libraries = emptyList()
-                posters = emptyList()
-            }
-            return@LaunchedEffect
-        }
-        if (loads.isCurrent(ticket)) {
-            libraries = null
-            posters = emptyList()
-        }
-        val client = ServerLibraryClient({ container.sync.session.value })
-        val loaded = catchingLoad { client.libraries() }.getOrNull()
-        if (!loads.isCurrent(ticket)) return@LaunchedEffect
-        libraries = loaded
-        if (loaded == null) return@LaunchedEffect
-        val next = loaded.mapNotNull { library ->
-            val style = serverLibraryStyle(library)
-            if (style == ServerLibraryStyle.LIST) return@mapNotNull null
-            val image = catchingLoad {
-                client.items(library.id, null, null, null).items.firstNotNullOfOrNull { it.imageUrl }
-            }.getOrNull()
-            GhostLibraryPoster(library, style, image)
-        }
-        if (!loads.isCurrent(ticket)) return@LaunchedEffect
-        posters = next
-    }
-    return GhostLibraryHome(posters, librariesFallbackTile(visible, if (visible) libraries else emptyList()))
+    val store = container.ghostLibraries
+    val home by store.home.collectAsStateWithLifecycle()
+    LaunchedEffect(store) { store.refresh() }
+    return home
 }
 
 enum class HomeLibraryIcon { FOLDER, TV, MOVIE, ANIME, CHANNEL }
