@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,10 +43,14 @@ fun LabeledIconButton(
     onVideo: Boolean = false,
     /** A short name for the label when [label] (the screen reader's) is longer than fits. */
     shortLabel: String = label,
+    /** Drawn in place of [icon], e.g. a progress ring. */
+    iconContent: (@Composable () -> Unit)? = null,
 ) {
     if (!LocalIconLabels.current) {
         // A full 48dp target, like the labelled button's minimum.
-        IconButton(onClick, modifier.size(48.dp), enabled = enabled) { Icon(icon, contentDescription = label, tint = tint) }
+        IconButton(onClick, modifier.size(48.dp), enabled = enabled) {
+            iconContent?.invoke() ?: Icon(icon, contentDescription = label, tint = tint)
+        }
         return
     }
     Surface(
@@ -61,7 +66,9 @@ fun LabeledIconButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                iconContent?.invoke() ?: Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+            }
             Text(
                 shortLabel,
                 color = tint,

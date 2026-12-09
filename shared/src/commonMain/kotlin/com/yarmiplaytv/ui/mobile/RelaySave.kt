@@ -7,7 +7,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -37,21 +36,28 @@ fun rememberRelaySave(container: AppContainer): RelaySaveAction? {
 }
 
 @Composable
-internal fun RelaySaveButton(action: RelaySaveAction, onInteract: () -> Unit, tint: Color = Color.White) {
-    IconButton({ action.onClick(); onInteract() }, Modifier.testTag("relay_save")) {
-        if (action.saving) {
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { action.fraction },
-                    modifier = Modifier.size(28.dp),
-                    color = AppColors.Accent,
-                    strokeWidth = 2.5.dp,
-                    trackColor = tint.copy(alpha = 0.2f),
-                )
-                Icon(Icons.Filled.Close, contentDescription = action.label, tint = tint, modifier = Modifier.size(16.dp))
+internal fun RelaySaveButton(action: RelaySaveAction, onInteract: () -> Unit, tint: Color = Color.White, onVideo: Boolean = false) {
+    LabeledIconButton(
+        Icons.Filled.Download,
+        action.label,
+        { action.onClick(); onInteract() },
+        Modifier.testTag("relay_save"),
+        tint = tint,
+        onVideo = onVideo,
+        shortLabel = if (action.saving) "Stop" else "Save",
+        iconContent = if (!action.saving) null else {
+            {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { action.fraction },
+                        modifier = Modifier.size(28.dp),
+                        color = AppColors.Accent,
+                        strokeWidth = 2.5.dp,
+                        trackColor = tint.copy(alpha = 0.2f),
+                    )
+                    Icon(Icons.Filled.Close, contentDescription = action.label, tint = tint, modifier = Modifier.size(16.dp))
+                }
             }
-        } else {
-            Icon(Icons.Filled.Download, contentDescription = action.label, tint = tint)
-        }
-    }
+        },
+    )
 }

@@ -154,7 +154,7 @@ private enum class PlayerSheet(val label: String, val icon: ImageVector, val sho
     AUDIO("Audio", Icons.Filled.Audiotrack),
     SUBTITLES("Subtitles", Icons.Filled.Subtitles),
     VIDEO("Video", Icons.Filled.Tune),
-    MAL("MyAnimeList", Icons.Filled.Bookmarks),
+    MAL("Anime list", Icons.Filled.Bookmarks, "List"),
 }
 
 /**
@@ -926,7 +926,7 @@ private fun BottomControls(
                 onVideo = true,
             )
             Spacer(Modifier.weight(1f))
-            rememberRelaySave(container)?.let { RelaySaveButton(it, onInteract) }
+            rememberRelaySave(container)?.let { RelaySaveButton(it, onInteract, onVideo = true) }
             container.screenshots?.takeIf { state.fileLoaded }?.let { screenshots ->
                 LabeledIconButton(Icons.Filled.PhotoCamera, "Screenshot", { screenshots.take(); onInteract() }, Modifier.testTag("screenshot"), tint = Color.White, onVideo = true)
             }

@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.6" date="2026-12-09">
+      <description>
+        <p>Player buttons: the anime list button is now "List" instead of a cut-off "MyAnimeList", the room panel's "MAL" tab is "List", and the save button has a "Save" label ("Stop" while saving).</p>
+      </description>
+    </release>
     <release version="3.6.5" date="2026-12-08">
       <description>
         <p>Server libraries on the home screen show at once and stay loaded: they load as soon as the server offers them, and opening a library shows its posters straight away while they refresh.</p>

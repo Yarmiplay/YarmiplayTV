@@ -164,7 +164,7 @@ internal enum class PanelKind(val label: String, val icon: ImageVector, val shor
     AUDIO("Audio", Icons.Filled.Audiotrack),
     SUBTITLES("Subtitles", Icons.Filled.Subtitles),
     VIDEO("Video", Icons.Filled.Tune),
-    MAL("MyAnimeList", Icons.Filled.Bookmarks),
+    MAL("Anime list", Icons.Filled.Bookmarks, "List"),
 }
 
 internal sealed interface Overlay {
