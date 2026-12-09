@@ -378,6 +378,8 @@ data class AppSettings(
     val theme: String = "dark",
     /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. */
     val iconLabels: Boolean = true,
+    /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
+    val compactPlaylist: Boolean = true,
     /** The user agreed to the community rules, asked once before the first room join. */
     val acceptedRoomRules: Boolean = false,
     /** The name YarmiplayServerTV hosts see when approving this device; empty uses the platform's. */
@@ -539,6 +541,7 @@ class SettingsStore(
         val voiceTvRemoteKeyLabel = stringPreferencesKey("voice_tv_remote_key_label")
         val theme = stringPreferencesKey("app_theme")
         val iconLabels = booleanPreferencesKey("icon_labels")
+        val compactPlaylist = booleanPreferencesKey("compact_playlist")
         val acceptedRoomRules = booleanPreferencesKey("room_rules_accepted")
         /** Followed by "host:port/room"; the value is the playlist, one entry per line. */
         const val ROOM_PLAYLIST_PREFIX = "room_playlist:"
@@ -769,6 +772,7 @@ class SettingsStore(
             voiceTvRemoteKeyLabel = p[Keys.voiceTvRemoteKeyLabel] ?: "",
             theme = p[Keys.theme] ?: defaults.theme,
             iconLabels = p[Keys.iconLabels] ?: true,
+            compactPlaylist = p[Keys.compactPlaylist] ?: true,
             acceptedRoomRules = p[Keys.acceptedRoomRules] ?: false,
             deviceName = p[Keys.deviceName] ?: "",
             addSharedServers = p[Keys.addSharedServers] ?: true,
@@ -1157,6 +1161,8 @@ class SettingsStore(
     suspend fun saveTheme(key: String) = dataStore.edit { it[Keys.theme] = key }
 
     suspend fun saveIconLabels(on: Boolean) = dataStore.edit { it[Keys.iconLabels] = on }
+
+    suspend fun saveCompactPlaylist(on: Boolean) = dataStore.edit { it[Keys.compactPlaylist] = on }
 
     suspend fun saveAcceptedRoomRules(accepted: Boolean) = dataStore.edit { it[Keys.acceptedRoomRules] = accepted }
 

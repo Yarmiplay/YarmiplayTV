@@ -23,6 +23,10 @@ fun appIconLabels(container: AppContainer): Boolean {
 const val ICON_LABELS_TITLE = "Labels under icons"
 const val ICON_LABELS_NOTE = "A short name under the player's buttons, the menu tabs and the playlist tools. Off shows only the icons."
 
+/** The switch for the shared playlist's compact rows. */
+const val COMPACT_PLAYLIST_TITLE = "Compact playlist"
+const val COMPACT_PLAYLIST_NOTE = "Each shared playlist entry on one short line, so more fit. Off shows the whole name (and the thumbnail on a computer)."
+
 /** The switch for the codec line under the seek bar. */
 const val PLAYBACK_DETAILS_TITLE = "Show playback details"
 const val PLAYBACK_DETAILS_NOTE = "Under the seek bar: the video's codec, height and hardware or software decoding"

@@ -142,6 +142,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val ROW_MIN = 56.dp
+private val COMPACT_ROW_MIN = 30.dp
 private val THUMB_W = 80.dp
 private val THUMB_H = 45.dp
 /** Below this width two "Save playlist"/"Load playlist" labels don't fit side by side, so the buttons show icons only. */
@@ -580,6 +581,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                         available = if (availabilityKnown) available.getOrElse(index) { true } else true,
                         sizeWarning = room.sizeWarning(file),
                         meta = meta,
+                        compact = settings.compactPlaylist,
                         modifier = Modifier
                             .zIndexSafe(dragging)
                             .graphicsLayer {
@@ -869,6 +871,7 @@ private fun PlaylistRow(
     available: Boolean,
     sizeWarning: String?,
     meta: PlaylistRowMeta,
+    compact: Boolean,
     modifier: Modifier,
 ) {
     val accent = AppColors.Accent
@@ -885,7 +888,7 @@ private fun PlaylistRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = ROW_MIN)
+            .heightIn(min = if (compact) COMPACT_ROW_MIN else ROW_MIN)
             .padding(horizontal = 4.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(8.dp))
             .hoverable(hover)
@@ -896,11 +899,35 @@ private fun PlaylistRow(
                     drawRect(accent, topLeft = Offset.Zero, size = Size(3.dp.toPx(), size.height))
                 }
             }
-            .padding(start = 8.dp, end = 10.dp, top = 7.dp, bottom = 7.dp)
+            .padding(start = 8.dp, end = 10.dp, top = if (compact) 3.dp else 7.dp, bottom = if (compact) 3.dp else 7.dp)
             .testTag("playlist_row_$index"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
     ) {
+        if (compact) {
+            // One line: the number (or the play mark), the name, then the same chips as the full row.
+            Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterStart) {
+                if (current) {
+                    Icon(Icons.Filled.PlayArrow, "Playing", tint = accent, modifier = Modifier.size(16.dp).testTag("playlist_now_$index"))
+                } else {
+                    Text("${index + 1}", color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+            StableTooltip(tooltip = { Tooltip(file) }, modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                    fontStyle = if (available) FontStyle.Normal else FontStyle.Italic,
+                    color = if (available) AppColors.Text else AppColors.TextDim,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().testTag("playlist_title_$index"),
+                )
+            }
+            PlaylistRowChips(index, available, sizeWarning, meta)
+            return@Row
+        }
         Box(
             Modifier.size(THUMB_W, THUMB_H).clip(RoundedCornerShape(5.dp)).background(AppColors.SurfaceHigh),
             contentAlignment = Alignment.Center,
@@ -962,42 +989,49 @@ private fun PlaylistRow(
                         )
                     }
                 }
-                val source = playlistSourceLabel(meta.source)
-                if (source.isNotEmpty()) {
-                    StableTooltip(tooltip = { Tooltip(playlistSourceHint(meta.source)) }) {
-                        Text(
-                            source,
-                            color = accent,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(accent.copy(alpha = 0.12f))
-                                .padding(horizontal = 7.dp, vertical = 3.dp)
-                                .testTag("playlist_source_$index"),
-                        )
-                    }
-                }
-                formatPlaylistDuration(meta.durationSeconds)?.let { dur ->
-                    Text(
-                        dur,
-                        color = AppColors.TextDim,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        modifier = Modifier.testTag("playlist_duration_$index"),
-                    )
-                }
-                if (sizeWarning != null) {
-                    StableTooltip(tooltip = { Tooltip(sizeWarning) }) {
-                        Icon(Icons.Filled.Warning, sizeWarning, tint = AppColors.NotReady, modifier = Modifier.size(18.dp).testTag("playlist_size_warning_$index"))
-                    }
-                }
-                if (!available) {
-                    StableTooltip(tooltip = { Tooltip("Not in your media folders; looked up on media servers when picked") }) {
-                        Icon(Icons.Filled.SearchOff, "Not found here", tint = AppColors.TextDim, modifier = Modifier.size(18.dp))
-                    }
-                }
+                PlaylistRowChips(index, available, sizeWarning, meta)
             }
+        }
+    }
+}
+
+/** What follows an entry's name: where it plays from, its length, and why it may not play the same here. */
+@Composable
+private fun PlaylistRowChips(index: Int, available: Boolean, sizeWarning: String?, meta: PlaylistRowMeta) {
+    val accent = AppColors.Accent
+    val source = playlistSourceLabel(meta.source)
+    if (source.isNotEmpty()) {
+        StableTooltip(tooltip = { Tooltip(playlistSourceHint(meta.source)) }) {
+            Text(
+                source,
+                color = accent,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .testTag("playlist_source_$index"),
+            )
+        }
+    }
+    formatPlaylistDuration(meta.durationSeconds)?.let { dur ->
+        Text(
+            dur,
+            color = AppColors.TextDim,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            modifier = Modifier.testTag("playlist_duration_$index"),
+        )
+    }
+    if (sizeWarning != null) {
+        StableTooltip(tooltip = { Tooltip(sizeWarning) }) {
+            Icon(Icons.Filled.Warning, sizeWarning, tint = AppColors.NotReady, modifier = Modifier.size(18.dp).testTag("playlist_size_warning_$index"))
+        }
+    }
+    if (!available) {
+        StableTooltip(tooltip = { Tooltip("Not in your media folders; looked up on media servers when picked") }) {
+            Icon(Icons.Filled.SearchOff, "Not found here", tint = AppColors.TextDim, modifier = Modifier.size(18.dp))
         }
     }
 }

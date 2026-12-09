@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.7" date="2026-12-09">
+      <description>
+        <p>Compact playlist: each shared playlist entry on one line, on to start with (Settings &gt; Appearance). Syncplay-style windows give the shared playlist the whole right side, with the people above the chat on the left. On a TV, the wait for a channel to start reads in the theme's colours instead of black.</p>
+      </description>
+    </release>
     <release version="3.6.6" date="2026-12-09">
       <description>
         <p>Player buttons: the anime list button is now "List" instead of a cut-off "MyAnimeList", the room panel's "MAL" tab is "List", and the save button has a "Save" label ("Stop" while saving).</p>

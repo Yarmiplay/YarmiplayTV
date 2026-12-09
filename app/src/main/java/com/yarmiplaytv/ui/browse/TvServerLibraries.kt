@@ -79,6 +79,7 @@ import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
 import com.yarmiplaytv.libraries.nextQueueEpisode
 import com.yarmiplaytv.syncplay.ConnectionStatus
+import com.yarmiplaytv.ui.SharedScreen
 import com.yarmiplaytv.ui.components.ActionButton
 import com.yarmiplaytv.ui.components.EmptyState
 import com.yarmiplaytv.ui.components.PosterCard
@@ -513,7 +514,8 @@ private fun ServerLibraryActionsDialog(
                     if (note != null) Text(note, color = AppColors.Ready)
                     if (error != null) Text(error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
                     if (busy) {
-                        LibraryWait(progress)
+                        // Phone Material, whose text colour TV Material's theme doesn't set: black on a dark card without this.
+                        SharedScreen { LibraryWait(progress) }
                     } else {
                         actions.forEachIndexed { index, action ->
                             val focus = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier

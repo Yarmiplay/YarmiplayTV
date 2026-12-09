@@ -130,7 +130,7 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
  * Material's theme doesn't set, so they come from the palette here.
  */
 @Composable
-private fun SharedScreen(content: @Composable () -> Unit) {
+internal fun SharedScreen(content: @Composable () -> Unit) {
     MobileTheme {
         CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides AppColors.Text, content = content)
     }

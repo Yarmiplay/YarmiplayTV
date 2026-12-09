@@ -103,6 +103,8 @@ import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.AppTheme
 import com.yarmiplaytv.ui.theme.Palette
 import com.yarmiplaytv.ui.theme.THEME_NOTE
+import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_NOTE
+import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_TITLE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
 import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
@@ -818,6 +820,12 @@ private fun AppearanceSettings(container: AppContainer) {
         settings.iconLabels,
         Modifier.padding(top = 8.dp).testTag("toggle_icon_labels"),
     ) { on -> container.scope.launch { container.settingsStore.saveIconLabels(on) } }
+    SettingsToggle(
+        COMPACT_PLAYLIST_TITLE,
+        COMPACT_PLAYLIST_NOTE,
+        settings.compactPlaylist,
+        Modifier.padding(top = 8.dp).testTag("toggle_compact_playlist"),
+    ) { on -> container.scope.launch { container.settingsStore.saveCompactPlaylist(on) } }
     if (container.deviceKind == DeviceKind.DESKTOP) {
         SettingsToggle(
             CLASSIC_MODE_TITLE,

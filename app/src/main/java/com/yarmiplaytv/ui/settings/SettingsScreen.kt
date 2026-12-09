@@ -95,6 +95,8 @@ import com.yarmiplaytv.ui.shared.updateStateLine
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.AppTheme
 import com.yarmiplaytv.ui.theme.THEME_NOTE
+import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_NOTE
+import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_TITLE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
 import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
@@ -566,6 +568,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                         }
                         Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
                         ToggleRow(ICON_LABELS_TITLE, settings.iconLabels, { container.scope.launch { container.settingsStore.saveIconLabels(!settings.iconLabels) } }, Modifier.testTag("toggle_icon_labels"), subtitle = ICON_LABELS_NOTE)
+                        ToggleRow(COMPACT_PLAYLIST_TITLE, settings.compactPlaylist, { container.scope.launch { container.settingsStore.saveCompactPlaylist(!settings.compactPlaylist) } }, Modifier.testTag("toggle_compact_playlist"), subtitle = COMPACT_PLAYLIST_NOTE)
                         PlayerScaleSetting(pb, ::savePlayback)
                     }
                     TvSettingsCategory.UPDATES -> UpdatesSection(container) { qr = it }

@@ -429,22 +429,25 @@ private fun RoomDetailsDialog(container: AppContainer, onDismiss: () -> Unit) {
 
 // ---- The room ----
 
-/** The joined room: chat on the left; who's playing what, the shared playlist and the room's controls on the right. */
+/**
+ * The joined room: on the left, who's playing what over the chat, with the room's controls at the bottom;
+ * the shared playlist takes the whole right side.
+ */
 @Composable
 private fun ClassicRoom(container: AppContainer) {
     Row(Modifier.fillMaxSize().padding(12.dp).testTag("classic_room"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ClassicPanel("Chat", Modifier.weight(0.85f).fillMaxHeight()) {
-            DesktopChat(container, Modifier.weight(1f))
-        }
-        Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ClassicPanel("Who's playing what", Modifier.fillMaxWidth().weight(0.9f), actions = { VoiceControls(container) }) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ClassicPanel("Who's playing what", Modifier.fillMaxWidth().weight(0.8f), actions = { VoiceControls(container) }) {
                 PeopleTable(container, Modifier.weight(1f))
             }
-            ClassicPanel("Shared playlist", Modifier.fillMaxWidth().weight(1.1f)) {
-                DesktopPlaylist(container, Modifier.weight(1f))
+            ClassicPanel("Chat", Modifier.fillMaxWidth().weight(1.2f)) {
+                DesktopChat(container, Modifier.weight(1f))
             }
             RoomBar(container)
             ReadyToWatch(container)
+        }
+        ClassicPanel("Shared playlist", Modifier.weight(1f).fillMaxHeight()) {
+            DesktopPlaylist(container, Modifier.weight(1f))
         }
     }
 }

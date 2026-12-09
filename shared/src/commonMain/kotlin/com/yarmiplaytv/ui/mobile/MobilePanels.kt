@@ -61,6 +61,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -376,6 +377,7 @@ fun PlaylistContent(container: AppContainer, onBrowse: () -> Unit, modifier: Mod
             return@Column
         }
         val state = rememberLazyListState(initialFirstVisibleItemIndex = (room.playlistIndex ?: 0).coerceIn(0, room.playlist.lastIndex))
+        val compact = container.settings.collectAsStateWithLifecycle().value.compactPlaylist
         LazyColumn(state = state, modifier = Modifier.heightIn(max = maxHeight)) {
             itemsIndexed(room.playlist) { index, file ->
                 val current = index == room.playlistIndex
@@ -388,11 +390,12 @@ fun PlaylistContent(container: AppContainer, onBrowse: () -> Unit, modifier: Mod
                 ) {
                     if (current) Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.width(28.dp))
                     else Text("${index + 1}.", color = AppColors.TextDim, modifier = Modifier.width(28.dp))
-                    Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                    Column(Modifier.weight(1f).padding(vertical = if (compact) 4.dp else 12.dp)) {
                         Text(
-                            file,
+                            if (compact) Filenames.baseName(file) else file,
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                            maxLines = 2,
+                            style = if (compact) MaterialTheme.typography.bodyMedium else LocalTextStyle.current,
+                            maxLines = if (compact) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         room.sizeWarning(file)?.let { warning ->

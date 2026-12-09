@@ -186,7 +186,8 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
         }
         val focusIndex = (room.playlistIndex ?: 0).coerceIn(0, room.playlist.lastIndex)
         val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusIndex)
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val compact = container.settings.collectAsStateWithLifecycle().value.compactPlaylist
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
             itemsIndexed(room.playlist) { index, file ->
                 val current = index == room.playlistIndex
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,16 +197,25 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
                         container = if (current) AppColors.Accent.copy(alpha = 0.2f) else AppColors.SurfaceHigh,
                         focusedScale = 1.02f,
                     ) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (current) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = AppColors.Accent)
                                 Spacer(Modifier.width(8.dp))
                             } else {
                                 Text("${index + 1}.", color = AppColors.TextDim, modifier = Modifier.width(32.dp))
                             }
-                            // The whole name, on as many lines as it takes.
+                            // Compact: the file's name on one line. Otherwise the whole name, on as many lines as it takes.
                             Column(Modifier.weight(1f)) {
-                                Text(file, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+                                if (compact) {
+                                    Text(
+                                        Filenames.baseName(file),
+                                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    Text(file, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+                                }
                                 room.sizeWarning(file)?.let { SizeWarning(it) }
                             }
                         }

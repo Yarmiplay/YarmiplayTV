@@ -152,10 +152,10 @@ Syncplay with mpv, in its own colours:
   server password if there is one, your name and the room, plus **Auto-join** (join that room as soon as the app
   starts, skipping this screen) and a video to play once you've joined. **Show more settings** puts the settings
   categories beside it; **Enable shared playlists** is at the bottom.
-- In a room, the window has the chat on the left and, on the right, who's playing what (each person's ready
-  state, file size, length and file name; right-click someone to block them, mute their voice or, as an operator,
-  mark them ready), the shared playlist, switching rooms, and **I'm ready to watch!** across the bottom. Dropping
-  videos on this window adds them to the playlist.
+- In a room, the left side has who's playing what (each person's ready state, file size, length and file name;
+  right-click someone to block them, mute their voice or, as an operator, mark them ready) above the chat, with
+  switching rooms and **I'm ready to watch!** at the bottom. The shared playlist takes the whole right side.
+  Dropping videos on this window adds them to the playlist.
 - The join screen's room list keeps your saved and recent rooms: the star saves or renames one, the cross forgets
   it. **Create managed room** is beside **Join room**.
 - The player opens in a window of its own, without the room, chat and playlist buttons (they're in the room
@@ -463,7 +463,9 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   (light or dark as your device is set, changing with it). Everything takes the new colours at once, the player's panels and
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
   black, so it reads on a bright picture too. On Windows the window's title bar follows; on a Mac it does after
-  restarting the app. On a computer, **Syncplay-style windows** is here too (see below).
+  restarting the app. **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
+  so more fit; off shows the whole name, and the thumbnail on a computer. On a computer, **Syncplay-style windows**
+  is here too (see below).
 - **Updates:** checking for and installing new versions.
 - **About:** the version, what's new, this manual, the website, privacy, the community rules, the source code,
   reporting a problem, and open-source licenses. On a TV, these links show a QR code to open on your phone.
