@@ -145,17 +145,20 @@ entry has loaded; Settings > Syncing changes when you're ready and what happens 
 
 ### Syncplay-style windows (computers)
 
-If you're used to Syncplay, turn on **Settings > Appearance > Syncplay-style windows**. The app then works like
-Syncplay with mpv, in its own colours:
+If you're used to Syncplay, pick **Syncplay style** or **Playlist column** in **Settings > Appearance > Window
+layout** (**One window** is the default). The app then works like Syncplay with mpv, in its own colours:
 
 - It starts on a **Join a room** screen: the server address (`syncplay.pl:8999`, or pick one from its list), a
   server password if there is one, your name and the room, plus **Auto-join** (join that room as soon as the app
   starts, skipping this screen) and a video to play once you've joined. **Show more settings** puts the settings
   categories beside it; **Enable shared playlists** is at the bottom.
-- In a room, the left side has who's playing what (each person's ready state, file size, length and file name;
-  right-click someone to block them, mute their voice or, as an operator, mark them ready) above the chat, with
-  switching rooms and **I'm ready to watch!** at the bottom. The shared playlist takes the whole right side.
-  Dropping videos on this window adds them to the playlist.
+- In a room, the window shows the chat, who's playing what (each person's ready state, file size, length and file
+  name; right-click someone to block them, mute their voice or, as an operator, mark them ready), the shared
+  playlist, switching rooms, and **I'm ready to watch!**. **Syncplay style** has the chat on the left and the
+  people above the playlist on the right. **Playlist column** has the people above the chat on the left and the
+  playlist down the whole right side; **View > Playlist column** switches between the two. Drag the gaps between
+  panels to resize them (double-click a gap to put it back); the sizes are kept for each layout. Dropping videos
+  on this window adds them to the playlist.
 - The join screen's room list keeps your saved and recent rooms: the star saves or renames one, the cross forgets
   it. **Create managed room** is beside **Join room**.
 - The player opens in a window of its own, without the room, chat and playlist buttons (they're in the room
@@ -178,8 +181,10 @@ takes. When someone selects an entry, every viewer's app finds that file by its 
 
 While one entry plays, the next one is already looked up, so moving on starts at once. **Queue next episode**
 and **Queue rest of season** (available from any episode's action sheet or the shared playlist panel while
-watching an episode) append either the next unqueued episode or all remaining episodes of that season in a single
-undoable edit. Under **Settings > Media**, **Pre-download playlist**
+watching an episode; on a computer the playlist's **Next episode** and **Rest of season** buttons) append either
+the next unqueued episode or all remaining episodes of that season in a single undoable edit. They work for an
+episode from a Jellyfin or Plex server, your media folders, or the room server's own libraries; for the last, the
+server adds the episodes, as **Add to room playlist** does there. Under **Settings > Media**, **Pre-download playlist**
 (on by default for Wi-Fi / Ethernet, off by default for mobile data) quietly downloads upcoming playlist entries
 in the background into a temporary cache while always pausing whenever the currently playing video is loading,
 seeking, buffering, or downloading. The player's previous
@@ -464,8 +469,8 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
   black, so it reads on a bright picture too. On Windows the window's title bar follows; on a Mac it does after
   restarting the app. **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
-  so more fit; off shows the whole name, and the thumbnail on a computer. On a computer, **Syncplay-style windows**
-  is here too (see below).
+  so more fit; off shows the whole name, and the thumbnail on a computer. On a computer, **Window layout**
+  is here too (see Syncplay-style windows).
 - **Updates:** checking for and installing new versions.
 - **About:** the version, what's new, this manual, the website, privacy, the community rules, the source code,
   reporting a problem, and open-source licenses. On a TV, these links show a QR code to open on your phone.

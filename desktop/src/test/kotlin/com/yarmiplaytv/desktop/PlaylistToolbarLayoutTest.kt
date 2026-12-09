@@ -158,7 +158,7 @@ class PlaylistToolbarLayoutTest {
         if (save.bottom - save.top != load.bottom - load.top || save.right - save.left != load.right - load.left) {
             problems += "$width dp: Save and Load differ in size"
         }
-        for (label in listOf("Save playlist", "Load playlist")) {
+        for (label in listOf("Save", "Load", "Next episode", "Rest of season")) {
             val nodes = onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes()
             for (node in nodes) {
                 val layout = mutableListOf<TextLayoutResult>()

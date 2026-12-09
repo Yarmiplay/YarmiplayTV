@@ -291,6 +291,14 @@ data class AppSettings(
      */
     val classicCloseTogether: Boolean = true,
     /**
+     * Desktop only, with [classicMode]: the room window's layout. On (default), Playlist column: who's playing what
+     * above the chat on the left, the shared playlist down the whole right side. Off, Syncplay style: the chat on the
+     * left, who's playing what above the playlist on the right.
+     */
+    val classicPlaylistColumn: Boolean = true,
+    /** Desktop only: where the room window's panel dividers were dragged to, per layout (see ClassicSplits). */
+    val classicSplits: String = "",
+    /**
      * Client-side "Enable voice" master switch (default on). Off fully disables room voice:
      * no join, capture, remote audio, sounds, or voice UI. Preference key `voice_chat` unchanged.
      */
@@ -516,6 +524,8 @@ class SettingsStore(
         val chatOnVideo = booleanPreferencesKey("chat_on_video")
         val classicMode = booleanPreferencesKey("classic_mode")
         val classicCloseTogether = booleanPreferencesKey("classic_close_together")
+        val classicPlaylistColumn = booleanPreferencesKey("classic_playlist_column")
+        val classicSplits = stringPreferencesKey("classic_splits")
         val windowsRenderer = stringPreferencesKey("windows_renderer")
         val voiceChat = booleanPreferencesKey("voice_chat")
         val voiceAutoJoin = booleanPreferencesKey("voice_auto_join")
@@ -719,6 +729,8 @@ class SettingsStore(
             chatOnVideo = p[Keys.chatOnVideo] ?: false,
             classicMode = p[Keys.classicMode] ?: false,
             classicCloseTogether = p[Keys.classicCloseTogether] ?: true,
+            classicPlaylistColumn = p[Keys.classicPlaylistColumn] ?: true,
+            classicSplits = p[Keys.classicSplits] ?: "",
             voiceChat = p[Keys.voiceChat] ?: true,
             voiceAutoJoin = p[Keys.voiceAutoJoin] ?: true,
             voiceWaitToJoinEmptyRoom = p[Keys.voiceWaitToJoinEmptyRoom] ?: true,
@@ -1084,6 +1096,16 @@ class SettingsStore(
     suspend fun saveClassicMode(on: Boolean) = dataStore.edit { it[Keys.classicMode] = on }
 
     suspend fun saveClassicCloseTogether(on: Boolean) = dataStore.edit { it[Keys.classicCloseTogether] = on }
+
+    /** The desktop window layout: one window, or Syncplay-style windows with or without the playlist column. */
+    suspend fun saveWindowLayout(classic: Boolean, playlistColumn: Boolean) = dataStore.edit {
+        it[Keys.classicMode] = classic
+        it[Keys.classicPlaylistColumn] = playlistColumn
+    }
+
+    suspend fun saveClassicPlaylistColumn(on: Boolean) = dataStore.edit { it[Keys.classicPlaylistColumn] = on }
+
+    suspend fun saveClassicSplits(splits: String) = dataStore.edit { it[Keys.classicSplits] = splits }
 
     suspend fun saveWindowsRenderer(mode: WindowsRenderer) = dataStore.edit { it[Keys.windowsRenderer] = mode.key }
 

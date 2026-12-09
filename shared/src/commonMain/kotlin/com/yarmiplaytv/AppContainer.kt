@@ -301,6 +301,13 @@ class AppContainer(
     val roomAutoSkip = RoomAutoSkip(scope, sync, roomHistory, settingsStore, settings)
     /** The server's poster libraries, loaded once the server offers them and kept for every home screen visit. */
     val ghostLibraries = com.yarmiplaytv.ui.shared.GhostLibraryStore(scope, sync.roomView, sync.session)
+    /** Where ghost-library videos came from, so the playlist can queue the episodes after one. */
+    val serverLibraryEpisodes = com.yarmiplaytv.libraries.ServerLibraryClient({ sync.session.value }).let { client ->
+        com.yarmiplaytv.libraries.ServerLibraryEpisodes(client).also { episodes ->
+            playlist.serverEpisodes = episodes
+            playlist.serverLibraryActions = com.yarmiplaytv.libraries.ServerLibraryActions(client)
+        }
+    }
     /** The episodes of a MyAnimeList entry that the library has, for the MyAnimeList screen's Play buttons. */
     val malEpisodes = MalEpisodes(mal, mediaSource, local.files)
     private val skipDetector: SkipDetector? = audioDecoder?.let { decoder ->

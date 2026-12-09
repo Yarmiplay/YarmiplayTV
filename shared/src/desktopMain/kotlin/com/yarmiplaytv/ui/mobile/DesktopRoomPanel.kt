@@ -683,10 +683,11 @@ internal fun Tooltip(text: String) {
 }
 
 @Composable
-internal fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+internal fun CheckItem(label: String, checked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,
+        modifier = modifier,
         leadingIcon = { if (checked) Icon(Icons.Filled.Check, null) else Spacer(Modifier.size(24.dp)) },
     )
 }

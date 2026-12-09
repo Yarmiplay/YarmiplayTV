@@ -15,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -29,6 +32,7 @@ import com.yarmiplaytv.local.FileLocalLibrary
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.SyncplayConfig
 import com.yarmiplaytv.ui.mobile.ClassicRoomWindow
+import com.yarmiplaytv.ui.mobile.ClassicSplits
 import com.yarmiplaytv.ui.mobile.ClassicWindows
 import com.yarmiplaytv.ui.mobile.MobileTheme
 import com.yarmiplaytv.ui.nav.Screen
@@ -192,6 +196,34 @@ class ClassicModeUiTest {
         onNodeWithTag("classic_room_field").assertTextContains("movie-night")
         assertTrue("the player window opens with the room", ClassicWindows.playerOpen)
         screenshot("classic_room")
+    }
+
+    @Test
+    fun `the room's dividers drag, are kept, and the Syncplay layout puts the chat on the left`() = runComposeUiTest {
+        joinRoom()
+        show(1180, 720)
+        onNodeWithTag("classic_layout_column").assertIsDisplayed()
+        val before = onNodeWithTag("classic_split_columns").getBoundsInRoot().left
+        onNodeWithTag("classic_split_columns").performMouseInput {
+            moveTo(center)
+            press()
+            moveBy(Offset(-120f, 0f))
+            moveBy(Offset(-60f, 0f))
+            release()
+        }
+        waitForIdle()
+        val after = onNodeWithTag("classic_split_columns").getBoundsInRoot().left
+        assertTrue("the divider moved left ($before to $after)", after < before - 50.dp)
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.classicSplits.startsWith("column:") }
+        assertTrue("the playlist column is wider", ClassicSplits.parse(app.settings.value.classicSplits).columnWidth < 0.45f)
+        screenshot("classic_room_dragged")
+
+        runBlocking { app.settingsStore.saveClassicPlaylistColumn(false) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("classic_layout_syncplay").fetchSemanticsNodes().isNotEmpty() }
+        val chat = onNodeWithTag("chat_field").getBoundsInRoot()
+        val person = onNodeWithTag("classic_person_Sam").getBoundsInRoot()
+        assertTrue("Syncplay style: the chat is left of the people", chat.right <= person.left)
+        screenshot("classic_room_syncplay")
     }
 
     @Test

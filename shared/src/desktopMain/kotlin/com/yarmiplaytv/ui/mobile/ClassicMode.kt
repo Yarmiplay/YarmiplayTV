@@ -367,6 +367,10 @@ private fun ClassicMenuBar(container: AppContainer, inRoom: Boolean, fileLoaded:
                     CheckItem(CLASSIC_CLOSE_TOGETHER_TITLE, closeTogether) {
                         close(); container.scope.launch { container.settingsStore.saveClassicCloseTogether(!closeTogether) }
                     }
+                    val column = container.settings.value.classicPlaylistColumn
+                    CheckItem("Playlist column", column, Modifier.testTag("classic_playlist_column")) {
+                        close(); container.scope.launch { container.settingsStore.saveClassicPlaylistColumn(!column) }
+                    }
                     HorizontalDivider()
                     MenuItem("Switch to the regular view", Modifier.testTag("classic_regular_view")) { close(); onRegularView() }
                 }
@@ -430,27 +434,101 @@ private fun RoomDetailsDialog(container: AppContainer, onDismiss: () -> Unit) {
 // ---- The room ----
 
 /**
- * The joined room: on the left, who's playing what over the chat, with the room's controls at the bottom;
- * the shared playlist takes the whole right side.
+ * The joined room, in the layout picked in Settings > Appearance > Window layout. Playlist column: who's playing
+ * what above the chat on the left, the shared playlist down the whole right side. Syncplay style: the chat on the
+ * left, who's playing what above the playlist on the right. The room's controls sit under the column that has
+ * room for them. Every gap between panels can be dragged; the sizes are kept per layout.
  */
 @Composable
 private fun ClassicRoom(container: AppContainer) {
-    Row(Modifier.fillMaxSize().padding(12.dp).testTag("classic_room"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ClassicPanel("Who's playing what", Modifier.fillMaxWidth().weight(0.8f), actions = { VoiceControls(container) }) {
-                PeopleTable(container, Modifier.weight(1f))
-            }
-            ClassicPanel("Chat", Modifier.fillMaxWidth().weight(1.2f)) {
-                DesktopChat(container, Modifier.weight(1f))
-            }
-            RoomBar(container)
-            ReadyToWatch(container)
+    val settings by container.settings.collectAsState()
+    var splits by remember { mutableStateOf(ClassicSplits.parse(settings.classicSplits)) }
+    val save = { container.scope.launch { container.settingsStore.saveClassicSplits(splits.encode()) }; Unit }
+    val people: @Composable (Modifier) -> Unit = { modifier ->
+        ClassicPanel("Who's playing what", modifier, actions = { VoiceControls(container) }) {
+            PeopleTable(container, Modifier.weight(1f))
         }
-        ClassicPanel("Shared playlist", Modifier.weight(1f).fillMaxHeight()) {
-            DesktopPlaylist(container, Modifier.weight(1f))
+    }
+    val chat: @Composable (Modifier) -> Unit = { modifier ->
+        ClassicPanel("Chat", modifier) { DesktopChat(container, Modifier.weight(1f)) }
+    }
+    val playlist: @Composable (Modifier) -> Unit = { modifier ->
+        ClassicPanel("Shared playlist", modifier) { DesktopPlaylist(container, Modifier.weight(1f)) }
+    }
+    val controls: @Composable () -> Unit = {
+        RoomBar(container)
+        ReadyToWatch(container)
+    }
+    val default = ClassicSplits.DEFAULT
+    Box(Modifier.fillMaxSize().padding(12.dp).testTag("classic_room")) {
+        if (settings.classicPlaylistColumn) {
+            ClassicSplit(
+                horizontal = true,
+                fraction = splits.columnWidth,
+                reset = default.columnWidth,
+                onDrag = { splits = splits.copy(columnWidth = it) },
+                onDone = save,
+                tag = "classic_split_columns",
+                modifier = Modifier.fillMaxSize().testTag("classic_layout_column"),
+                minFirst = CONTROLS_MIN_WIDTH,
+                minSecond = 320.dp,
+                first = { modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ClassicSplit(
+                            horizontal = false,
+                            fraction = splits.columnPeople,
+                            reset = default.columnPeople,
+                            onDrag = { splits = splits.copy(columnPeople = it) },
+                            onDone = save,
+                            tag = "classic_split_people",
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            minFirst = 120.dp,
+                            minSecond = 160.dp,
+                            first = people,
+                            second = chat,
+                        )
+                        controls()
+                    }
+                },
+                second = playlist,
+            )
+        } else {
+            ClassicSplit(
+                horizontal = true,
+                fraction = splits.syncplayChat,
+                reset = default.syncplayChat,
+                onDrag = { splits = splits.copy(syncplayChat = it) },
+                onDone = save,
+                tag = "classic_split_columns",
+                modifier = Modifier.fillMaxSize().testTag("classic_layout_syncplay"),
+                minFirst = 260.dp,
+                minSecond = CONTROLS_MIN_WIDTH,
+                first = chat,
+                second = { modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ClassicSplit(
+                            horizontal = false,
+                            fraction = splits.syncplayPeople,
+                            reset = default.syncplayPeople,
+                            onDrag = { splits = splits.copy(syncplayPeople = it) },
+                            onDone = save,
+                            tag = "classic_split_people",
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            minFirst = 120.dp,
+                            minSecond = 160.dp,
+                            first = people,
+                            second = playlist,
+                        )
+                        controls()
+                    }
+                },
+            )
         }
     }
 }
+
+/** The column with the room's controls (the room field, Join room, Save this room) needs this much to lay them out. */
+private val CONTROLS_MIN_WIDTH = 440.dp
 
 @Composable
 private fun ClassicPanel(

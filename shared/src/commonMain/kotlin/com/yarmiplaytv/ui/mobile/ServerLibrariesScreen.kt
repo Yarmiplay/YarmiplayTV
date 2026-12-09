@@ -117,7 +117,7 @@ fun ServerLibrariesScreen(
     api: ServerLibraryApi? = null,
 ) {
     val state = rememberServerLibraryBrowser(container, screen, api)
-    val runner = rememberLibraryActionRunner(container, state.actions)
+    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId)
     val style = screen.resolvedStyle()
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }

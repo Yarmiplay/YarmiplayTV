@@ -105,7 +105,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Screen.ServerLibraries) {
     val state = rememberServerLibraryBrowser(container, screen)
-    val runner = rememberLibraryActionRunner(container, state.actions)
+    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId)
     val style = screen.resolvedStyle()
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var refocusToken by remember { mutableIntStateOf(0) }

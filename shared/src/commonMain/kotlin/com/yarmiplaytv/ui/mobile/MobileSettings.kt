@@ -827,12 +827,15 @@ private fun AppearanceSettings(container: AppContainer) {
         Modifier.padding(top = 8.dp).testTag("toggle_compact_playlist"),
     ) { on -> container.scope.launch { container.settingsStore.saveCompactPlaylist(on) } }
     if (container.deviceKind == DeviceKind.DESKTOP) {
-        SettingsToggle(
-            CLASSIC_MODE_TITLE,
-            CLASSIC_MODE_SUBTITLE,
-            settings.classicMode,
-            Modifier.padding(top = 8.dp).testTag("toggle_classic_mode"),
-        ) { on -> container.scope.launch { container.settingsStore.saveClassicMode(on) } }
+        SettingsDropdownPicker(
+            WINDOW_LAYOUT_TITLE,
+            WINDOW_LAYOUT_SUBTITLE,
+            WindowLayout.of(settings.classicMode, settings.classicPlaylistColumn),
+            WindowLayout.entries.map { it to it.label },
+            "window_layout",
+        ) { layout ->
+            container.scope.launch { container.settingsStore.saveWindowLayout(layout.classic, layout.playlistColumn) }
+        }
         if (settings.classicMode) {
             SettingsToggle(
                 CLASSIC_CLOSE_TOGETHER_TITLE,
@@ -844,10 +847,28 @@ private fun AppearanceSettings(container: AppContainer) {
     }
 }
 
-internal const val CLASSIC_MODE_TITLE = "Syncplay-style windows"
-internal const val CLASSIC_MODE_SUBTITLE =
-    "Like Syncplay: a join screen, then the room in this window (chat, who's playing what, the playlist) and the " +
-        "player in a window of its own. The room window's View menu switches back"
+/** The desktop's window layouts, picked in Settings > Appearance. */
+enum class WindowLayout(val label: String, val classic: Boolean, val playlistColumn: Boolean) {
+    ONE_WINDOW("One window (default)", classic = false, playlistColumn = true),
+    SYNCPLAY("Syncplay style", classic = true, playlistColumn = false),
+    PLAYLIST_COLUMN("Playlist column", classic = true, playlistColumn = true),
+    ;
+
+    companion object {
+        fun of(classic: Boolean, playlistColumn: Boolean): WindowLayout = when {
+            !classic -> ONE_WINDOW
+            playlistColumn -> PLAYLIST_COLUMN
+            else -> SYNCPLAY
+        }
+    }
+}
+
+internal const val WINDOW_LAYOUT_TITLE = "Window layout"
+internal const val WINDOW_LAYOUT_SUBTITLE =
+    "One window: the player with the room beside it. Syncplay style: a join screen, then the room in this window " +
+        "(the chat on the left; who's playing what and the playlist on the right) and the player in a window of its " +
+        "own. Playlist column: the same, with the people above the chat and the playlist down the whole right side. " +
+        "Drag the gaps between the room's panels to resize them"
 internal const val CLASSIC_CLOSE_TOGETHER_TITLE = "Closing either window quits"
 internal const val CLASSIC_CLOSE_TOGETHER_SUBTITLE =
     "Like Syncplay: closing the room window or the player window closes both. Off, closing one only hides it: " +

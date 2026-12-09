@@ -197,6 +197,10 @@ class PlaylistController(
      * the user). False keeps the open error, as for any file that doesn't open.
      */
     var confirmUntrustedCertificate: suspend (host: String) -> Boolean = { false }
+
+    /** The server's libraries (ghost libraries): Next episode and Rest of season look there when nothing else has the show. */
+    var serverEpisodes: com.yarmiplaytv.libraries.ServerLibraryEpisodes? = null
+    var serverLibraryActions: com.yarmiplaytv.libraries.ServerLibraryActions? = null
     /** Returns a local cached file path if the given server file was already pre-downloaded in full. */
     var preloadedFilePath: (fileName: String, sizeBytes: Long) -> String? = { _, _ -> null }
     private var resolveJob: Job? = null
@@ -951,7 +955,7 @@ class PlaylistController(
             try {
                 val names = resolveRestOfSeasonNames(np)
                 if (names.isEmpty()) {
-                    sync.postLocal("No next episode found in this season")
+                    if (!queueFromServerLibrary(np, all = false)) sync.postLocal("No next episode found in this season")
                     return@launch
                 }
                 val nextName = pickNextEpisode(names, sync.room.value.playlist)
@@ -982,7 +986,7 @@ class PlaylistController(
             try {
                 val names = resolveRestOfSeasonNames(np)
                 if (names.isEmpty()) {
-                    sync.postLocal("No remaining episodes found in this season")
+                    if (!queueFromServerLibrary(np, all = true)) sync.postLocal("No remaining episodes found in this season")
                 } else {
                     reportAdded(names.size, shared.add(names))
                 }
@@ -1004,6 +1008,39 @@ class PlaylistController(
         } else {
             reportAdded(names.size, shared.add(names))
         }
+    }
+
+    /**
+     * Next episode or Rest of season from the server's libraries: the server adds each one to the room's playlist,
+     * as Add to room playlist does there. False when no library has the show, so the caller says nothing was found.
+     */
+    private suspend fun queueFromServerLibrary(np: NowPlaying, all: Boolean): Boolean {
+        val finder = serverEpisodes ?: return false
+        val actions = serverLibraryActions ?: return false
+        val found = runCatching { finder.following(np.fileName, np.episode) }.getOrNull() ?: return false
+        if (found.episodes.isEmpty()) {
+            sync.postLocal(if (all) "No remaining episodes found in this season" else "No next episode found in this season")
+            return true
+        }
+        val pending = com.yarmiplaytv.libraries.notYetQueued(found.episodes, sync.room.value.playlist, np.episode?.seriesName) { episodeFromFile(it) }
+        if (pending.isEmpty()) {
+            sync.postLocal("Remaining episodes of this season are already in the playlist")
+            return true
+        }
+        val picks = if (all) pending else pending.take(1)
+        sync.postLocal(if (picks.size == 1) "Asking the server to add the next episode…" else "Asking the server to add ${picks.size} episodes…")
+        var added = 0
+        for (item in picks) {
+            when (val result = actions.addToPlaylist(found.libraryId, item.id)) {
+                is com.yarmiplaytv.libraries.LibraryActionResult.Failed -> {
+                    sync.postLocal(result.message, isError = true)
+                    break
+                }
+                else -> added++
+            }
+        }
+        if (added > 0) sync.postLocal(if (added == 1) "The server is adding 1 episode to the playlist" else "The server is adding $added episodes to the playlist")
+        return true
     }
 
     private suspend fun resolveRestOfSeasonNames(np: NowPlaying): List<String> {

@@ -31,6 +31,7 @@ import androidx.compose.foundation.onClick
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmarks
@@ -56,6 +57,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -145,8 +147,11 @@ private val ROW_MIN = 56.dp
 private val COMPACT_ROW_MIN = 30.dp
 private val THUMB_W = 80.dp
 private val THUMB_H = 45.dp
-/** Below this width two "Save playlist"/"Load playlist" labels don't fit side by side, so the buttons show icons only. */
+/** Below this width the playlist's action labels don't fit beside each other, so the buttons show icons only. */
 private val SAVED_ACTIONS_ICON_ONLY_BELOW = 248.dp
+/** Save and Load share a width so the pair lines up whatever the label. */
+private val SAVED_LABEL_W = 96.dp
+private val SAVED_ICON_W = 48.dp
 
 internal enum class PlaylistSourceKind { LOCAL, JELLYFIN, PLEX, URL, UNKNOWN }
 
@@ -381,46 +386,65 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 }
             }
         }
-        // The episode buttons get their own line: mixed in with the icon tools they made the toolbar wrap unevenly.
-        if (nowPlaying?.episode != null && !room.followsOperators) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, bottom = 4.dp).testTag("playlist_queue_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StableTooltip(tooltip = { Tooltip("Queue next episode") }) {
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = { container.playlist.queueNextEpisodeForCurrent() },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp).testTag("playlist_queue_next"),
-                    ) { Text("Queue next", style = MaterialTheme.typography.labelMedium) }
-                }
-                StableTooltip(tooltip = { Tooltip("Queue rest of season") }) {
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = { container.playlist.queueRestOfSeasonForCurrent() },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp).testTag("playlist_queue_season"),
-                    ) { Text("Queue season", style = MaterialTheme.typography.labelMedium) }
-                }
-            }
-        }
+        // One row under the tools: the episode actions on the left, the saved playlists on the right. On a narrow
+        // panel the saved-playlist pair wraps under the episode pair rather than squeezing it.
+        val episodeActions = nowPlaying?.episode != null && !room.followsOperators
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
             val iconOnly = maxWidth < SAVED_ACTIONS_ICON_ONLY_BELOW
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlaylistActionButton(
-                    Icons.Filled.Bookmarks,
-                    "Save playlist",
-                    iconOnly,
-                    enabled = playlist.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    saveName = defaultSavedPlaylistName(playlist)
-                    saving = !saving
-                    if (saving) showingSaved = false
+            FlowRow(
+                Modifier.fillMaxWidth().testTag("playlist_actions_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (episodeActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("playlist_queue_row")) {
+                        PlaylistActionButton(
+                            Icons.Filled.SkipNext,
+                            "Next episode",
+                            iconOnly,
+                            tooltip = "Queue the next episode of what's playing",
+                            tag = "playlist_queue_next",
+                            accent = true,
+                        ) { container.playlist.queueNextEpisodeForCurrent() }
+                        PlaylistActionButton(
+                            Icons.AutoMirrored.Filled.PlaylistAdd,
+                            "Rest of season",
+                            iconOnly,
+                            tooltip = "Queue the rest of this season",
+                            tag = "playlist_queue_season",
+                            accent = true,
+                        ) { container.playlist.queueRestOfSeasonForCurrent() }
+                    }
+                    Spacer(Modifier.weight(1f))
                 }
-                PlaylistActionButton(Icons.Filled.Folder, "Load playlist", iconOnly, modifier = Modifier.weight(1f)) {
-                    showingSaved = !showingSaved
-                    if (showingSaved) saving = false
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlaylistActionButton(
+                        Icons.Filled.Bookmarks,
+                        "Save",
+                        iconOnly,
+                        tooltip = "Save this playlist to load later",
+                        tag = "playlist_Save playlist",
+                        enabled = playlist.isNotEmpty(),
+                        modifier = Modifier.width(if (iconOnly) SAVED_ICON_W else SAVED_LABEL_W),
+                        fill = true,
+                    ) {
+                        saveName = defaultSavedPlaylistName(playlist)
+                        saving = !saving
+                        if (saving) showingSaved = false
+                    }
+                    PlaylistActionButton(
+                        Icons.Filled.Folder,
+                        "Load",
+                        iconOnly,
+                        tooltip = "Load a saved playlist",
+                        tag = "playlist_Load playlist",
+                        modifier = Modifier.width(if (iconOnly) SAVED_ICON_W else SAVED_LABEL_W),
+                        fill = true,
+                    ) {
+                        showingSaved = !showingSaved
+                        if (showingSaved) saving = false
+                    }
                 }
             }
         }
@@ -741,16 +765,22 @@ private fun PlaylistActionButton(
     icon: ImageVector,
     label: String,
     iconOnly: Boolean,
+    tooltip: String,
+    tag: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    accent: Boolean = false,
+    /** Fill [modifier]'s width (Save and Load, which are given one), rather than wrap the label. */
+    fill: Boolean = false,
     onClick: () -> Unit,
 ) {
-    StableTooltip(tooltip = { Tooltip(label) }, modifier = modifier) {
+    StableTooltip(tooltip = { Tooltip(tooltip) }, modifier = modifier) {
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            modifier = Modifier.fillMaxWidth().testTag("playlist_$label"),
+            contentPadding = PaddingValues(horizontal = if (iconOnly) 6.dp else 12.dp, vertical = 4.dp),
+            colors = if (accent) ButtonDefaults.outlinedButtonColors(contentColor = AppColors.Accent) else ButtonDefaults.outlinedButtonColors(),
+            modifier = Modifier.height(34.dp).then(if (fill) Modifier.fillMaxWidth() else Modifier).testTag(tag),
         ) {
             if (iconOnly) {
                 Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))

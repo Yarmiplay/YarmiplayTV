@@ -16,6 +16,7 @@ import com.yarmiplaytv.libraries.SERVER_LIBRARY_ADDED
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
 import com.yarmiplaytv.libraries.ServerLibrary
 import com.yarmiplaytv.libraries.ServerLibraryActions
+import com.yarmiplaytv.libraries.ServerLibraryOrigin
 import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryClient
 import com.yarmiplaytv.libraries.ServerLibraryException
@@ -237,7 +238,12 @@ class LibraryActionRunner(
 )
 
 @Composable
-fun rememberLibraryActionRunner(container: AppContainer, actions: ServerLibraryActions): LibraryActionRunner {
+fun rememberLibraryActionRunner(
+    container: AppContainer,
+    actions: ServerLibraryActions,
+    /** The folder the items are listed in, remembered with a played video so the playlist can queue the next one. */
+    parentId: String? = null,
+): LibraryActionRunner {
     val scope = rememberCoroutineScope()
     val prep = remember(actions) { ServerLibraryPrep(actions, scope) }
     var busy by remember { mutableStateOf(false) }
@@ -282,6 +288,7 @@ fun rememberLibraryActionRunner(container: AppContainer, actions: ServerLibraryA
             run {
                 when (val result = prep.play(libraryId, item.id) { progress = it }) {
                     is LibraryActionResult.Ready -> {
+                        container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(libraryId, parentId, item.id))
                         container.playlist.playServerLibraryFile(item.title, result.name, result.relayId, result.sizeBytes)
                         prep.forget(libraryId, item.id)
                         busy = false
