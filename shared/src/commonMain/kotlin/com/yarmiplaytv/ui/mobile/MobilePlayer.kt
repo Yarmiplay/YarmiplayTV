@@ -80,6 +80,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -110,10 +112,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
@@ -288,14 +289,14 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
     }
     BoxWithConstraints(Modifier.fillMaxSize().then(keyboard)) {
         val isPortrait = maxWidth < maxHeight
+        val screenWidth = maxWidth
         portraitLayout = isPortrait
         val fullscreenToggle = rememberFullscreenToggle(isPortrait)
         fullscreenHolder.value = fullscreenToggle
         FullscreenLandscape(pictureInPicture = pip.active, isPortrait = isPortrait)
-        // The portrait video is a short 16:9 strip. A status card centered in it covers the back
-        // button, fullscreen, and toasts, so a short strip shows the card in the middle of the screen.
-        val videoStrip = (maxWidth * 9f / 16f).coerceAtMost(maxHeight / 2)
-        val liftStatusCard = isPortrait && videoStrip < StatusCardMinStrip &&
+        // The portrait video is a short 16:9 strip. A card with buttons on it covers the back button, fullscreen and
+        // toasts, and floated over the controls below it overlaps them, so portrait puts it first under the video.
+        val liftStatusCard = isPortrait &&
             (status is PlaylistStatus.NotFound || status is PlaylistStatus.Failed || status is PlaylistStatus.Untrusted)
 
         Layout(
@@ -328,10 +329,16 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                         RelayOnPlayer(container, state.fileLoaded, controls, isPortrait = isPortrait)
 
                         if (state.buffering && state.fileLoaded) {
-                            Chip("Buffering… %.0fs cached".format(state.cacheSeconds), AppColors.NotReady, Modifier.align(Alignment.TopCenter).padding(top = if (isPortrait) 16.dp else 24.dp))
+                            // Portrait: under the back / full screen row instead of between its buttons.
+                            Chip("Buffering… %.0fs cached".format(state.cacheSeconds), AppColors.NotReady, Modifier.align(Alignment.TopCenter).padding(top = if (isPortrait) 56.dp else 24.dp))
                         }
                         seekFlash?.let { Chip(it, AppColors.Accent, Modifier.align(Alignment.Center)) }
-                        PlayerToasts(container, Modifier.align(Alignment.TopStart).padding(if (isPortrait) 8.dp else 16.dp))
+                        if (isPortrait) {
+                            // The strip's top corners hold Back and full screen, so messages come up from the bottom.
+                            PlayerToasts(container, Modifier.align(Alignment.BottomStart).padding(8.dp), maxWidth = screenWidth * 0.62f)
+                        } else {
+                            PlayerToasts(container, Modifier.align(Alignment.TopStart).padding(16.dp))
+                        }
                         if (!isPortrait) {
                             MalNoticeCard(container, onPick = { openSheet(PlayerSheet.MAL) }, Modifier.align(Alignment.TopEnd).padding(top = 72.dp, start = 16.dp, end = 16.dp))
                         }
@@ -455,6 +462,9 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            if (liftStatusCard) {
+                                CenterStatus(container, nav, status, nowPlaying == null, state.fileLoaded, inRoom, compact = true, onVideo = false)
+                            }
                             // Media Info Card with expandable full title and media details
                             var titleExpanded by remember(nowPlaying?.url) { mutableStateOf(false) }
                             Surface(
@@ -810,11 +820,6 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                     videoPlaceable.placeRelative(0, 0)
                     sidePanelPlaceable?.placeRelative(videoWidth, 0)
                 }
-            }
-        }
-        if (liftStatusCard) {
-            PhonePortraitStatusCard {
-                CenterStatus(container, nav, status, nowPlaying == null, state.fileLoaded, inRoom, compact = true, onVideo = false)
             }
         }
     }
@@ -1191,7 +1196,7 @@ private fun String.withPing(rttMillis: Double): String =
     if (rttMillis > 0) "$this · %.0f ms".format(rttMillis) else this
 
 @Composable
-private fun PlayerToasts(container: AppContainer, modifier: Modifier = Modifier) {
+private fun PlayerToasts(container: AppContainer, modifier: Modifier = Modifier, maxWidth: Dp = 420.dp) {
     var shown by remember { mutableStateOf<List<Pair<Long, FeedMessage>>>(emptyList()) }
     LaunchedEffect(Unit) {
         container.sync.toasts.collect { msg ->
@@ -1208,7 +1213,7 @@ private fun PlayerToasts(container: AppContainer, modifier: Modifier = Modifier)
             shown = shown.drop(1)
         }
     }
-    Column(modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.widthIn(max = minOf(maxWidth, 420.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         shown.forEach { (_, msg) ->
             Text(
                 (msg.from?.let { "$it: " } ?: "") + msg.text,
@@ -1237,6 +1242,12 @@ private fun BoxScope.RelayOnPlayer(
             AppColors.Ready,
             Modifier.align(Alignment.TopCenter).padding(top = 24.dp).widthIn(max = 280.dp).testTag("relay_streaming"),
         )
+        status.playbackHint(fileLoaded) == RelayHint.Downloading && isPortrait -> VideoWait(
+            status.text,
+            detail = null,
+            fraction = status.fraction,
+            modifier = Modifier.align(Alignment.Center).testTag("relay_download"),
+        )
         status.playbackHint(fileLoaded) == RelayHint.Downloading -> Surface(
             color = AppColors.Surface.copy(alpha = 0.9f),
             contentColor = AppColors.OnSurface,
@@ -1247,34 +1258,6 @@ private fun BoxScope.RelayOnPlayer(
                 Text(status.text, style = MaterialTheme.typography.titleMedium)
                 RelayDownloadBar(status.fraction)
             }
-        }
-    }
-}
-
-/** A 16:9 strip shorter than this can't show the status card clear of the top controls and toasts. */
-private val StatusCardMinStrip = 300.dp
-
-/**
- * Phone portrait (and any similarly short strip) draws the missing-file card here, centered on the
- * screen and kept below the video, instead of on top of the picture.
- */
-@Composable
-private fun PhonePortraitStatusCard(content: @Composable () -> Unit) {
-    Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
-        val margin = 16.dp.roundToPx()
-        val card = measurables[0].measure(
-            Constraints(
-                maxWidth = (constraints.maxWidth - margin * 2).coerceAtLeast(0),
-                maxHeight = (constraints.maxHeight - margin).coerceAtLeast(0),
-            ),
-        )
-        val videoBottom = minOf(constraints.maxWidth * 9 / 16, constraints.maxHeight / 2)
-        val maxTop = (constraints.maxHeight - card.height).coerceAtLeast(0)
-        val centered = (constraints.maxHeight - card.height) / 2
-        val belowVideo = (videoBottom + 8.dp.roundToPx()).coerceAtMost(maxTop)
-        val y = centered.coerceAtLeast(belowVideo).coerceAtMost(maxTop)
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            card.placeRelative((constraints.maxWidth - card.width) / 2, y)
         }
     }
 }
@@ -1305,10 +1288,19 @@ private fun CenterStatus(
     } else {
         Modifier.fillMaxWidth().widthIn(max = 560.dp)
     }
+    // On the video a tall card scrolls itself; under it, the page it sits in scrolls (two would nest).
+    val cardScroll = if (onVideo) Modifier.verticalScroll(rememberScrollState()) else Modifier
     Box(frame, contentAlignment = Alignment.Center) {
         when (status) {
-            is PlaylistStatus.Resolving -> StatusBox("Looking for the file…", status.fileName)
-            is PlaylistStatus.Loading -> if (!fileLoaded && !hideLoading) StatusBox("Loading…", status.fileName)
+            // Portrait's strip is short: a small wait on the video. The file's name is in the title card under it.
+            is PlaylistStatus.Resolving -> if (compact && onVideo) {
+                VideoWait("Looking for the file…", detail = null)
+            } else {
+                StatusBox("Looking for the file…", status.fileName)
+            }
+            is PlaylistStatus.Loading -> if (!fileLoaded && !hideLoading) {
+                if (compact && onVideo) VideoWait("Loading…", detail = null) else StatusBox("Loading…", status.fileName)
+            }
             is PlaylistStatus.NotFound, is PlaylistStatus.Failed -> {
                 val (file, reason) = when (status) {
                     is PlaylistStatus.NotFound -> status.fileName to status.reason
@@ -1316,15 +1308,16 @@ private fun CenterStatus(
                     else -> "" to ""
                 }
                 Surface(
-                    color = AppColors.Surface.copy(alpha = 0.95f),
+                    // Under the video it sits on the page with the other cards, so nothing shows through it.
+                    color = if (onVideo) AppColors.Surface.copy(alpha = 0.95f) else AppColors.Surface,
                     contentColor = AppColors.OnSurface,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        .then(if (onVideo) Modifier else Modifier.fillMaxWidth().holdClicks())
+                        .then(if (onVideo) Modifier else Modifier.fillMaxWidth())
                         .testTag("not_found"),
                 ) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(innerPadding), verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
+                    Column(cardScroll.padding(innerPadding), verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
                         Text(if (status is PlaylistStatus.NotFound) "Couldn't find this file" else "Couldn't play this file", style = titleStyle)
                         Text(file, style = MaterialTheme.typography.titleSmall, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
                         Text(reason, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
@@ -1337,22 +1330,23 @@ private fun CenterStatus(
                                     }
                                 }
                             }
-                            TextButton({ container.playlist.dismissStatus() }, Modifier.testTag("dismiss_status")) { ActionLabel("Dismiss") }
+                            OutlinedButton({ container.playlist.dismissStatus() }, Modifier.testTag("dismiss_status")) { ActionLabel("Dismiss") }
                         }
                     }
                 }
             }
             is PlaylistStatus.Untrusted -> {
                 Surface(
-                    color = AppColors.Surface.copy(alpha = 0.95f),
+                    // Under the video it sits on the page with the other cards, so nothing shows through it.
+                    color = if (onVideo) AppColors.Surface.copy(alpha = 0.95f) else AppColors.Surface,
                     contentColor = AppColors.OnSurface,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        .then(if (onVideo) Modifier else Modifier.fillMaxWidth().holdClicks())
+                        .then(if (onVideo) Modifier else Modifier.fillMaxWidth())
                         .testTag("untrusted_url"),
                 ) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(innerPadding), verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
+                    Column(cardScroll.padding(innerPadding), verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
                         Text("Open this link?", style = titleStyle)
                         Text(status.url, style = MaterialTheme.typography.titleSmall, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
                         Text("The room picked it, but it isn't on one of your trusted domains.", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
@@ -1367,7 +1361,7 @@ private fun CenterStatus(
                                     Text("Always trust $domain", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            TextButton({ container.playlist.dismissStatus() }, Modifier.testTag("dismiss_status")) { ActionLabel("Dismiss") }
+                            OutlinedButton({ container.playlist.dismissStatus() }, Modifier.testTag("dismiss_status")) { ActionLabel("Dismiss") }
                         }
                     }
                 }
@@ -1397,56 +1391,74 @@ private fun ActionLabel(text: String) {
 }
 
 /**
- * One row when the labels fit, otherwise a stack of equal-width buttons.
- * Labels stay on one line either way, so a narrow phone never breaks "Dismiss" in half.
+ * Buttons at their own width, in one row when they fit and wrapped onto the next row when they don't. Labels stay
+ * on one line, so a narrow phone never breaks "Dismiss" in half, and no button is stretched across the card.
  */
 @Composable
 private fun StatusButtons(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    SubcomposeLayout(modifier) { constraints ->
+    Layout(content, modifier) { measurables, constraints ->
         val spacing = 8.dp.roundToPx()
-        val measurables = subcompose(Unit, content)
-        if (measurables.isEmpty()) {
-            layout(0, 0) {}
-        } else {
-            val widths = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
-            val needed = widths.sum() + spacing * (widths.size - 1)
-            val stack = constraints.hasBoundedWidth && needed > constraints.maxWidth
-            val placeables = if (stack) {
-                val width = constraints.maxWidth
-                measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = constraints.maxHeight)) }
-            } else {
-                measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)) }
-            }
-            if (stack) {
-                val height = placeables.sumOf { it.height } + spacing * (placeables.size - 1)
-                layout(constraints.maxWidth, height) {
-                    var y = 0
-                    placeables.forEach { placeable ->
-                        placeable.placeRelative(0, y)
-                        y += placeable.height + spacing
-                    }
+        val maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val placeables = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        val rows = wrapRows(placeables.map { it.width }, maxWidth, spacing)
+        val heights = rows.map { row -> row.maxOf { placeables[it].height } }
+        val width = rows.maxOfOrNull { row -> row.sumOf { placeables[it].width } + spacing * (row.size - 1) } ?: 0
+        val height = heights.sum() + spacing * (rows.size - 1).coerceAtLeast(0)
+        layout(width, height) {
+            var y = 0
+            rows.forEachIndexed { r, row ->
+                var x = 0
+                row.forEach { i ->
+                    val placeable = placeables[i]
+                    placeable.placeRelative(x, y + (heights[r] - placeable.height) / 2)
+                    x += placeable.width + spacing
                 }
-            } else {
-                val width = placeables.sumOf { it.width } + spacing * (placeables.size - 1)
-                val height = placeables.maxOf { it.height }
-                layout(width, height) {
-                    var x = 0
-                    placeables.forEach { placeable ->
-                        placeable.placeRelative(x, (height - placeable.height) / 2)
-                        x += placeable.width + spacing
-                    }
-                }
+                y += heights[r] + spacing
             }
         }
     }
 }
 
-/** Clicks on the card stay on the card. The screen around it still reaches the video controls. */
-private fun Modifier.holdClicks(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
+/** Indexes of [widths] split into rows no wider than [maxWidth]; an item wider than that gets a row to itself. */
+internal fun wrapRows(widths: List<Int>, maxWidth: Int, spacing: Int): List<List<Int>> {
+    val rows = mutableListOf<MutableList<Int>>()
+    var used = 0
+    widths.forEachIndexed { i, w ->
+        val row = rows.lastOrNull()
+        if (row != null && used + spacing + w <= maxWidth) {
+            row += i
+            used += spacing + w
+        } else {
+            rows += mutableListOf(i)
+            used = w
+        }
+    }
+    return rows
+}
+
+/** A short wait on the video itself: spinner (or [fraction] done), a line, and an optional dim [detail]. */
+@Composable
+private fun VideoWait(title: String, detail: String?, modifier: Modifier = Modifier, fraction: Float? = null) {
+    Row(
+        modifier
+            .widthIn(max = 320.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(OnVideo.Background)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("video_wait"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (fraction != null) {
+            CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, Modifier.size(22.dp), color = AppColors.Accent, strokeWidth = 2.5.dp)
+        } else {
+            CircularProgressIndicator(Modifier.size(22.dp), color = AppColors.Accent, strokeWidth = 2.5.dp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = OnVideo.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!detail.isNullOrBlank()) {
+                Text(detail, color = OnVideo.Text.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

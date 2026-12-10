@@ -54,6 +54,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -152,6 +153,8 @@ internal fun ItemGrid(
     /** Bumped when focus must be re-applied (e.g. action sheet closed) without changing [restoreKey]. */
     refocusToken: Int = 0,
     onNearEnd: (() -> Unit)? = null,
+    /** The least width of a card; null is the media library's (by the posters' shape). */
+    minCellWidth: Dp? = null,
 ) {
     val aspect = posters.firstOrNull()?.aspectRatio ?: (2f / 3f)
     val itemKeys = remember(posters) { posters.map { it.key } }
@@ -176,7 +179,7 @@ internal fun ItemGrid(
         }
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (aspect < 1f) GridMinPortrait else GridMinLandscape),
+        columns = GridCells.Adaptive(minCellWidth ?: if (aspect < 1f) GridMinPortrait else GridMinLandscape),
         state = gridState,
         modifier = modifier.focusRestorer().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

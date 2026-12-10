@@ -56,11 +56,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /**
- * The "Couldn't find this file" card: on a narrow phone it sits in the middle of the screen with
- * one-line actions, and on a wide player it stays on the video in one row.
+ * The "Couldn't find this file" card: in portrait it is the first card under the video, with one-line actions at
+ * their own width, and on a wide player it stays on the video in one row.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class PlayerStatusCardUiTest {
@@ -100,14 +99,11 @@ class PlayerStatusCardUiTest {
         val screen = onRoot().fetchSemanticsNode().boundsInRoot
         val video = onNodeWithTag("player").fetchSemanticsNode().boundsInRoot
         val card = onNodeWithTag("not_found").fetchSemanticsNode().boundsInRoot
+        val title = onNodeWithTag("title_card").fetchSemanticsNode().boundsInRoot
         assertTrue("card is below the video (card $card, video $video)", card.top >= video.bottom - 1f)
         assertTrue("card stays on screen", card.left >= screen.left - 1f && card.right <= screen.right + 1f && card.bottom <= screen.bottom + 1f)
-        val mid = (card.top + card.bottom) / 2f
-        val screenMid = (screen.top + screen.bottom) / 2f
-        assertTrue(
-            "card is in the middle of the screen (card mid $mid, screen mid $screenMid)",
-            abs(mid - screenMid) <= screen.height * 0.25f,
-        )
+        // In the page with the other cards, not floated over them.
+        assertTrue("card comes before the title card (card $card, title $title)", card.bottom <= title.top + 1f)
         assertEquals("card is centered horizontally", (screen.left + screen.right) / 2f, (card.left + card.right) / 2f, 2f)
         val back = onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         assertFalse("card covers Back", overlaps(card, back))
@@ -157,8 +153,8 @@ class PlayerStatusCardUiTest {
         val buttons = listOf("open_link", "trust_domain", "dismiss_status").map { onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
         buttons.forEach { assertInside(it, card, "action") }
         assertNoOverlap(buttons)
-        val widths = buttons.map { it.width }
-        assertTrue("stacked actions match in width ($widths)", widths.max() - widths.min() < 2f)
+        // "Always trust …" is as wide as its domain; the short ones keep their own width.
+        assertNotStretched(listOf(buttons[0], buttons[2]), card)
     }
 
     private fun ComposeUiTest.showMissingFile(width: Dp, height: Dp, kind: DeviceKind) {
@@ -220,12 +216,17 @@ class PlayerStatusCardUiTest {
             buttons.zipWithNext().forEach { (left, right) ->
                 assertTrue("actions stay in order", left.right <= right.left + 1f)
             }
-        } else if (stacked) {
-            val widths = buttons.map { it.width }
-            assertTrue("stacked actions match in width ($widths)", widths.max() - widths.min() < 2f)
-            buttons.zipWithNext().forEach { (above, below) ->
-                assertTrue("stacked actions don't collide", above.bottom <= below.top + 1f)
-            }
+        } else {
+            assertNotStretched(buttons, card)
+        }
+    }
+
+    /** Wrapped actions keep their own width and start at the card's left edge, like buttons anywhere else. */
+    private fun assertNotStretched(buttons: List<Rect>, card: Rect) {
+        buttons.forEach { assertTrue("action keeps its own width ($it in $card)", it.width < card.width * 0.8f) }
+        val left = buttons.minOf { it.left }
+        buttons.groupBy { ((it.top + it.bottom) / 2f).toInt() / 20 }.values.forEach { row ->
+            assertEquals("each row starts at the left", left, row.minOf { it.left }, 2f)
         }
     }
 

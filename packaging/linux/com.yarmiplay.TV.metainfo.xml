@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.6.9" date="2026-12-10">
+      <description>
+        <p>Channels holding a single video open straight to its Play / Add menu. On a TV, channel and server-library cards are smaller so more fit on screen, and the wait after pressing Play reads in the theme's colours. On phones in portrait, a file that can't be found or played is shown as a card under the video with normal-sized buttons (Dismiss included), the loading wait is a small note on the video, and messages come up from the bottom of the video. The player's mute button has a Mute / Unmute label.</p>
+      </description>
+    </release>
     <release version="3.6.8" date="2026-12-09">
       <description>
         <p>Window layout in Settings &gt; Appearance: One window, Syncplay style (the chat on the left) or Playlist column. Drag the gaps between the room window's panels to resize them; the sizes are kept. Next episode and Rest of season work for episodes from the room server's libraries too. The desktop playlist's episode and Save/Load buttons share one row.</p>

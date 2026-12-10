@@ -33,6 +33,7 @@ import com.yarmiplaytv.libraries.serverLibraryStyle
 import com.yarmiplaytv.ui.nav.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Anime and Channels keep their poster style inside a series. A library opened by name still matches. */
 fun Screen.ServerLibraries.resolvedStyle(): ServerLibraryStyle {
@@ -57,7 +58,25 @@ class ServerLibraryBrowserState(
     val actions: ServerLibraryActions,
     /** Continue watching at the library root. Empty when this page is not that root. */
     val watching: List<ServerLibraryItem>,
+    /**
+     * Open a folder: [push] shows its page, or, for a channel holding a single video, [onVideo] goes straight to that
+     * video's actions instead of a page with one card on it.
+     */
+    val openFolder: (folder: ServerLibraryItem, push: () -> Unit, onVideo: (ServerLibraryItem) -> Unit) -> Unit,
 )
+
+/** The one video a folder holds, or null when it holds anything else (several items, a folder, more pages). */
+fun onlyVideo(page: ServerLibraryPage): ServerLibraryItem? =
+    page.items.singleOrNull()?.takeIf { it.kind == ServerLibraryKind.VIDEO && page.nextCursor == null }
+
+/** A folder's only video, shown with the folder's picture and overview where it has none of its own. */
+fun ServerLibraryItem.inFolder(folder: ServerLibraryItem): ServerLibraryItem = copy(
+    imageUrl = imageUrl ?: folder.imageUrl,
+    overview = overview ?: folder.overview,
+)
+
+/** How long a channel folder may take to list before it opens as a page anyway. */
+private const val FOLDER_PEEK_MS = 2_500L
 
 /**
  * Loads one server library. A refresh keeps the rows that are already on screen.
@@ -96,6 +115,10 @@ fun rememberServerLibraryBrowser(
     var moreTick by remember { mutableIntStateOf(0) }
     val tickets = remember { intArrayOf(0) }
     val folderTickets = remember { intArrayOf(0) }
+    // Channels known to hold more than one video open their page at once. A single video is asked again each time:
+    // a live channel's stream changes.
+    val severalVideos = remember(screen.libraryId) { mutableSetOf<String>() }
+    var peeking by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshError) {
         val message = refreshError ?: return@LaunchedEffect
@@ -203,12 +226,29 @@ fun rememberServerLibraryBrowser(
             moreTick++
         }
     }
+    val openFolder: (ServerLibraryItem, () -> Unit, (ServerLibraryItem) -> Unit) -> Unit = open@{ folder, push, onVideo ->
+        val id = screen.libraryId
+        if (id == null || style != ServerLibraryStyle.CHANNELS) return@open push()
+        if (folder.id in severalVideos) return@open push()
+        if (peeking) return@open
+        peeking = true
+        scope.launch {
+            val listed = try {
+                withTimeoutOrNull(FOLDER_PEEK_MS) { catchingLoad { client.items(id, folder.id, null, null) }.getOrNull() }
+            } finally {
+                peeking = false
+            }
+            val only = listed?.let(::onlyVideo)
+            if (listed != null && only == null) severalVideos += folder.id
+            if (only != null) onVideo(only.inFolder(folder)) else push()
+        }
+    }
     return ServerLibraryBrowserState(
         libraries = libraries,
         items = page.items,
         live = live,
         loading = loading && page.items.isEmpty() && libraries.isEmpty(),
-        refreshing = refreshing || (loading && (page.items.isNotEmpty() || libraries.isNotEmpty())),
+        refreshing = refreshing || peeking || (loading && (page.items.isNotEmpty() || libraries.isNotEmpty())),
         loadingMore = loadingMore,
         error = error,
         hasMore = page.nextCursor != null,
@@ -218,6 +258,7 @@ fun rememberServerLibraryBrowser(
         retry = { reload++ },
         actions = actions,
         watching = watching,
+        openFolder = openFolder,
     )
 }
 

@@ -55,6 +55,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -180,12 +181,12 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
         }
         if (watching.isNotEmpty()) {
             TvPosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }) { id ->
-                openItem(state.watching + state.items, id, screen, style, nav) { selected = it }
+                openItem(state.watching + state.items, id, screen, style, nav, state.openFolder) { selected = it }
             }
         }
         if (live.isNotEmpty()) {
             TvPosterStrip("Live now", "library_live", live.map { liveNowPoster(it) }, wide = true) { id ->
-                openItem(live, id, screen, style, nav) { selected = it }
+                openItem(live, id, screen, style, nav, state.openFolder) { selected = it }
             }
         }
         when {
@@ -203,20 +204,21 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                     { focusedKey = it },
                     refocusToken,
                 ) { id ->
-                    openItem(state.items, id, screen, style, nav) { selected = it }
+                    openItem(state.items, id, screen, style, nav, state.openFolder) { selected = it }
                 }
             }
             else -> ItemGrid(
                 posters = state.items.map { item -> item.toTvPoster(style) },
                 onClick = { poster ->
                     focusedKey = poster.key
-                    openItem(state.items, poster.key, screen, style, nav) { selected = it }
+                    openItem(state.items, poster.key, screen, style, nav, state.openFolder) { selected = it }
                 },
                 modifier = Modifier.fillMaxSize(),
                 restoreKey = focusedKey,
                 onFocusedKeyChange = { focusedKey = it },
                 refocusToken = refocusToken,
                 onNearEnd = state.loadMore,
+                minCellWidth = libraryCellWidth(state.items.firstOrNull()?.let { libraryPoster(it, style) }),
             )
         }
     }
@@ -228,21 +230,25 @@ private fun openItem(
     screen: Screen.ServerLibraries,
     style: ServerLibraryStyle,
     nav: Navigator,
+    openFolder: (ServerLibraryItem, () -> Unit, (ServerLibraryItem) -> Unit) -> Unit,
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
     val item = items.firstOrNull { it.id == id } ?: return
     if (item.kind == ServerLibraryKind.FOLDER) {
-        nav.push(
-            Screen.ServerLibraries(
-                libraryId = screen.libraryId,
-                libraryName = item.title,
-                parentId = item.id,
-                searchable = screen.searchable,
-                style = style,
-                overview = item.overview,
-                year = item.year,
-            ),
-        )
+        // A channel holding a single video opens that video's actions instead of a page with one card.
+        openFolder(item, {
+            nav.push(
+                Screen.ServerLibraries(
+                    libraryId = screen.libraryId,
+                    libraryName = item.title,
+                    parentId = item.id,
+                    searchable = screen.searchable,
+                    style = style,
+                    overview = item.overview,
+                    year = item.year,
+                ),
+            )
+        }, onVideo)
     } else {
         onVideo(item)
     }
@@ -280,7 +286,7 @@ private fun TvCategoryGrid(
     val posters = rows.flatMap { row -> row.items.map { libraryPoster(it, style).toTvPoster() } }
     val sections = rows.map { it.items.size }
     val keys = posters.map { it.key }
-    val aspect = posters.firstOrNull()?.aspectRatio ?: 1f
+    val cellWidth = libraryCellWidth(rows.firstOrNull()?.items?.firstOrNull()?.let { libraryPoster(it, style) })
     val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp))
     val scope = rememberCoroutineScope()
     val focus = remember(keys) { CategoryGridFocus(posters.size) }
@@ -306,7 +312,7 @@ private fun TvCategoryGrid(
         }.collect { if (it) nearEnd() }
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (aspect < 1f) 110.dp else 130.dp),
+        columns = GridCells.Adaptive(cellWidth),
         state = gridState,
         modifier = Modifier.fillMaxSize().testTag("library_categories").focusRestorer().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -447,7 +453,7 @@ private fun TvPosterStrip(title: String, tag: String, posters: List<LibraryPoste
                     chip = card.chip,
                     circular = card.circular,
                     onClick = { onClick(poster.key) },
-                    modifier = Modifier.width(if (wide) 280.dp else 160.dp).testTag("${tag}_card_${poster.key}"),
+                    modifier = Modifier.width(if (wide) LiveStripWidth else StripWidth).testTag("${tag}_card_${poster.key}"),
                 )
             }
         }
@@ -457,7 +463,7 @@ private fun TvPosterStrip(title: String, tag: String, posters: List<LibraryPoste
 @Composable
 private fun TvPosterSkeleton(aspect: Float, round: Boolean) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (aspect < 1f) 110.dp else 130.dp),
+        columns = GridCells.Adaptive(if (round) RoundCell else if (aspect < 1f) PortraitCell else WideCell),
         modifier = Modifier.fillMaxSize().testTag("library_skeleton"),
         contentPadding = PaddingValues(horizontal = GridPad, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -514,8 +520,9 @@ private fun ServerLibraryActionsDialog(
                     if (note != null) Text(note, color = AppColors.Ready)
                     if (error != null) Text(error, color = AppColors.Error, modifier = Modifier.testTag("library_error"))
                     if (busy) {
-                        // Phone Material, whose text colour TV Material's theme doesn't set: black on a dark card without this.
-                        SharedScreen { LibraryWait(progress) }
+                        // Phone Material, whose colours TV Material's theme doesn't set: the card's ink is given outright, so
+                        // the wait never falls back to Material's black text or its default purple spinner.
+                        SharedScreen { LibraryWait(progress, textColor = AppColors.Text, spinnerColor = AppColors.Accent) }
                     } else {
                         actions.forEachIndexed { index, action ->
                             val focus = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier
@@ -550,3 +557,18 @@ private fun ServerLibraryActionsDialog(
 }
 
 private val GridPad = 32.dp
+
+// Server libraries are long lists of channels and series, so their cards are smaller than a media library's
+// posters: more of them on screen, and a Live now / Continue watching row doesn't push the grid off it.
+private val PortraitCell = 92.dp
+private val RoundCell = 84.dp
+private val WideCell = 150.dp
+private val StripWidth = 112.dp
+private val LiveStripWidth = 200.dp
+
+private fun libraryCellWidth(poster: LibraryPoster?): Dp = when {
+    poster == null -> PortraitCell
+    poster.round || poster.aspect == 1f -> RoundCell
+    poster.aspect < 1f -> PortraitCell
+    else -> WideCell
+}

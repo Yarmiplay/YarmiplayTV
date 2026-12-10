@@ -5,8 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,20 +71,21 @@ internal fun PlayerVolumeBar(
     val label = if (muted) "Muted" else "${volume.roundToInt()}%"
     Layout(
         content = {
-            IconButton(
-                { control.setMuted(!muted); onInteract() },
-                Modifier.layoutId(VolumePart.Mute).testTag("volume_mute"),
-            ) {
-                Icon(
-                    when {
-                        muted || volume <= 0.0 -> Icons.AutoMirrored.Filled.VolumeOff
-                        volume < 50.0 -> Icons.AutoMirrored.Filled.VolumeDown
-                        else -> Icons.AutoMirrored.Filled.VolumeUp
-                    },
-                    contentDescription = if (muted) "Unmute$shortcut" else "Mute$shortcut",
-                    tint = if (onVideo) Color.White else AppColors.Text,
-                )
-            }
+            // Labelled like Menus and Screenshot beside it (unless icon labels are off in Settings).
+            val action = if (muted) "Unmute" else "Mute"
+            LabeledIconButton(
+                when {
+                    muted || volume <= 0.0 -> Icons.AutoMirrored.Filled.VolumeOff
+                    volume < 50.0 -> Icons.AutoMirrored.Filled.VolumeDown
+                    else -> Icons.AutoMirrored.Filled.VolumeUp
+                },
+                label = "$action$shortcut",
+                onClick = { control.setMuted(!muted); onInteract() },
+                modifier = Modifier.layoutId(VolumePart.Mute).testTag("volume_mute"),
+                tint = if (onVideo) Color.White else AppColors.Text,
+                onVideo = onVideo,
+                shortLabel = action,
+            )
             PlayerTrack(
                 value = if (muted) 0f else volume.toFloat(),
                 valueRange = 0f..control.max.toFloat(),

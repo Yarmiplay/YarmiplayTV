@@ -70,7 +70,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -370,14 +372,14 @@ private fun DesktopPosterLibrary(
         if (watching.isNotEmpty()) {
             item(key = "continue", span = full) {
                 DesktopStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, 168.dp, hand) { id ->
-                    openLibraryItem(state.watching + state.items, id, screen, style, nav, onVideo)
+                    openLibraryItem(state.watching + state.items, id, screen, style, nav, state.openFolder, onVideo)
                 }
             }
         }
         if (live.isNotEmpty()) {
             item(key = "live", span = full) {
                 DesktopStrip("Live now", "library_live", live.map { liveNowPoster(it) }, 260.dp, hand) { id ->
-                    openLibraryItem(live, id, screen, style, nav, onVideo)
+                    openLibraryItem(live, id, screen, style, nav, state.openFolder, onVideo)
                 }
             }
         }
@@ -413,13 +415,13 @@ private fun DesktopPosterLibrary(
                 }
                 items(row.items.map { libraryPoster(it, style) }, key = { poster -> "category_${row.title}_${poster.key}" }) { poster ->
                     LibraryPosterTile(poster, hand.testTag("${tag}_card_${poster.key}")) { id ->
-                        openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                        openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo)
                     }
                 }
             }
             else -> items(posters, key = { it.key }) { poster ->
                 LibraryPosterTile(poster, hand.testTag("library_card_${poster.key}")) { id ->
-                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                    openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo)
                 }
             }
         }
@@ -527,12 +529,12 @@ private fun PosterLibrary(
     Column(Modifier.fillMaxSize()) {
         if (watching.isNotEmpty()) {
             PosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }, kind) { id ->
-                openLibraryItem(state.watching + state.items, id, screen, style, nav, onVideo)
+                openLibraryItem(state.watching + state.items, id, screen, style, nav, state.openFolder, onVideo)
             }
         }
         if (live.isNotEmpty()) {
             PosterStrip("Live now", "library_live", live.map { liveNowPoster(it) }, kind, wide = true) { id ->
-                openLibraryItem(live, id, screen, style, nav, onVideo)
+                openLibraryItem(live, id, screen, style, nav, state.openFolder, onVideo)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -541,13 +543,13 @@ private fun PosterLibrary(
                 state.error != null && state.items.isEmpty() -> LibraryError(state.error, state.retry)
                 state.items.isEmpty() -> EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results")
                 categories != null -> CategorySections(categories, style, kind, state.loadMore) { id ->
-                    openLibraryItem(state.items, id, screen, style, nav, onVideo)
+                    openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo)
                 }
                 else -> LibraryPosterGrid(
                     state.items.map { libraryPoster(it, style) },
                     kind,
                     state.loadMore,
-                ) { id -> openLibraryItem(state.items, id, screen, style, nav, onVideo) }
+                ) { id -> openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo) }
             }
         }
     }
@@ -559,21 +561,24 @@ private fun openLibraryItem(
     screen: Screen.ServerLibraries,
     style: ServerLibraryStyle,
     nav: Navigator,
+    openFolder: (ServerLibraryItem, () -> Unit, (ServerLibraryItem) -> Unit) -> Unit,
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
     val item = items.firstOrNull { it.id == id } ?: return
     if (item.kind == ServerLibraryKind.FOLDER) {
-        nav.push(
-            Screen.ServerLibraries(
-                libraryId = screen.libraryId,
-                libraryName = item.title,
-                parentId = item.id,
-                searchable = screen.searchable,
-                style = style,
-                overview = item.overview,
-                year = item.year,
-            ),
-        )
+        openFolder(item, {
+            nav.push(
+                Screen.ServerLibraries(
+                    libraryId = screen.libraryId,
+                    libraryName = item.title,
+                    parentId = item.id,
+                    searchable = screen.searchable,
+                    style = style,
+                    overview = item.overview,
+                    year = item.year,
+                ),
+            )
+        }, onVideo)
     } else {
         onVideo(item)
     }
@@ -764,16 +769,23 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
     }
 }
 
+/** The wait while the server gets a video ready. [textColor] and [spinnerColor] default to the Material theme's. */
 @Composable
-fun LibraryWait(progress: LibraryProgress?, modifier: Modifier = Modifier) {
+fun LibraryWait(
+    progress: LibraryProgress?,
+    modifier: Modifier = Modifier,
+    textColor: Color = Color.Unspecified,
+    spinnerColor: Color = Color.Unspecified,
+) {
     val fraction = progress?.fraction
+    val spinner = spinnerColor.takeOrElse { MaterialTheme.colorScheme.primary }
     Column(modifier.testTag("library_wait"), horizontalAlignment = Alignment.CenterHorizontally) {
         if (fraction != null) {
-            CircularProgressIndicator(progress = { fraction })
+            CircularProgressIndicator(progress = { fraction }, color = spinner)
         } else {
-            CircularProgressIndicator()
+            CircularProgressIndicator(color = spinner)
         }
-        Text(libraryWaitLabel(progress), modifier = Modifier.padding(top = 12.dp))
+        Text(libraryWaitLabel(progress), color = textColor, modifier = Modifier.padding(top = 12.dp).testTag("library_wait_text"))
     }
 }
 
