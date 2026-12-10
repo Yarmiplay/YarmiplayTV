@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.0" date="2026-12-10">
+      <description>
+        <p>Library cards show the picture the server chooses for each library. A server that does not send one still uses the first picture in that library. When the server replaces a picture, the card loads the new one once the previous copy's cache time has passed.</p>
+      </description>
+    </release>
     <release version="3.6.9" date="2026-12-10">
       <description>
         <p>Channels holding a single video open straight to its Play / Add menu. On a TV, channel and server-library cards are smaller so more fit on screen, and the wait after pressing Play reads in the theme's colours. On phones in portrait, a file that can't be found or played is shown as a card under the video with normal-sized buttons (Dismiss included), the loading wait is a small note on the video, and messages come up from the bottom of the video. The player's mute button has a Mute / Unmute label.</p>
