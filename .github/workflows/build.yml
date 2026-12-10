@@ -142,7 +142,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # ubuntu-latest is 26.04, which has neither libmpv2 nor Ubuntu's OpenJDK 17. 24.04 still does,
+        # and the Linux installer is packaged with that JDK (Temurin crashes after WebRTC loads).
+        os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
