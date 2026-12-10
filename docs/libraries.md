@@ -30,8 +30,16 @@ with it. Redirects are not followed.
 `GET /yarmiplay/libraries`
 
 ```json
-[{ "id": "films", "name": "Films", "searchable": true }]
+[{ "id": "films", "name": "Films", "searchable": true, "image": "/yarmiplay/libraries/films/images/card", "image_url": "/yarmiplay/libraries/films/images/card" }]
 ```
+
+`image` and `image_url`, when present, are the same same-host path. They are the one picture for that
+library's card. `image` is used when both are set. A missing field, or a URL on another host, leaves
+the card on the first item's picture, so an older server still works. The picture request is the same
+image route as an item's picture: the session token is sent when the URL is on that host, and it is
+shown without the token when the token is not sent. The response's `Cache-Control` is how long that
+picture is kept. After that time the card loads it again, so a replaced picture shows up. A path that
+changed is a different picture and is loaded at once.
 
 `GET /yarmiplay/libraries/{library}/items?parent={id}&q={text}&cursor={cursor}`
 

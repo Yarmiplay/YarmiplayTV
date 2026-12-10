@@ -44,8 +44,29 @@ class ServerLibrariesTest {
     fun `listings parse and drop anything that is not a folder or a video`() {
         val libraries = parseLibraries(
             """[{"id":"films","name":"Films","searchable":true},{"id":"","name":"no"},{"name":"missing id"},{"id":"shorts","name":"Shorts"}]""",
+            "http://media.example:8999",
         )
         assertEquals(listOf(ServerLibrary("films", "Films", true), ServerLibrary("shorts", "Shorts", false)), libraries)
+
+        val base = "http://media.example:8999"
+        val card = "/yarmiplay/libraries/films/images/card"
+        val withPictures = parseLibraries(
+            """
+            [
+              {"id":"films","name":"Films","searchable":true,"image":"$card","image_url":"/yarmiplay/libraries/films/images/other"},
+              {"id":"shows","name":"Shows","searchable":false,"image_url":"$card?v=2"},
+              {"id":"same","name":"Same","searchable":false,"image_url":"$base$card"},
+              {"id":"off","name":"Off","searchable":false,"image":"https://cdn.example/a.jpg"},
+              {"id":"old","name":"Old","searchable":false}
+            ]
+            """.trimIndent(),
+            base,
+        )
+        assertEquals("$base$card", withPictures[0].imageUrl)
+        assertEquals("$base$card?v=2", withPictures[1].imageUrl)
+        assertEquals("$base$card", withPictures[2].imageUrl)
+        assertNull(withPictures[3].imageUrl)
+        assertNull(withPictures[4].imageUrl)
 
         val page = parseLibraryPage(
             """
@@ -294,6 +315,32 @@ class ServerLibrariesTest {
     }
 
     @Test
+    fun `a library picture stays cached for its max-age and then changes once`() {
+        ServerLibraryImageFreshness.reset()
+        try {
+            val url = "http://media.example:8999/yarmiplay/libraries/films/images/card"
+            assertNull(ServerLibraryImageFreshness.maxAgeSeconds(null))
+            assertNull(ServerLibraryImageFreshness.maxAgeSeconds("public"))
+            assertEquals(0, ServerLibraryImageFreshness.maxAgeSeconds("no-cache"))
+            assertEquals(0, ServerLibraryImageFreshness.maxAgeSeconds("no-store, max-age=60"))
+            assertEquals(60, ServerLibraryImageFreshness.maxAgeSeconds("public, max-age=60"))
+            assertEquals(86_400, ServerLibraryImageFreshness.maxAgeSeconds("public, max-age=86400"))
+            assertEquals(url, ServerLibraryImageFreshness.displayUrl(url, 0))
+            ServerLibraryImageFreshness.note(url, "public, max-age=60", 1_000)
+            assertEquals(url, ServerLibraryImageFreshness.displayUrl(url, 1_000))
+            assertEquals(url, ServerLibraryImageFreshness.displayUrl(url, 60_999))
+            assertEquals("$url#1", ServerLibraryImageFreshness.displayUrl(url, 61_000))
+            assertEquals("$url#1", ServerLibraryImageFreshness.displayUrl(url, 200_000))
+            ServerLibraryImageFreshness.note("$url#1", "public, max-age=60", 61_000)
+            assertEquals("$url#1", ServerLibraryImageFreshness.displayUrl(url, 70_000))
+            assertEquals("$url#2", ServerLibraryImageFreshness.displayUrl(url, 121_000))
+            assertEquals(url, ServerLibraryImageFreshness.canonicalUrl("$url#2"))
+        } finally {
+            ServerLibraryImageFreshness.reset()
+        }
+    }
+
+    @Test
     fun `image requests send the session token only to that server`() = runBlocking {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody("x"))
@@ -308,7 +355,19 @@ class ServerLibrariesTest {
             val http = OkHttpClient.Builder().addInterceptor(ServerLibraryImageAuth()).build()
             http.newCall(Request.Builder().url(image).build()).execute().close()
             assertEquals("Bearer secret-token", server.takeRequest().getHeader("Authorization"))
+
+            server.enqueue(MockResponse().setResponseCode(200).setHeader("Cache-Control", "public, max-age=60").setBody("x"))
+            val card = "$base/yarmiplay/libraries/films/images/card"
+            http.newCall(Request.Builder().url("$card#1").build()).execute().close()
+            val cached = server.takeRequest()
+            assertEquals("/yarmiplay/libraries/films/images/card", cached.path)
+            assertNull(cached.requestUrl?.fragment)
+            assertEquals("Bearer secret-token", cached.getHeader("Authorization"))
+            val notedAt = System.currentTimeMillis()
+            assertEquals(card, ServerLibraryImageFreshness.displayUrl(card, notedAt))
+            assertEquals("$card#1", ServerLibraryImageFreshness.displayUrl(card, notedAt + 61_000))
         } finally {
+            ServerLibraryImageFreshness.reset()
             ServerLibraryImages.use(null)
             server.shutdown()
         }

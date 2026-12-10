@@ -40,6 +40,7 @@ kotlin {
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.okhttp)
+            implementation(libs.coil.network.cache.control)
         }
         if (android) {
             getByName("androidMain").dependsOn(jvmCommon)

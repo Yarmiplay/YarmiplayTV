@@ -2,12 +2,15 @@ package com.yarmiplaytv
 
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.yarmiplaytv.data.AppSettings
 import com.yarmiplaytv.data.KnownServer
 import com.yarmiplaytv.data.SettingsStore
 import com.yarmiplaytv.device.DeviceKeyStore
 import com.yarmiplaytv.device.DeviceKeys
+import com.yarmiplaytv.libraries.LibraryImageCacheInterceptor
+import com.yarmiplaytv.libraries.LibraryImageCacheStrategy
 import com.yarmiplaytv.libraries.ServerLibraryImageAuth
 import com.yarmiplaytv.libraries.ServerLibraryImages
 import com.yarmiplaytv.local.FrameGrabber
@@ -387,19 +390,7 @@ class AppContainer(
         // At home a server's name can lead to the router: the player and images reach it where Syncplay did.
         StreamRoutes.route = SessionDns::direct
         SeekLocals.completeRelay = { url -> relay?.completeFile(url) }
-        SingletonImageLoader.setSafe { context ->
-            ImageLoader.Builder(context)
-                .components {
-                    add(
-                        OkHttpNetworkFetcherFactory(
-                            callFactory = {
-                                SharedHttp.base.newBuilder().dns(SessionDns).addInterceptor(ServerLibraryImageAuth()).build()
-                            },
-                        ),
-                    )
-                }
-                .build()
-        }
+        SingletonImageLoader.setSafe { context -> libraryImageLoader(context) }
         scope.launch {
             sync.events.collect { event -> if (event is SyncplayEvent.ServerNamed) saveUnderName(event) }
         }
@@ -417,6 +408,26 @@ class AppContainer(
                 .collect { playback.syncSubtitlePlacement() }
         }
     }
+
+    /**
+     * Pictures for every screen. A library image's `Cache-Control` decides how long its disk copy is
+     * kept. Other pictures, which send no cache header, stay on the usual disk cache.
+     */
+    @OptIn(ExperimentalCoilApi::class)
+    private fun libraryImageLoader(context: coil3.PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(LibraryImageCacheInterceptor())
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = {
+                            SharedHttp.base.newBuilder().dns(SessionDns).addInterceptor(ServerLibraryImageAuth()).build()
+                        },
+                        cacheStrategy = { LibraryImageCacheStrategy() },
+                    ),
+                )
+            }
+            .build()
 
     /** Remembers whether the current Syncplay server is a YarmiplayServerTV, and its id and access mode. */
     private suspend fun rememberServer(info: YarmiplayInfo) {

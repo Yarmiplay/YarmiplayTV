@@ -3,6 +3,7 @@ package com.yarmiplaytv.ui.shared
 import com.yarmiplaytv.libraries.ServerLibrary
 import com.yarmiplaytv.libraries.ServerLibraryApi
 import com.yarmiplaytv.libraries.ServerLibraryClient
+import com.yarmiplaytv.libraries.ServerLibraryImageFreshness
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryPage
 import com.yarmiplaytv.libraries.ServerLibraryStyle
@@ -34,6 +35,10 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Everything is keyed by the server: a different server (or protocol) starts empty. A dropped connection only hides
  * the cards; the same server coming back shows them again before the refresh lands.
+ *
+ * A card uses the picture the server sends on the library. When that field is missing, it uses the first
+ * item's picture, which is what an older server leaves the client to do. The picture is kept for the time
+ * the server's `Cache-Control` allows; the next refresh after that loads it again.
  */
 class GhostLibraryStore(
     private val scope: CoroutineScope,
@@ -115,8 +120,9 @@ class GhostLibraryStore(
             val styled = loaded.mapNotNull { library ->
                 serverLibraryStyle(library).takeIf { it != ServerLibraryStyle.LIST }?.let { library to it }
             }
-            // The cards first, with the images already known: each library's first page fills the rest in parallel.
-            cache.value = Cache(server, loaded, styled.map { (library, style) -> GhostLibraryPoster(library, style, known[library.id]) })
+            // The cards first, with the server's picture or the one already known. Each library's first page
+            // fills a card that still has no picture, and is kept so opening the library is immediate.
+            cache.value = Cache(server, loaded, styled.map { (library, style) -> GhostLibraryPoster(library, style, cardImage(library, null, known[library.id])) })
             loadedAt = now()
             val posters = coroutineScope {
                 styled.map { (library, style) ->
@@ -129,12 +135,24 @@ class GhostLibraryStore(
                         }
                         val page = catchingLoad { api.items(library.id, null, null, null) }.getOrNull()
                         if (page != null && target.value.server == server) pages[keyOf(server, library.id)] = page
-                        GhostLibraryPoster(library, style, page?.items?.firstNotNullOfOrNull { it.imageUrl } ?: known[library.id])
+                        GhostLibraryPoster(library, style, cardImage(library, page, known[library.id]))
                     }
                 }.awaitAll()
             }
             if (target.value.server == server) cache.value = Cache(server, loaded, posters)
         }
+    }
+
+    /**
+     * The server's picture when it sent one. Otherwise the first item's picture, then the picture already
+     * on screen. [ServerLibraryImageFreshness.displayUrl] keeps that URL while the server's cache lifetime
+     * covers it, and changes it once the lifetime has passed.
+     */
+    private fun cardImage(library: ServerLibrary, page: ServerLibraryPage?, known: String?): String? {
+        val raw = library.imageUrl
+            ?: page?.items?.firstNotNullOfOrNull { it.imageUrl }
+            ?: known?.let(ServerLibraryImageFreshness::canonicalUrl)
+        return raw?.let { ServerLibraryImageFreshness.displayUrl(it, now()) }
     }
 
     private companion object {

@@ -92,8 +92,17 @@ private val json = Json { ignoreUnknownKeys = true }
 fun serverLibrariesVisible(room: RoomState): Boolean =
     room.status == ConnectionStatus.CONNECTED && room.yarmiplay.session && room.yarmiplay.libraries >= 1
 
-/** One library the connected server offers. */
-data class ServerLibrary(val id: String, val name: String, val searchable: Boolean)
+/**
+ * One library the connected server offers.
+ * [imageUrl] is the picture for the library card (`image`, or `image_url` when `image` is absent): a
+ * same-host http(s) URL, or null when the server did not send one or it pointed somewhere else.
+ */
+data class ServerLibrary(
+    val id: String,
+    val name: String,
+    val searchable: Boolean,
+    val imageUrl: String? = null,
+)
 
 enum class ServerLibraryKind { FOLDER, VIDEO }
 
@@ -257,8 +266,9 @@ class ServerLibraryClient(
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
     override suspend fun libraries(): List<ServerLibrary> {
+        val baseUrl = currentSession().baseUrl
         val text = get(sessionUrl { addPathSegments("yarmiplay/libraries") })
-        return parseLibraries(text)
+        return parseLibraries(text, baseUrl)
     }
 
     override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage {
@@ -663,12 +673,79 @@ fun sessionImageAuthorization(baseUrl: String?, authorization: String?, requestU
     return authorization
 }
 
-/** Adds the session token to library image requests that stay on the session host. */
+/**
+ * Adds the session token to library image requests that stay on the session host, and remembers
+ * `Cache-Control` so a library card can load the picture again once that lifetime has passed.
+ * A `#generation` left on the URL by the card is not sent: the server's path is the cache key.
+ */
 class ServerLibraryImageAuth : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val auth = sessionImageAuthorization(ServerLibraryImages.baseUrl, ServerLibraryImages.authorization, chain.request().url.toString())
-        val request = if (auth == null) chain.request() else chain.request().newBuilder().header("Authorization", auth).build()
-        return chain.proceed(request)
+        val cleaned = chain.request().url.newBuilder().fragment(null).build()
+        val auth = sessionImageAuthorization(ServerLibraryImages.baseUrl, ServerLibraryImages.authorization, cleaned.toString())
+        val builder = chain.request().newBuilder().url(cleaned)
+        if (auth != null) builder.header("Authorization", auth)
+        val response = chain.proceed(builder.build())
+        ServerLibraryImageFreshness.note(cleaned.toString(), response.header("Cache-Control"))
+        return response
+    }
+}
+
+/**
+ * How long a library picture may stay cached, from the server's `Cache-Control`.
+ * The card keeps one URL while that time still covers the bytes. After it, the next load uses a
+ * new fragment so the previous bitmap is not shown again. The fragment is not part of the request.
+ */
+object ServerLibraryImageFreshness {
+    private data class Entry(val generation: Int, val freshUntilMs: Long)
+
+    private val entries = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+    private val maxAge = Regex("""(?:^|,\s*)max-age=(\d+)""", RegexOption.IGNORE_CASE)
+
+    /** Records the lifetime of a response for [url]. No `Cache-Control` leaves the previous entry as it is. */
+    fun note(url: String, cacheControl: String?, nowMs: Long = System.currentTimeMillis()) {
+        val seconds = maxAgeSeconds(cacheControl) ?: return
+        val base = canonicalUrl(url)
+        synchronized(entries) {
+            val generation = entries[base]?.generation ?: 0
+            val until = if (seconds == 0) nowMs else nowMs + seconds * 1000L
+            entries[base] = Entry(generation, until)
+        }
+    }
+
+    /**
+     * The model for a library card. Stable while the recorded lifetime still covers [nowMs].
+     * Once it has passed, one new fragment is added and further calls keep it until the next response.
+     */
+    fun displayUrl(url: String, nowMs: Long = System.currentTimeMillis()): String {
+        val base = canonicalUrl(url)
+        synchronized(entries) {
+            val entry = entries[base] ?: return base
+            if (nowMs < entry.freshUntilMs) {
+                return if (entry.generation == 0) base else "$base#${entry.generation}"
+            }
+            val next = entry.generation + 1
+            entries[base] = Entry(next, Long.MAX_VALUE)
+            return "$base#$next"
+        }
+    }
+
+    /** The URL without a card generation fragment. */
+    fun canonicalUrl(url: String): String {
+        val hash = url.indexOf('#')
+        return if (hash < 0) url else url.substring(0, hash)
+    }
+
+    /** Seconds from `max-age`, 0 for `no-cache` or `no-store`, or null when the header says nothing. */
+    fun maxAgeSeconds(cacheControl: String?): Int? {
+        if (cacheControl.isNullOrBlank()) return null
+        if (cacheControl.contains("no-store", ignoreCase = true) || cacheControl.contains("no-cache", ignoreCase = true)) {
+            return 0
+        }
+        return maxAge.find(cacheControl)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    internal fun reset() {
+        entries.clear()
     }
 }
 
@@ -706,13 +783,23 @@ fun relayLength(code: Int, contentRange: String?, contentLength: Long): Long? {
 
 private val CONTENT_RANGE = Regex("""bytes \d+-\d+/(\d+)""")
 
-fun parseLibraries(text: String): List<ServerLibrary> {
+/**
+ * `image` and `image_url` are the same same-host path for the library card. `image` wins when both
+ * are set. A missing or off-host value leaves [ServerLibrary.imageUrl] null so the card can fall
+ * back to the first item's picture.
+ */
+fun parseLibraries(text: String, baseUrl: String): List<ServerLibrary> {
     val array = parseJson(text) as? JsonArray ?: throw ServerLibraryException(SERVER_LIBRARY_ERROR)
     return array.mapNotNull { element ->
         val o = element as? JsonObject ?: return@mapNotNull null
         val id = o.text("id") ?: return@mapNotNull null
         val name = o.text("name") ?: return@mapNotNull null
-        ServerLibrary(id, name, o.bool("searchable") == true)
+        ServerLibrary(
+            id = id,
+            name = name,
+            searchable = o.bool("searchable") == true,
+            imageUrl = serverLibraryImageUrl(baseUrl, o.text("image") ?: o.text("image_url")),
+        )
     }
 }
 
