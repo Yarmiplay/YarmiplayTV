@@ -82,8 +82,9 @@ On a channel: `live`, `live_title`, `live_game`, `live_image` (same-host only). 
 also listed from `GET /yarmiplay/libraries/channels/live`, which returns the same item shape.
 A missing route hides that row and leaves the channel grid. Opening a channel folder lists its
 first page; when that is a single video with no further pages, the app goes straight to that
-video's Play / Add actions (with the channel's picture and overview if the video has none)
-instead of a page holding one card. A folder that takes longer than 2.5 s to list opens as a page.
+video's Play / Add actions instead of a page holding one card. Those actions carry the channel's
+name as the title, with the video's own title and subtitle (minus repeats) as the subtitle, and the
+channel's picture and overview if the video has none. A folder that takes longer than 2.5 s to list opens as a page.
 
 `POST /yarmiplay/libraries/{library}/items/{id}/request`
 

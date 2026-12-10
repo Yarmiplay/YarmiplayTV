@@ -52,4 +52,20 @@ class OnlyVideoTest {
         assertEquals("About", shown.overview)
         assertEquals("own.jpg", item("v").copy(imageUrl = "own.jpg").inFolder(folder).imageUrl)
     }
+
+    @Test
+    fun `the video is shown under the channel's name`() {
+        val channel = item("f", ServerLibraryKind.FOLDER).copy(title = "C4 en Alerta")
+        // A live stream titled just "Live", with the same subtitle.
+        val live = item("v").copy(title = "Live", subtitle = "Live").inFolder(channel)
+        assertEquals("C4 en Alerta", live.title)
+        assertEquals("Live", live.subtitle)
+        // A past broadcast keeps its own title and date as the subtitle.
+        val vod = item("v").copy(title = "WE ROBBIN", subtitle = "10 Dec 2026").inFolder(channel)
+        assertEquals("WE ROBBIN · 10 Dec 2026", vod.subtitle)
+        // Nothing left once the channel's name is dropped.
+        assertNull(item("v").copy(title = "c4 en alerta", subtitle = null).inFolder(channel).subtitle)
+        // A folder with no name keeps the video's own title.
+        assertEquals("Live", item("v").copy(title = "Live").inFolder(channel.copy(title = " ")).title)
+    }
 }

@@ -69,11 +69,26 @@ class ServerLibraryBrowserState(
 fun onlyVideo(page: ServerLibraryPage): ServerLibraryItem? =
     page.items.singleOrNull()?.takeIf { it.kind == ServerLibraryKind.VIDEO && page.nextCursor == null }
 
-/** A folder's only video, shown with the folder's picture and overview where it has none of its own. */
-fun ServerLibraryItem.inFolder(folder: ServerLibraryItem): ServerLibraryItem = copy(
-    imageUrl = imageUrl ?: folder.imageUrl,
-    overview = overview ?: folder.overview,
-)
+/**
+ * A folder's only video, shown under the folder's name (a live channel's stream is often just titled "Live"). The
+ * video's own title and subtitle move to the subtitle, without repeats. The folder's picture and overview fill in
+ * where the video has none of its own.
+ */
+fun ServerLibraryItem.inFolder(folder: ServerLibraryItem): ServerLibraryItem {
+    val channel = folder.title.trim()
+    if (channel.isEmpty()) return copy(imageUrl = imageUrl ?: folder.imageUrl, overview = overview ?: folder.overview)
+    val detail = listOfNotNull(title, subtitle)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.equals(channel, ignoreCase = true) }
+        .distinctBy { it.lowercase() }
+        .joinToString(" · ")
+    return copy(
+        title = channel,
+        subtitle = detail.ifEmpty { null },
+        imageUrl = imageUrl ?: folder.imageUrl,
+        overview = overview ?: folder.overview,
+    )
+}
 
 /** How long a channel folder may take to list before it opens as a page anyway. */
 private const val FOLDER_PEEK_MS = 2_500L
