@@ -86,6 +86,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -210,11 +211,21 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
     }
     LaunchedEffect(seekFlash) { if (seekFlash != null) { delay(700); seekFlash = null } }
 
+    // RoomSidePanel is only composed in landscape; portrait must use the modal sheet or room/chat/playlist never appear.
+    var portraitLayout by remember { mutableStateOf(false) }
+    // A portrait video filling the upright screen, controls on the video as in landscape. Shared with the root,
+    // which leaves out the navigation bar then; it ends when the player does.
+    var portraitFullscreen by PlayerPortraitFullscreen::active
+    DisposableEffect(Unit) { onDispose { PlayerPortraitFullscreen.active = false } }
+    // A landscape video fills the screen by turning the phone instead.
+    LaunchedEffect(state.displayAspect) { if (state.displayAspect >= 1.0) portraitFullscreen = false }
+
     PlatformBackHandler {
         when {
             // Only the desktop's mini player gets Back (Esc): it goes back to the full window first.
             pip.active -> pip.toggle()
             sheet != null -> sheet = null
+            portraitLayout && portraitFullscreen -> portraitFullscreen = false
             else -> nav.back()
         }
     }
@@ -238,8 +249,6 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
         seekBy = ::seekBy,
         skip = { forward -> container.playlist.skip(forward); touch() },
     )
-    // RoomSidePanel is only composed in landscape; portrait must use the modal sheet or room/chat/playlist never appear.
-    var portraitLayout by remember { mutableStateOf(false) }
     fun openSheet(kind: PlayerSheet) {
         lastSheet = kind
         val tab = when (kind) {
@@ -291,12 +300,27 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
         val isPortrait = maxWidth < maxHeight
         val screenWidth = maxWidth
         portraitLayout = isPortrait
-        val fullscreenToggle = rememberFullscreenToggle(isPortrait)
+        // The video fills the screen with its controls on it: landscape, or a portrait video in portrait full screen.
+        // Otherwise (the portrait layout) the video is a strip with nothing on top and the controls in cards below it.
+        val immersive = !isPortrait || portraitFullscreen
+        val turnPhone = rememberFullscreenToggle(isPortrait)
+        val fullscreenToggle: (() -> Unit)? = turnPhone?.let { turn ->
+            {
+                when (fullscreenMove(isPortrait, portraitFullscreen, state.displayAspect)) {
+                    FullscreenMove.ENTER_PORTRAIT -> portraitFullscreen = true
+                    FullscreenMove.EXIT_PORTRAIT -> portraitFullscreen = false
+                    FullscreenMove.ROTATE -> {
+                        portraitFullscreen = false
+                        turn()
+                    }
+                }
+            }
+        }
         fullscreenHolder.value = fullscreenToggle
-        FullscreenLandscape(pictureInPicture = pip.active, isPortrait = isPortrait)
-        // The portrait video is a short 16:9 strip. A card with buttons on it covers the back button, fullscreen and
-        // toasts, and floated over the controls below it overlaps them, so portrait puts it first under the video.
-        val liftStatusCard = isPortrait &&
+        FullscreenLandscape(pictureInPicture = pip.active, systemBars = !immersive)
+        // The portrait video is a short strip. A card with buttons floated over the controls below it overlaps them,
+        // so the portrait layout puts it first under the video.
+        val liftStatusCard = !immersive &&
             (status is PlaylistStatus.NotFound || status is PlaylistStatus.Failed || status is PlaylistStatus.Untrusted)
 
         Layout(
@@ -326,28 +350,27 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                         if (!liftStatusCard) {
                             CenterStatus(container, nav, status, nowPlaying == null, state.fileLoaded, inRoom, compact = isPortrait)
                         }
-                        RelayOnPlayer(container, state.fileLoaded, controls, isPortrait = isPortrait)
+                        RelayOnPlayer(container, state.fileLoaded, controls, strip = !immersive)
 
                         if (state.buffering && state.fileLoaded) {
-                            // Portrait: under the back / full screen row instead of between its buttons.
-                            Chip("Buffering… %.0fs cached".format(state.cacheSeconds), AppColors.NotReady, Modifier.align(Alignment.TopCenter).padding(top = if (isPortrait) 56.dp else 24.dp))
+                            Chip("Buffering… %.0fs cached".format(state.cacheSeconds), AppColors.NotReady, Modifier.align(Alignment.TopCenter).padding(top = if (immersive) 24.dp else 12.dp))
                         }
                         seekFlash?.let { Chip(it, AppColors.Accent, Modifier.align(Alignment.Center)) }
-                        if (isPortrait) {
-                            // The strip's top corners hold Back and full screen, so messages come up from the bottom.
-                            PlayerToasts(container, Modifier.align(Alignment.BottomStart).padding(8.dp), maxWidth = screenWidth * 0.62f)
-                        } else {
+                        if (immersive) {
                             PlayerToasts(container, Modifier.align(Alignment.TopStart).padding(16.dp))
+                        } else {
+                            // The strip is short: messages come up from its bottom corner, clear of the buffering chip.
+                            PlayerToasts(container, Modifier.align(Alignment.BottomStart).padding(8.dp), maxWidth = screenWidth * 0.62f)
                         }
-                        if (!isPortrait) {
+                        if (immersive) {
                             MalNoticeCard(container, onPick = { openSheet(PlayerSheet.MAL) }, Modifier.align(Alignment.TopEnd).padding(top = 72.dp, start = 16.dp, end = 16.dp))
                         }
                         SkipSegmentButton(
                             container,
-                            if (isPortrait) {
-                                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp)
-                            } else {
+                            if (immersive) {
                                 Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = SkipButtonBottom)
+                            } else {
+                                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp)
                             },
                             hint = skipKeyHint,
                         )
@@ -358,12 +381,14 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                         VoiceSpeakingOverlay(
                             speakingNames,
                             Modifier
-                                .align(if (isPortrait) Alignment.TopStart else Alignment.CenterStart)
-                                .padding(start = 12.dp, top = if (isPortrait) 56.dp else 0.dp),
+                                .align(if (immersive) Alignment.CenterStart else Alignment.TopStart)
+                                .padding(start = 12.dp, top = if (immersive) 0.dp else 12.dp),
                         )
 
-                        androidx.compose.animation.AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-                            Box(Modifier.fillMaxSize().testTag(if (isPortrait) "video_overlay" else "player_controls")) {
+                        // The portrait layout keeps the strip clear: Back, picture-in-picture and full screen are on
+                        // the title card below it, and the rest of the controls in the cards under that.
+                        androidx.compose.animation.AnimatedVisibility(immersive && controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().testTag("player_controls")) {
                                 Row(
                                     Modifier.fillMaxWidth().hoverable(barsHover)
                                         .background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(8.dp),
@@ -375,19 +400,13 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                     } else {
                                         IconButton(nav::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
                                     }
-                                    if (isPortrait) {
-                                        Spacer(Modifier.weight(1f))
-                                    } else {
-                                        Text(nowPlaying?.let(::playerTitle) ?: "Nothing playing", color = OnVideo.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    }
-                                    if (!isPortrait) {
-                                        // Status cluster (room · ready · ping · compact mic); hides with HUD — no video Mic badge.
-                                        LiveRoomStatus(
-                                            container,
-                                            room,
-                                            playerStreamingLabel(container, controls, state.fileLoaded)?.takeIf { controls },
-                                        )
-                                    }
+                                    Text(nowPlaying?.let(::playerTitle) ?: "Nothing playing", color = OnVideo.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    // Status cluster (room · ready · ping · compact mic); hides with HUD — no video Mic badge.
+                                    LiveRoomStatus(
+                                        container,
+                                        room,
+                                        playerStreamingLabel(container, controls, state.fileLoaded)?.takeIf { controls },
+                                    )
                                     if (pip.supported && state.fileLoaded) {
                                         IconButton(pip.toggle, Modifier.testTag("pip")) {
                                             Icon(Icons.Filled.PictureInPictureAlt, contentDescription = pictureInPictureLabel, tint = Color.White)
@@ -395,14 +414,10 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                     }
                                     fullscreenToggle?.let { toggle ->
                                         IconButton({ toggle(); touch() }, Modifier.testTag("fullscreen")) {
-                                            Icon(
-                                                if (isPortrait) Icons.Filled.Fullscreen else Icons.Filled.FullscreenExit,
-                                                contentDescription = if (isPortrait) "Full screen" else "Exit full screen",
-                                                tint = Color.White,
-                                            )
+                                            Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit full screen", tint = Color.White)
                                         }
                                     }
-                                    if (!isPortrait && hideControlsButton) {
+                                    if (hideControlsButton) {
                                         TextButton(
                                             { controls = false },
                                             Modifier.testTag("hide_controls"),
@@ -414,43 +429,42 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                     }
                                 }
 
-                                if (!isPortrait) {
-                                    if (state.fileLoaded) {
-                                        val skips = inRoom && room.playlist.isNotEmpty()
-                                        Row(
-                                            Modifier.align(Alignment.Center),
-                                            horizontalArrangement = Arrangement.spacedBy(if (skips) 16.dp else 32.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            if (skips) {
-                                                RoundButton(Icons.Filled.SkipPrevious, "Previous in the playlist", enabled = container.playlist.skipTarget(room, forward = false) != null, modifier = Modifier.testTag("skip_previous")) { input.skip(false) }
-                                            }
-                                            RoundButton(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds") { seekBy(-step) }
-                                            RoundButton(if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (state.paused) "Play" else "Pause", big = true, modifier = Modifier.testTag("play_pause")) { togglePause() }
-                                            RoundButton(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds") { seekBy(step) }
-                                            if (skips) {
-                                                RoundButton(Icons.Filled.SkipNext, "Next in the playlist", enabled = container.playlist.skipTarget(room, forward = true) != null, modifier = Modifier.testTag("skip_next")) { input.skip(true) }
-                                            }
+                                if (state.fileLoaded) {
+                                    val skips = inRoom && room.playlist.isNotEmpty()
+                                    Row(
+                                        Modifier.align(Alignment.Center),
+                                        horizontalArrangement = Arrangement.spacedBy(if (skips) 16.dp else 32.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (skips) {
+                                            RoundButton(Icons.Filled.SkipPrevious, "Previous in the playlist", enabled = container.playlist.skipTarget(room, forward = false) != null, modifier = Modifier.testTag("skip_previous")) { input.skip(false) }
+                                        }
+                                        RoundButton(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds") { seekBy(-step) }
+                                        RoundButton(if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (state.paused) "Play" else "Pause", big = true, modifier = Modifier.testTag("play_pause")) { togglePause() }
+                                        RoundButton(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds") { seekBy(step) }
+                                        if (skips) {
+                                            RoundButton(Icons.Filled.SkipNext, "Next in the playlist", enabled = container.playlist.skipTarget(room, forward = true) != null, modifier = Modifier.testTag("skip_next")) { input.skip(true) }
                                         }
                                     }
-                                    BottomControls(
-                                        container = container,
-                                        inRoom = inRoom,
-                                        ready = room.isReady == true,
-                                        voiceUi = voiceUi,
-                                        onInteract = ::touch,
-                                        onSheet = { openSheet(it); touch() },
-                                        onMenus = { openMenus(); touch() },
-                                        modifier = Modifier.align(Alignment.BottomCenter).hoverable(barsHover),
-                                    )
                                 }
+                                BottomControls(
+                                    container = container,
+                                    inRoom = inRoom,
+                                    ready = room.isReady == true,
+                                    voiceUi = voiceUi,
+                                    onInteract = ::touch,
+                                    onSheet = { openSheet(it); touch() },
+                                    onMenus = { openMenus(); touch() },
+                                    modifier = Modifier.align(Alignment.BottomCenter).hoverable(barsHover),
+                                )
                             }
                         }
                     }
                 }
 
-                // Child 1: Portrait bottom section (title, details, controls) or Landscape RoomSidePanel
-                if (isPortrait) {
+                // Child 1: Portrait bottom section (title, details, controls) or Landscape RoomSidePanel. Nothing in
+                // portrait full screen, where the video has the whole screen.
+                if (!immersive) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         // fillMaxWidth (not fillMaxSize): scroll must measure content taller than the viewport.
                         Column(
@@ -476,16 +490,24 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                     .clickable { titleExpanded = !titleExpanded },
                             ) {
                                 SurfaceInk {
+                                // The card heads the page under the video: Back first, then the title, then the
+                                // buttons that change how the video is shown. A player window of its own has no Back.
+                                val headerBack = !roomElsewhere
                                 Column(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(start = if (headerBack) 4.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.Top,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
+                                        if (headerBack) {
+                                            IconButton(nav::back, Modifier.testTag("player_back")) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = AppColors.Text)
+                                            }
+                                        }
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
                                                 nowPlaying?.let(::playerTitle) ?: "No media loaded",
@@ -504,6 +526,16 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                     maxLines = if (titleExpanded) Int.MAX_VALUE else 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
+                                            }
+                                        }
+                                        if (pip.supported && state.fileLoaded) {
+                                            IconButton(pip.toggle, Modifier.testTag("pip")) {
+                                                Icon(Icons.Filled.PictureInPictureAlt, contentDescription = pictureInPictureLabel, tint = AppColors.Text)
+                                            }
+                                        }
+                                        fullscreenToggle?.let { toggle ->
+                                            IconButton({ toggle(); touch() }, Modifier.testTag("fullscreen")) {
+                                                Icon(Icons.Filled.Fullscreen, contentDescription = "Full screen", tint = AppColors.Text)
                                             }
                                         }
                                         IconButton(
@@ -778,7 +810,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                             }
                         }
                     }
-                } else if (!roomElsewhere) {
+                } else if (!isPortrait && !roomElsewhere) {
                     RoomSidePanel(container)
                 }
             },
@@ -789,9 +821,10 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
             val videoMeasurable = measurables[0]
             val secondMeasurable = measurables.getOrNull(1)
 
-            if (isPortrait) {
+            if (!immersive) {
                 val videoWidth = constraints.maxWidth
-                val videoHeight = (videoWidth * 9 / 16).coerceAtMost(constraints.maxHeight / 2)
+                // A portrait video gets a taller strip, up to half the screen, instead of a small picture in a 16:9 one.
+                val videoHeight = portraitStripHeight(videoWidth, constraints.maxHeight, state.displayAspect)
                 val videoPlaceable = videoMeasurable.measure(
                     Constraints.fixed(videoWidth, videoHeight)
                 )
@@ -1230,19 +1263,20 @@ private fun BoxScope.RelayOnPlayer(
     container: AppContainer,
     fileLoaded: Boolean,
     controlsVisible: Boolean,
-    isPortrait: Boolean = false,
+    /** The portrait layout's short video strip, which has room only for a small note. */
+    strip: Boolean = false,
 ) {
     val relay = container.relay ?: return
     val relayStatus by relay.status.collectAsStateWithLifecycle()
     val ping by container.sync.pingMillis.collectAsStateWithLifecycle()
     val status = relayStatus ?: return
     when {
-        !isPortrait && status.streamingLineVisible(controlsVisible, fileLoaded) && !controlsVisible -> Chip(
+        !strip && status.streamingLineVisible(controlsVisible, fileLoaded) && !controlsVisible -> Chip(
             status.text.withPing(ping),
             AppColors.Ready,
             Modifier.align(Alignment.TopCenter).padding(top = 24.dp).widthIn(max = 280.dp).testTag("relay_streaming"),
         )
-        status.playbackHint(fileLoaded) == RelayHint.Downloading && isPortrait -> VideoWait(
+        status.playbackHint(fileLoaded) == RelayHint.Downloading && strip -> VideoWait(
             status.text,
             detail = null,
             fraction = status.fraction,
@@ -1417,6 +1451,41 @@ private fun StatusButtons(modifier: Modifier = Modifier, content: @Composable ()
             }
         }
     }
+}
+
+/** What the full-screen button does on a phone or tablet. */
+internal enum class FullscreenMove {
+    /** A portrait video fills the screen with the phone still upright. */
+    ENTER_PORTRAIT,
+
+    /** Back to the portrait layout: video strip on top, cards below. */
+    EXIT_PORTRAIT,
+
+    /** Turn the phone: into landscape full screen, or from it back to portrait. */
+    ROTATE,
+}
+
+/** True for a video taller than it is wide. [aspect] is width over height as shown, 0 while unknown. */
+internal fun isPortraitVideo(aspect: Double): Boolean = aspect > 0.0 && aspect < 1.0
+
+/**
+ * The full-screen button in portrait fills the screen with a portrait video and turns the phone for anything else.
+ * In landscape it always turns the phone back.
+ */
+internal fun fullscreenMove(isPortrait: Boolean, portraitFullscreen: Boolean, aspect: Double): FullscreenMove = when {
+    isPortrait && portraitFullscreen -> FullscreenMove.EXIT_PORTRAIT
+    isPortrait && isPortraitVideo(aspect) -> FullscreenMove.ENTER_PORTRAIT
+    else -> FullscreenMove.ROTATE
+}
+
+/**
+ * Height of the portrait layout's video strip, in pixels: the video's own shape, never shorter than 16:9 and never
+ * more than half of [maxHeight]. 16:9 while [aspect] is unknown (0).
+ */
+internal fun portraitStripHeight(width: Int, maxHeight: Int, aspect: Double): Int {
+    val wide = width * 9 / 16
+    val natural = if (aspect > 0.0) (width / aspect).toInt() else wide
+    return natural.coerceAtLeast(wide).coerceAtMost(maxHeight / 2)
 }
 
 /** Indexes of [widths] split into rows no wider than [maxWidth]; an item wider than that gets a row to itself. */

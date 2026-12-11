@@ -29,7 +29,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 data class MpvOptions(
     /** mpv --hwdec value; "no" forces software decoding. The list falls back left to right. */
@@ -69,6 +71,12 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     /** Bytes of the loaded libavfilter, or null when the file cannot be read. */
     private val filterLibrary: ByteArray? by lazy { readFilterLibrary() }
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // The surface size is set off the main thread: see surfaceChanged.
+    private val surfaceSizeThread = Executors.newSingleThreadExecutor { Thread(it, "mpv-surface-size").apply { isDaemon = true } }
+    private val pendingSurfaceSize = AtomicReference<String?>(null)
+    private val surfaceSizeLock = Any()
+    @Volatile private var destroyed = false
     /** What mpv was last told to play, so an AC-4 decision does not set `aid` again on every track update. */
     private var appliedAid: String? = null
     /** Main thread only: playback that should run but doesn't, and what has been given up for it this session. */
@@ -443,7 +451,15 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             surfaceWidth = width
             surfaceHeight = height
-            mpv.setPropertyString("android-surface-size", "${width}x$height")
+            // mpv takes its core lock for this. A resize while the core starts a MediaCodec decoder (the portrait
+            // strip grows when a portrait video's size arrives) left the main thread waiting on a core that waited
+            // on the surface: the app froze. Set it on its own thread instead; only the latest size is applied.
+            if (pendingSurfaceSize.getAndSet("${width}x$height") == null) {
+                surfaceSizeThread.execute {
+                    val size = pendingSurfaceSize.getAndSet(null) ?: return@execute
+                    synchronized(surfaceSizeLock) { if (!destroyed) mpv.setPropertyString("android-surface-size", size) }
+                }
+            }
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -1055,6 +1071,8 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     }
 
     fun destroy() {
+        synchronized(surfaceSizeLock) { destroyed = true }
+        surfaceSizeThread.shutdown()
         setDebugMode(false)
         mainHandler.removeCallbacksAndMessages(null)
         mpv.removeObserver(this)

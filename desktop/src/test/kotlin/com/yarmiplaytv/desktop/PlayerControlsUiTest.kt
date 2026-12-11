@@ -457,7 +457,7 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `portrait player keeps bottom controls visible while video overlay auto-hides`() = runComposeUiTest {
+    fun `portrait player keeps the video clear, with back and picture-in-picture on the title card`() = runComposeUiTest {
         val lifecycle = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         }
@@ -470,13 +470,16 @@ class PlayerControlsUiTest {
         }
         settle()
         assertTrue(controlsShowing())
-        assertTrue(onAllNodesWithTag("video_overlay").fetchSemanticsNodes().isNotEmpty())
+        // Only the controls card: nothing is drawn over the video strip.
+        assertEquals(1, onAllNodesWithTag("player_controls").fetchSemanticsNodes().size)
+        onNode(hasTestTag("player_back") and hasAnyAncestor(hasTestTag("title_card"))).assertExists()
+        onNode(hasTestTag("pip") and hasAnyAncestor(hasTestTag("title_card"))).assertExists()
 
-        // After the auto-hide timeout, the top video overlay fades out, while the bottom portrait controls remain visible.
+        // The auto-hide timeout has nothing to hide in portrait.
         mainClock.advanceTimeBy(3_000)
         waitForIdle()
-        assertFalse("video overlay auto-hides while playing", onAllNodesWithTag("video_overlay").fetchSemanticsNodes().isNotEmpty())
-        assertTrue("portrait bottom controls stay visible", controlsShowing())
+        onNodeWithTag("player_back").assertExists()
+        assertTrue("portrait controls stay visible", controlsShowing())
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("seek_slider").assertExists()
     }
@@ -552,12 +555,9 @@ class PlayerControlsUiTest {
         settle()
         assertTrue("ready toggled to true", app.sync.room.value.isReady == true)
 
-        // Video overlay auto-hides after timeout
+        // Room card and ready button stay after the controls' auto-hide timeout
         mainClock.advanceTimeBy(3_000)
         waitForIdle()
-        assertFalse("video overlay auto-hided", onAllNodesWithTag("video_overlay").fetchSemanticsNodes().isNotEmpty())
-
-        // Room card and ready button stay visible even when video overlay is hidden
         onNodeWithTag("portrait_room_card").assertExists()
         onNodeWithTag("player_ready").assertExists()
     }

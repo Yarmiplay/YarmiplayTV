@@ -302,7 +302,7 @@ actual fun VideoSurface(player: Player, modifier: Modifier) = DesktopVideo.surfa
 
 /** The desktop window decides about full screen itself (double-click, F). */
 @Composable
-actual fun FullscreenLandscape(pictureInPicture: Boolean, isPortrait: Boolean) = Unit
+actual fun FullscreenLandscape(pictureInPicture: Boolean, systemBars: Boolean) = Unit
 
 @Composable
 actual fun rememberFullscreenToggle(isPortrait: Boolean): (() -> Unit)? = null

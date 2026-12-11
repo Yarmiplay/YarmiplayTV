@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.2" date="2026-12-11">
+      <description>
+        <p>Upright phones keep the video clear, with Back, picture-in-picture and full screen under it; portrait videos fill the upright screen in full screen; picture-in-picture no longer shows the app's tabs.</p>
+      </description>
+    </release>
     <release version="3.7.1" date="2026-12-10">
       <description>
         <p>A channel that opens straight to its only video now shows the channel's name on the Play / Add menu, with the video's own title underneath, instead of just Live.</p>

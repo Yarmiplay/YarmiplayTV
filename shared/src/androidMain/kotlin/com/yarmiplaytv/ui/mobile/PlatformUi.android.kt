@@ -101,7 +101,7 @@ actual fun VideoSurface(player: Player, modifier: Modifier) {
 }
 
 @Composable
-actual fun FullscreenLandscape(pictureInPicture: Boolean, isPortrait: Boolean) {
+actual fun FullscreenLandscape(pictureInPicture: Boolean, systemBars: Boolean) {
     val context = LocalContext.current
     val view = LocalView.current
     DisposableEffect(view) {
@@ -113,7 +113,7 @@ actual fun FullscreenLandscape(pictureInPicture: Boolean, isPortrait: Boolean) {
     val activity = remember(context) { context.findActivity() }
     val insets = remember(activity, view) { activity?.window?.let { WindowCompat.getInsetsController(it, view) } }
     SideEffect {
-        if (isPortrait) {
+        if (systemBars) {
             insets?.show(WindowInsetsCompat.Type.systemBars())
         } else {
             insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

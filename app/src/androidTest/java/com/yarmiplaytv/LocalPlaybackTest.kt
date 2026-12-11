@@ -3,6 +3,7 @@ package com.yarmiplaytv
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.net.Uri
@@ -143,6 +144,13 @@ class LocalPlaybackTest {
         }
         compose.waitUntil(5_000) { container.player.currentPosition() > 2.0 }
 
+        // Portrait keeps the video clear, with the controls below it: tapping toggles the controls drawn on the
+        // video, so go to landscape full screen first. The clip is wide, so the button turns the phone.
+        if (compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            compose.waitUntilExactlyOneExists(hasTestTag("fullscreen"), 5_000)
+            compose.onNodeWithTag("fullscreen").performClick()
+            compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        }
         // Taps go to an empty spot, away from the centre buttons and the top/bottom bars.
         compose.waitUntilExactlyOneExists(hasTestTag("play_pause"), 5_000)
         compose.waitUntilExactlyOneExists(hasTestTag("fullscreen"), 5_000)

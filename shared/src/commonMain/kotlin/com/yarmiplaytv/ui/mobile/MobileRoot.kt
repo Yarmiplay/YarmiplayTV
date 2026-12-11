@@ -174,13 +174,17 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
                 // On desktop the player is fullscreen, covering the window
                 CompositionLocalProvider(LocalContentColor provides AppColors.Text) { MobilePlayerScreen(container, nav) }
             } else {
+                // The player has the whole window, without the navigation bar: in landscape, in Android's
+                // picture-in-picture window (portrait-shaped for a portrait video), and in portrait full screen.
+                val androidPip = !pictureInPictureWindow && (pip.active || PlayerPictureInPicture.active)
+                val playerFills = screen == Screen.Player && (!isPortrait || androidPip || PlayerPortraitFullscreen.active)
                 MobileScaffold(
                     container = container,
                     snackbar = snackbar,
                     selected = selectedTab,
                     style = style,
                     screen = screen,
-                    isPortrait = isPortrait,
+                    playerFills = playerFills,
                     desktopPip = desktopPip,
                     onTab = {
                         if (it.screen == Screen.Player) {
@@ -249,13 +253,14 @@ private fun MobileScaffold(
     selected: Tab,
     style: SectionNav,
     screen: Screen,
-    isPortrait: Boolean,
+    /** The player is showing and takes the whole window: no navigation bar and no insets around it. */
+    playerFills: Boolean,
     desktopPip: Boolean = false,
     onTab: (Tab) -> Unit,
     onOpenPlayer: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val showBottomBar = style == SectionNav.BAR && (screen != Screen.Player || isPortrait)
+    val showBottomBar = style == SectionNav.BAR && !playerFills
     // Snow's cards are pale under a dark page, so the bar's labels follow the card ink. Every other theme keeps the defaults.
     val onCard = AppColors.OnSurface != AppColors.Text
     val barColors = if (onCard) {
@@ -305,7 +310,7 @@ private fun MobileScaffold(
             }
         },
     ) { padding ->
-        val contentPadding = if (screen == Screen.Player && !isPortrait) PaddingValues(0.dp) else padding
+        val contentPadding = if (playerFills) PaddingValues(0.dp) else padding
         Row(Modifier.fillMaxSize().padding(contentPadding)) {
             when (style) {
                 SectionNav.RAIL -> if (screen != Screen.Player) {

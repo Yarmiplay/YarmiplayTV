@@ -75,15 +75,16 @@ expect fun toggleRoomSidePanel(tab: RoomPanelTab): Boolean
 expect fun RoomSidePanel(container: AppContainer)
 
 /**
- * Landscape, edge-to-edge with hidden system bars and the screen kept on while the player is on screen. In
- * picture-in-picture ([pictureInPicture]) only the screen stays on: the window is the system's then.
+ * Keeps the screen on while the player is on screen, and hides the system bars unless [systemBars] (the portrait
+ * layout keeps them; landscape and portrait full screen are edge to edge). In picture-in-picture
+ * ([pictureInPicture]) only the screen stays on: the window is the system's then.
  */
 @Composable
-expect fun FullscreenLandscape(pictureInPicture: Boolean = false, isPortrait: Boolean = false)
+expect fun FullscreenLandscape(pictureInPicture: Boolean = false, systemBars: Boolean = false)
 
 /**
- * Toggles the player between portrait and full-screen landscape on Android phones and tablets, or null on desktop
- * (where double-click and F toggle the window's full screen).
+ * Turns an Android phone or tablet between portrait and full-screen landscape, or null on desktop (where
+ * double-click and F toggle the window's full screen). [isPortrait] is the orientation now.
  */
 @Composable
 expect fun rememberFullscreenToggle(isPortrait: Boolean): (() -> Unit)?
@@ -96,6 +97,14 @@ class PictureInPicture(val supported: Boolean, val active: Boolean, val toggle: 
 
 /** Whether the player is in picture-in-picture right now, so the app's dialogs stay out of the small window. */
 object PlayerPictureInPicture {
+    var active: Boolean by mutableStateOf(false)
+}
+
+/**
+ * A portrait video fills the upright screen (portrait full screen). The player owns it; the root reads it to leave
+ * out the navigation bar, as it does in landscape and picture-in-picture.
+ */
+object PlayerPortraitFullscreen {
     var active: Boolean by mutableStateOf(false)
 }
 

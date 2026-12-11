@@ -241,6 +241,11 @@ seek bar, or holding the mouse over it, shows the time there and a picture of th
 from the video, including one Jellyfin or Plex stored for the seek bar, or the keyframe at that time when the
 server has none. A poster is never used.
 
+**Phones held upright:** the video sits at the top with nothing over it, taller for a portrait video, up to half
+the screen. Back, picture-in-picture and full screen are on the title card under it, and the other controls are in
+the cards below. Full screen fills the upright screen with a portrait video, with the controls on the video as in
+landscape; **Back** or the button leaves it again. Any other video turns the phone to landscape instead.
+
 **Openings and endings:** the app finds where an episode's opening and ending are, for each from the first that
 knows: the file's own chapters (named "Opening", "OP", "Ending", "Credits" and the like), your Jellyfin or Plex
 server's markers (Jellyfin 10.10's media segments, from a plugin such as Intro Skipper; Plex's intro and credits
