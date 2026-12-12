@@ -91,8 +91,18 @@ class ClassicThemeLiveTest {
     }
 
     @Test
-    fun `classic theme joins a real server, syncs play and pause, chats, and switches themes`() = runComposeUiTest {
+    fun `classic theme joins a real server, syncs play and pause, chats, and switches themes`() {
+        // CI already runs a Syncplay server on 8999 for other tests. This one needs the official GUI as well,
+        // so it stays off unless someone asks for it.
+        assumeTrue(
+            "set YARMI_CLASSIC_LIVE=1 to run against a local Syncplay client and server",
+            System.getenv("YARMI_CLASSIC_LIVE") == "1",
+        )
         assumeTrue("no Syncplay server on 127.0.0.1:8999", serverUp())
+        runComposeUiTest { live() }
+    }
+
+    private fun ComposeUiTest.live() {
         val clip = tmp.newFile("classic-sync.mp4")
         val made = ProcessBuilder(
             "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=30",
