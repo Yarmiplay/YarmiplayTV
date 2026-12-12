@@ -70,4 +70,23 @@ val openSourceComponents = listOf(
         "Apache 2.0",
         "https://github.com/googlefonts/roboto",
     ),
+    OpenSourceComponent(
+        "Syncplay (Classic theme, look only)",
+        "Apache 2.0. The desktop Classic (Syncplay-style) theme recreates the look of the Syncplay " +
+            "desktop client. YarmiplayTV does not include Syncplay's source code or logo, is not the official " +
+            "Syncplay client, and is not affiliated with the Syncplay project. " +
+            "NOTICE: Syncplay is licensed under the Apache License, Version 2.0 " +
+            "(http://www.apache.org/licenses/LICENSE-2.0). This notice is included because the theme follows that " +
+            "client's window. No Syncplay source is distributed with YarmiplayTV.",
+        "https://github.com/Syncplay/syncplay",
+    ),
+    OpenSourceComponent(
+        "FamFamFam Silk icons 1.3 (Mark James)",
+        "CC BY 2.5. Used by the desktop Classic (Syncplay-style) theme for its buttons. " +
+            "Credit: Mark James, http://www.famfamfam.com/lab/icons/silk/ — " +
+            "Creative Commons Attribution 2.5 (http://creativecommons.org/licenses/by/2.5/). " +
+            "Checkbox glyphs that are not in Silk 1.3 are Damien Guard's Silk companion set, CC BY 3.0 " +
+            "(https://damieng.com/creative/icons/silk-companion-1-icons).",
+        "http://www.famfamfam.com/lab/icons/silk/",
+    ),
 )

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -90,8 +94,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -497,6 +504,7 @@ internal fun UrlField(onAdd: (String) -> Boolean, onClose: () -> Unit) {
 }
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+private val classicTimeFormat = DateTimeFormatter.ofPattern("h:mm:ss a")
 
 @Composable
 internal fun DesktopChat(container: AppContainer, modifier: Modifier) {
@@ -535,15 +543,21 @@ internal fun DesktopChat(container: AppContainer, modifier: Modifier) {
         message = TextFieldValue(text, TextRange(text.length))
     }
 
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (showChat) Spacer(Modifier.weight(1f))
-            else Text(HIDDEN_CHAT_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            TextButton({ container.scope.launch { container.settingsStore.saveShowRoomChat(!showChat) } }, Modifier.testTag("toggle_chat")) {
-                Text(if (showChat) "Hide chat" else "Show chat")
+    val chrome = com.yarmiplaytv.ui.theme.LocalClassicChrome.current
+    Column(modifier.fillMaxWidth().background(if (chrome) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Transparent)) {
+        // Classic keeps Hide chat in the View menu, so the notification pane stays a plain log.
+        if (!chrome || !showChat) {
+            Row(Modifier.fillMaxWidth().padding(start = if (chrome) 4.dp else 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (showChat) Spacer(Modifier.weight(1f))
+                else Text(HIDDEN_CHAT_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                if (!chrome) {
+                    TextButton({ container.scope.launch { container.settingsStore.saveShowRoomChat(!showChat) } }, Modifier.testTag("toggle_chat")) {
+                        Text(if (showChat) "Hide chat" else "Show chat")
+                    }
+                }
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (chrome) 4.dp else 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(if (chrome) 1.dp else 4.dp)) {
             items(feed) { msg ->
                 ChatLine(
                     msg,
@@ -552,8 +566,10 @@ internal fun DesktopChat(container: AppContainer, modifier: Modifier) {
                 )
             }
         }
-        if (feed.isEmpty()) Text("No messages yet.", color = AppColors.TextDim, modifier = Modifier.padding(horizontal = 16.dp))
-        if (showChat) {
+        if (feed.isEmpty() && !chrome) Text("No messages yet.", color = AppColors.TextDim, modifier = Modifier.padding(horizontal = 16.dp))
+        if (showChat && chrome) {
+            ClassicChatEntry(container, message, connected, focus, { message = it }, ::send, ::recall, focusManager)
+        } else if (showChat) {
             val playerLoaded by container.player.collectStateWithoutClock()
             OutlinedTextField(
                 message, { message = it.copy(text = it.text.take(max)) },
@@ -591,10 +607,85 @@ internal fun DesktopChat(container: AppContainer, modifier: Modifier) {
     }
 }
 
+/** Syncplay's notification row: a time, then `<name>` in its blue, then the message, and a Send button. */
+@Composable
+private fun ClassicChatEntry(
+    container: AppContainer,
+    message: TextFieldValue,
+    connected: Boolean,
+    focus: FocusRequester,
+    onMessage: (TextFieldValue) -> Unit,
+    send: () -> Unit,
+    recall: (Int) -> Unit,
+    focusManager: androidx.compose.ui.focus.FocusManager,
+) {
+    val max = container.sync.maxChatLength
+    Row(
+        Modifier.fillMaxWidth().padding(start = 0.dp, end = 0.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 26.dp).border(1.dp, androidx.compose.ui.graphics.Color(0xFFB8B8B8)).background(androidx.compose.ui.graphics.Color.White),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                message,
+                { onMessage(it.copy(text = it.text.take(max))) },
+                Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 3.dp).focusRequester(focus).testTag("chat_field")
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Enter, Key.NumPadEnter -> send()
+                            Key.Escape -> focusManager.clearFocus()
+                            Key.DirectionUp -> recall(-1)
+                            Key.DirectionDown -> recall(1)
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        true
+                    },
+                enabled = connected,
+                textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                singleLine = true,
+                cursorBrush = SolidColor(Color.Black),
+            )
+        }
+        QtButton("Send", send, icon = "email_go", enabled = connected && message.text.isNotBlank())
+    }
+}
+
 @Composable
 private fun ChatLine(msg: FeedMessage, onBlock: (() -> Unit)?, onTimestampClick: ((Int) -> Unit)?) {
-    val time = Instant.ofEpochMilli(msg.at).atZone(ZoneId.systemDefault()).format(timeFormat)
+    val chrome = com.yarmiplaytv.ui.theme.LocalClassicChrome.current
+    val time = Instant.ofEpochMilli(msg.at).atZone(ZoneId.systemDefault()).format(if (chrome) classicTimeFormat else timeFormat)
     val from = msg.from
+    if (chrome) {
+        val message = chatLineAnnotated(
+            sender = null,
+            body = msg.text,
+            linkColor = QtUser,
+            openLinks = true,
+            italic = false,
+            onTimestampClick = onTimestampClick,
+            timestampColor = QtUser,
+        )
+        val line = buildAnnotatedString {
+            withStyle(SpanStyle(color = if (msg.isError) Color.Red else Color.Black)) { append("[$time] ") }
+            if (from != null) {
+                withStyle(SpanStyle(color = QtUser, fontWeight = FontWeight.Bold)) { append("<$from> ") }
+            }
+            append(message)
+        }
+        ChatMessageText(
+            line,
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            color = if (msg.isError) Color.Red else Color.Black,
+            style = MaterialTheme.typography.bodyMedium,
+            blockLabel = if (onBlock != null && from != null) "Block $from" else null,
+            onBlock = onBlock,
+        )
+        return
+    }
     Row(Modifier.fillMaxWidth()) {
         Text(time, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp).padding(top = 2.dp))
         ChatMessageText(

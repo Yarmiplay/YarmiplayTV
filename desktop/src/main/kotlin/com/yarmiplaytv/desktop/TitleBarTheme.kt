@@ -33,7 +33,7 @@ internal fun useTitleBarTheme(window: Window, dark: Boolean) {
 
 /** macOS's window appearance for the saved [theme] (the value of apple.awt.application.appearance). */
 internal fun macAppearance(theme: String): String = when (AppTheme.of(theme)) {
-    AppTheme.LIGHT -> "NSAppearanceNameAqua"
+    AppTheme.LIGHT, AppTheme.CLASSIC -> "NSAppearanceNameAqua"
     AppTheme.SYSTEM -> "system"
     AppTheme.DARK, AppTheme.NOIRE, AppTheme.MONOCHROME, AppTheme.EMBER, AppTheme.SNOW, AppTheme.GRASS, AppTheme.SKY -> "NSAppearanceNameDarkAqua"
 }

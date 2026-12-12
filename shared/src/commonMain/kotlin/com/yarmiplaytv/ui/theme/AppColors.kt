@@ -172,10 +172,37 @@ object Palettes {
         onSurface = Color(0xFFFFFFFF),
         onSurfaceDim = Color(0xFFE7F4FC),
     )
+
+    /**
+     * Qt's Fusion light palette, which the Syncplay 1.7 desktop client uses: window grey, white fields,
+     * and the blue Syncplay uses for names in the notification pane. Desktop only.
+     */
+    val Classic = Palette(
+        isLight = true,
+        background = Color(0xFFEFEFEF),
+        surface = Color(0xFFFFFFFF),
+        surfaceHigh = Color(0xFFE6E6E6),
+        accent = Color(0xFF367AA9),
+        onAccent = Color(0xFFFFFFFF),
+        text = Color(0xFF000000),
+        textDim = Color(0xFF606060),
+        ready = Color(0xFF1B7A32),
+        notReady = Color(0xFFCC0000),
+        error = Color(0xFFFF0000),
+        scrim = Color(0x99000000),
+        onSurface = Color(0xFF000000),
+        onSurfaceDim = Color(0xFF606060),
+    )
 }
 
 /** The themes to pick from in Settings; [SYSTEM] is Light or Dark as the device's own setting is. */
-enum class AppTheme(val key: String, val label: String, val description: String) {
+enum class AppTheme(
+    val key: String,
+    val label: String,
+    val description: String,
+    /** Shown in the desktop Appearance list only. Phones, tablets and TV never offer it. */
+    val desktopOnly: Boolean = false,
+) {
     DARK("dark", "Dark", "Night blue, the app's own look"),
     NOIRE("noire", "Noire", "Dark purple"),
     MONOCHROME("monochrome", "Monochrome", "Black and white: true black, darkest on OLED screens"),
@@ -184,6 +211,12 @@ enum class AppTheme(val key: String, val label: String, val description: String)
     SNOW("snow", "Snow", "Dark slate and pale ice"),
     GRASS("grass", "Grass", "Leaf green"),
     SKY("sky", "Sky", "Bright blue"),
+    CLASSIC(
+        "classic",
+        "Classic (Syncplay-style)",
+        "The Syncplay desktop client's windows, colours and controls. YarmiplayTV is not Syncplay",
+        desktopOnly = true,
+    ),
     SYSTEM("system", "Match the system", "Light or dark, as your device is set");
 
     /** The palette this theme draws with; [systemDark] is whether the device is in dark mode. */
@@ -196,11 +229,15 @@ enum class AppTheme(val key: String, val label: String, val description: String)
         SNOW -> Palettes.Snow
         GRASS -> Palettes.Grass
         SKY -> Palettes.Sky
+        CLASSIC -> Palettes.Classic
         SYSTEM -> if (systemDark) Palettes.Dark else Palettes.Light
     }
 
     companion object {
         fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: DARK
+
+        /** Themes for the Appearance list. [desktop] includes the desktop-only Classic theme. */
+        fun choices(desktop: Boolean): List<AppTheme> = entries.filter { desktop || !it.desktopOnly }
     }
 }
 
@@ -209,6 +246,12 @@ const val THEME_NOTE = "The player takes the theme too; what's written on the vi
 
 /** The palette for what's below it. What the player draws straight on the video is [OnVideo]'s instead. */
 val LocalPalette = staticCompositionLocalOf { Palettes.Dark }
+
+/**
+ * True while the desktop Classic (Syncplay-style) theme is drawing. Phones, tablets and TV leave this false,
+ * so their layouts stay as they are.
+ */
+val LocalClassicChrome = staticCompositionLocalOf { false }
 
 /** True while drawing on a [Palette.surface] card, so its text stays dark when the page text is white. */
 val LocalSurfaceInk = staticCompositionLocalOf { false }

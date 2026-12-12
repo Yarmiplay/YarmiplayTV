@@ -797,7 +797,7 @@ private fun AppearanceSettings(container: AppContainer) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val chosen = AppTheme.of(settings.theme)
     val systemDark = isSystemInDarkTheme()
-    AppTheme.entries.forEach { theme ->
+    AppTheme.choices(desktop = container.deviceKind == DeviceKind.DESKTOP).forEach { theme ->
         Row(
             Modifier.fillMaxWidth().selectable(theme == chosen, role = Role.RadioButton) {
                 container.scope.launch { container.settingsStore.saveTheme(theme.key) }

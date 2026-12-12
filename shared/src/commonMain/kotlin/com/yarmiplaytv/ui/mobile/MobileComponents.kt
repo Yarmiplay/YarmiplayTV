@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.theme.LocalClassicChrome
 import com.yarmiplaytv.ui.theme.SurfaceInk
 
 @Composable
@@ -188,10 +189,10 @@ fun SideNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: ()
         selected = selected,
         onClick = onClick,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = AppColors.SurfaceHigh,
+            selectedContainerColor = if (LocalClassicChrome.current) Color(0xFFD0E5FF) else AppColors.SurfaceHigh,
             unselectedContainerColor = Color.Transparent,
-            selectedIconColor = AppColors.Accent,
-            selectedTextColor = AppColors.Text,
+            selectedIconColor = if (LocalClassicChrome.current) Color.Black else AppColors.Accent,
+            selectedTextColor = if (LocalClassicChrome.current) Color.Black else AppColors.Text,
         ),
         modifier = modifier.padding(vertical = 2.dp),
     )

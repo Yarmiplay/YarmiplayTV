@@ -17,6 +17,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -242,6 +243,20 @@ class SettingsUiTest {
         waitForIdle()
         screenshot("settings_appearance_monochrome")
         assertEquals("monochrome", runBlocking { app.settingsStore.current() }.theme)
+    }
+
+    @Test
+    fun `Classic is a desktop theme and switching back restores Dark`() = runComposeUiTest {
+        app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
+        show(1280, 900)
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("theme_classic").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic" }
+        assertEquals("classic", runBlocking { app.settingsStore.current() }.theme)
+        onNodeWithText("Classic (Syncplay-style)").assertIsDisplayed()
+        onNodeWithTag("theme_dark").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "dark" }
+        onNodeWithText("Classic (Syncplay-style)").assertIsDisplayed()
     }
 
     @Test

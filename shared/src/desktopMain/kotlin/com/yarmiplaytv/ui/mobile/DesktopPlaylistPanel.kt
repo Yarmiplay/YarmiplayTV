@@ -520,11 +520,13 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
         }
 
         if (playlist.isEmpty()) {
+            val chrome = com.yarmiplaytv.ui.theme.LocalClassicChrome.current
             Text(
-                "The playlist is empty. Add videos, a folder or URLs, or drop videos or folders here.",
+                if (chrome) "Drag file here to add it to the shared playlist." else "The playlist is empty. Add videos, a folder or URLs, or drop videos or folders here.",
                 color = AppColors.TextDim,
+                fontStyle = if (chrome) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(if (chrome) 8.dp else 20.dp),
             )
         }
 

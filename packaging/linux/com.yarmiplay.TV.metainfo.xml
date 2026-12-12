@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.4" date="2026-12-12">
+      <description>
+        <p>Desktop: an optional Classic (Syncplay-style) theme in Settings, Appearance. It restyles the windows, colours and controls to follow the Syncplay desktop client, and every feature stays available under it. Other themes and the default look are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+      </description>
+    </release>
     <release version="3.7.3" date="2026-12-12">
       <description>
         <p>Each library a server lists now appears with the name, order and picture the server sends. A live library opens as a channel grid, and an audio station plays on a card with its logo instead of an empty video. A server that does not describe how to draw a library is still shown from the items it sends, so a new library does not need an app update.</p>

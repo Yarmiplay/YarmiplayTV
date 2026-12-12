@@ -10,6 +10,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -34,7 +37,9 @@ import com.yarmiplaytv.syncplay.SyncplayConfig
 import com.yarmiplaytv.ui.mobile.ClassicRoomWindow
 import com.yarmiplaytv.ui.mobile.ClassicSplits
 import com.yarmiplaytv.ui.mobile.ClassicWindows
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.ui.mobile.MobileTheme
+import com.yarmiplaytv.ui.mobile.appPalette
 import com.yarmiplaytv.ui.nav.Screen
 import java.io.File
 import java.io.PrintWriter
@@ -117,7 +122,9 @@ class ClassicModeUiTest {
         }
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(width.dp, height.dp)) { ClassicRoomWindow(app, onRegularView = { regularView = true }) } }
+                MobileTheme(palette = appPalette(app)) {
+                    Box(Modifier.size(width.dp, height.dp)) { ClassicRoomWindow(app, onRegularView = { regularView = true }) }
+                }
             }
         }
         waitForIdle()
@@ -147,6 +154,37 @@ class ClassicModeUiTest {
 
         ClassicWindows.playerOpen = false
         assertTrue("without the player window, closing the room quits", ClassicWindows.closeRoom(closeTogether = false))
+    }
+
+    @Test
+    fun `the Classic theme draws the Syncplay window and still joins`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.DESKTOP
+        runBlocking {
+            app.settingsStore.saveTheme("classic")
+            app.settingsStore.saveClassicPlaylistColumn(false)
+        }
+        show(1100, 760)
+        onNodeWithText("Connection settings").assertIsDisplayed()
+        onNodeWithText("Server address:").assertIsDisplayed()
+        onNodeWithText("Enable shared playlists").assertIsDisplayed()
+        onNodeWithTag("classic_join_button").assertIsDisplayed()
+        screenshot("classic_theme_join")
+        onNodeWithTag("classic_show_more").performClick()
+        onNodeWithTag("classic_section_playback").assertIsDisplayed()
+        screenshot("classic_theme_join_more")
+        joinRoom()
+        show()
+        onNodeWithText("Notifications").assertIsDisplayed()
+        onNodeWithText("List of who is playing what").assertIsDisplayed()
+        onNodeWithText("I'm ready to watch!").assertIsDisplayed()
+        onNodeWithTag("classic_layout_syncplay").assertIsDisplayed()
+        screenshot("classic_theme_room")
+        onNodeWithTag("classic_ready").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.sync.room.value.isReady == true }
+        onNodeWithTag("classic_menu_file").performClick()
+        onNodeWithText("Open media file…").assertIsDisplayed()
+        screenshot("classic_theme_file_menu")
+        runBlocking { app.settingsStore.saveTheme("dark") }
     }
 
     @Test
@@ -280,6 +318,11 @@ class ClassicModeUiTest {
         val dir = System.getProperty("yarmiplaytv.screenshotDir") ?: return
         val file = File(dir, "${System.getProperty("os.name").substringBefore(' ').lowercase()}/$name.png")
         file.parentFile.mkdirs()
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        val node = if (name.endsWith("_menu")) {
+            onNode(isRoot() and hasAnyDescendant(hasText("Open media file…", substring = true)))
+        } else {
+            onRoot()
+        }
+        ImageIO.write(node.captureToImage().toAwtImage(), "png", file)
     }
 }

@@ -2,6 +2,7 @@ package com.yarmiplaytv.ui.mobile
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,8 +88,10 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -115,7 +118,9 @@ import com.yarmiplaytv.ui.shared.lanServerLabel
 import com.yarmiplaytv.ui.shared.rememberSyncplayConnectModel
 import com.yarmiplaytv.ui.shared.roomsOnServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
+import androidx.compose.ui.graphics.Color
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.theme.LocalClassicChrome
 import com.yarmiplaytv.ui.theme.SurfaceInk
 import com.yarmiplaytv.voice.micControlDescription
 import com.yarmiplaytv.voice.micControlLive
@@ -144,6 +149,9 @@ object ClassicWindows {
 
     /** "Show more settings" on the join screen: the settings categories beside the connection. */
     var showMoreSettings by mutableStateOf(false)
+
+    /** Window menu, Classic theme only: Syncplay's playback buttons under the notification pane. Off until asked. */
+    var showPlaybackButtons by mutableStateOf(false)
 
     /** A file chosen on the join screen, played once the room is joined (Syncplay's "Path to video"). */
     internal var videoAfterJoin: String? = null
@@ -318,19 +326,31 @@ private fun ClassicMenuBar(container: AppContainer, inRoom: Boolean, fileLoaded:
     val room by container.sync.roomView.collectAsState()
     val uri = LocalUriHandler.current
     val openVideo = rememberVideoPicker { container.playlist.playLocal(it, inRoom = false) }
-    Surface(color = AppColors.Surface, contentColor = AppColors.OnSurface, modifier = Modifier.fillMaxWidth().testTag("classic_menu_bar")) {
+    val chrome = LocalClassicChrome.current
+    Surface(
+        color = if (chrome) AppColors.Background else AppColors.Surface,
+        contentColor = AppColors.OnSurface,
+        modifier = Modifier.fillMaxWidth().testTag("classic_menu_bar"),
+    ) {
         SurfaceInk {
-            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = if (chrome) 24.dp else 36.dp).padding(horizontal = if (chrome) 2.dp else 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 MenuButton("File") { close ->
-                    MenuItem("Open media file…") { close(); openVideo() }
-                    MenuItem("Browse your library") { close(); ClassicWindows.open(Screen.Library()) }
-                    MenuItem("Search") { close(); ClassicWindows.open(Screen.Search()) }
+                    MenuItem("Open media file…", silk = if (chrome) "folder_explore" else null) { close(); openVideo() }
+                    MenuItem("Browse your library", silk = if (chrome) "film_folder_edit" else null) { close(); ClassicWindows.open(Screen.Library()) }
+                    MenuItem("Search", silk = if (chrome) "world_explore" else null) { close(); ClassicWindows.open(Screen.Search()) }
                     HorizontalDivider()
-                    MenuItem("Exit") { close(); container.exitApp() }
+                    MenuItem("Exit", silk = if (chrome) "cross" else null) { close(); container.exitApp() }
                 }
                 MenuButton("Playback") { close ->
                     val paused = container.player.state.value.paused
-                    MenuItem(if (paused) "Play" else "Pause", enabled = fileLoaded) { close(); container.player.setPaused(!paused) }
+                    MenuItem(
+                        if (paused) "Play" else "Pause",
+                        enabled = fileLoaded,
+                        silk = if (!chrome) null else if (paused) "control_play_blue" else "control_pause_blue",
+                    ) { close(); container.player.setPaused(!paused) }
                     MenuItem("Previous in playlist", enabled = container.playlist.skipTarget(room, forward = false) != null) {
                         close(); container.playlist.skip(false)
                     }
@@ -371,6 +391,15 @@ private fun ClassicMenuBar(container: AppContainer, inRoom: Boolean, fileLoaded:
                     CheckItem("Playlist column", column, Modifier.testTag("classic_playlist_column")) {
                         close(); container.scope.launch { container.settingsStore.saveClassicPlaylistColumn(!column) }
                     }
+                    if (chrome) {
+                        CheckItem("Show playback buttons", ClassicWindows.showPlaybackButtons) {
+                            close(); ClassicWindows.showPlaybackButtons = !ClassicWindows.showPlaybackButtons
+                        }
+                        val showChat = container.settings.value.showRoomChat
+                        MenuItem(if (showChat) "Hide chat" else "Show chat", Modifier.testTag("toggle_chat")) {
+                            close(); container.scope.launch { container.settingsStore.saveShowRoomChat(!showChat) }
+                        }
+                    }
                     HorizontalDivider()
                     MenuItem("Switch to the regular view", Modifier.testTag("classic_regular_view")) { close(); onRegularView() }
                 }
@@ -400,10 +429,11 @@ private fun ClassicMenuBar(container: AppContainer, inRoom: Boolean, fileLoaded:
 private fun MenuButton(label: String, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
+        val chrome = LocalClassicChrome.current
         TextButton(
             { open = true },
-            Modifier.heightIn(min = 32.dp).pointerHoverIcon(PointerIcon.Hand).testTag("classic_menu_${label.lowercase()}"),
-            shape = RoundedCornerShape(8.dp),
+            Modifier.heightIn(min = if (chrome) 22.dp else 32.dp).pointerHoverIcon(PointerIcon.Hand).testTag("classic_menu_${label.lowercase()}"),
+            shape = if (chrome) RoundedCornerShape(0.dp) else RoundedCornerShape(8.dp),
         ) {
             Text(label, color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
         }
@@ -412,8 +442,20 @@ private fun MenuButton(label: String, items: @Composable ColumnScope.(close: () 
 }
 
 @Composable
-private fun MenuItem(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    DropdownMenuItem({ Text(label) }, onClick, modifier, enabled = enabled)
+private fun MenuItem(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    silk: String? = null,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        { Text(label) },
+        onClick,
+        modifier,
+        leadingIcon = if (silk == null) null else ({ SilkIcon(silk, Modifier.size(16.dp)) }),
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -442,25 +484,34 @@ private fun RoomDetailsDialog(container: AppContainer, onDismiss: () -> Unit) {
 @Composable
 private fun ClassicRoom(container: AppContainer) {
     val settings by container.settings.collectAsState()
+    val chrome = LocalClassicChrome.current
     var splits by remember { mutableStateOf(ClassicSplits.parse(settings.classicSplits)) }
     val save = { container.scope.launch { container.settingsStore.saveClassicSplits(splits.encode()) }; Unit }
     val people: @Composable (Modifier) -> Unit = { modifier ->
-        ClassicPanel("Who's playing what", modifier, actions = { VoiceControls(container) }) {
+        ClassicPanel(if (chrome) "List of who is playing what" else "Who's playing what", modifier, actions = { VoiceControls(container) }) {
             PeopleTable(container, Modifier.weight(1f))
         }
     }
     val chat: @Composable (Modifier) -> Unit = { modifier ->
-        ClassicPanel("Chat", modifier) { DesktopChat(container, Modifier.weight(1f)) }
+        Column(modifier) {
+            ClassicPanel(if (chrome) "Notifications" else "Chat", Modifier.weight(1f)) { DesktopChat(container, Modifier.weight(1f)) }
+            if (chrome && ClassicWindows.showPlaybackButtons) ClassicPlaybackButtons(container)
+        }
     }
     val playlist: @Composable (Modifier) -> Unit = { modifier ->
-        ClassicPanel("Shared playlist", modifier) { DesktopPlaylist(container, Modifier.weight(1f)) }
+        if (chrome) {
+            ClassicPlaylistGroup(container, modifier)
+        } else {
+            ClassicPanel("Shared playlist", modifier) { DesktopPlaylist(container, Modifier.weight(1f)) }
+        }
     }
     val controls: @Composable () -> Unit = {
         RoomBar(container)
         ReadyToWatch(container)
     }
     val default = ClassicSplits.DEFAULT
-    Box(Modifier.fillMaxSize().padding(12.dp).testTag("classic_room")) {
+    val gap = if (chrome) 4.dp else 12.dp
+    Box(Modifier.fillMaxSize().padding(if (chrome) 4.dp else 12.dp).testTag("classic_room")) {
         if (settings.classicPlaylistColumn) {
             ClassicSplit(
                 horizontal = true,
@@ -473,7 +524,7 @@ private fun ClassicRoom(container: AppContainer) {
                 minFirst = CONTROLS_MIN_WIDTH,
                 minSecond = 320.dp,
                 first = { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
                         ClassicSplit(
                             horizontal = false,
                             fraction = splits.columnPeople,
@@ -505,7 +556,7 @@ private fun ClassicRoom(container: AppContainer) {
                 minSecond = CONTROLS_MIN_WIDTH,
                 first = chat,
                 second = { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
                         ClassicSplit(
                             horizontal = false,
                             fraction = splits.syncplayPeople,
@@ -537,16 +588,73 @@ private fun ClassicPanel(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(color = AppColors.Surface, contentColor = AppColors.OnSurface, shape = RoundedCornerShape(14.dp), modifier = modifier) {
+    val chrome = LocalClassicChrome.current
+    Surface(
+        color = if (chrome) Color.White else AppColors.Surface,
+        contentColor = AppColors.OnSurface,
+        shape = if (chrome) RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp),
+        border = if (chrome) BorderStroke(1.dp, Color(0xFFB8B8B8)) else null,
+        modifier = modifier,
+    ) {
         SurfaceInk {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title.uppercase(), color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = if (chrome) 24.dp else 40.dp).padding(start = if (chrome) 6.dp else 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (chrome) title else title.uppercase(),
+                        color = if (chrome) Color.Black else AppColors.TextDim,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (chrome) FontWeight.Normal else FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
                     actions()
                 }
                 content()
             }
         }
+    }
+}
+
+/** Syncplay's checkable "Enable shared playlists" group, with the shared playlist inside it. */
+@Composable
+private fun ClassicPlaylistGroup(container: AppContainer, modifier: Modifier) {
+    val settings by container.settings.collectAsState()
+    val on = settings.sync.sharedPlaylists
+    Column(modifier.border(1.dp, Color(0xFFB8B8B8)).background(Color.White)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(start = 4.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(on, { checked ->
+                val sync = container.settings.value.sync
+                container.scope.launch { container.settingsStore.savePlaylistOptions(checked, sync.loopPlaylist, sync.loopSingleFile) }
+            })
+            Text("Enable shared playlists", color = Color.Black, style = MaterialTheme.typography.bodyMedium)
+        }
+        DesktopPlaylist(container, Modifier.weight(1f))
+    }
+}
+
+/** Syncplay's optional playback buttons, under the notification pane. */
+@Composable
+private fun ClassicPlaybackButtons(container: AppContainer) {
+    val state by container.player.collectStateWithoutClock()
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QtIconButton("clock_go", "Seek to time") {
+            val at = state.position
+            if (at > 0) container.player.seek(at)
+        }
+        QtIconButton("arrow_undo", "Undo seek") {
+            container.player.seekUndoPosition()?.let { container.player.seek(it) }
+        }
+        QtIconButton("control_play_blue", "Play") { container.player.setPaused(false) }
+        QtIconButton("control_pause_blue", "Pause") { container.player.setPaused(true) }
     }
 }
 
@@ -595,21 +703,37 @@ private fun PeopleTable(container: AppContainer, modifier: Modifier = Modifier) 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
-            HeaderCell("Person", Modifier.weight(0.9f).padding(start = 26.dp))
+        val chrome = LocalClassicChrome.current
+        Row(Modifier.fillMaxWidth().background(if (chrome) Color(0xFFEFEFEF) else Color.Transparent).padding(horizontal = if (chrome) 4.dp else 16.dp, vertical = 2.dp)) {
+            HeaderCell(if (chrome) "Room / User" else "Person", Modifier.weight(0.9f).padding(start = if (chrome) 4.dp else 26.dp))
             HeaderCell("Size", Modifier.width(72.dp))
             HeaderCell("Length", Modifier.width(64.dp))
-            HeaderCell("File", Modifier.weight(1.4f))
+            HeaderCell(if (chrome) "Filename" else "File", Modifier.weight(1.4f))
         }
         HorizontalDivider(color = AppColors.SurfaceHigh)
         LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("classic_people")) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.MeetingRoom, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(ManagedRooms.label(room.room), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    val ready = room.users.count { it.isReady == true }
-                    Text("$ready of ${room.users.size} ready", color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium)
+                val chromeRow = LocalClassicChrome.current
+                Row(Modifier.fillMaxWidth().padding(horizontal = if (chromeRow) 4.dp else 16.dp, vertical = if (chromeRow) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (chromeRow) {
+                        SilkIcon("bullet_right_grey", Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                    } else {
+                        Icon(Icons.Filled.MeetingRoom, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        ManagedRooms.label(room.room),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontStyle = if (chromeRow) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!chromeRow) {
+                        val ready = room.users.count { it.isReady == true }
+                        Text("$ready of ${room.users.size} ready", color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
             items(room.users, key = { it.name }) { user ->
@@ -623,7 +747,14 @@ private fun PeopleTable(container: AppContainer, modifier: Modifier = Modifier) 
 
 @Composable
 private fun HeaderCell(text: String, modifier: Modifier) {
-    Text(text, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = modifier)
+    val chrome = LocalClassicChrome.current
+    Text(
+        text,
+        color = if (chrome) Color.Black else AppColors.TextDim,
+        style = if (chrome) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -643,29 +774,39 @@ private fun PersonRow(
     val difference = if (isMe) null else fileDifferenceNote(user.file, me?.file)
     var menu by remember { mutableStateOf(false) }
     Box {
-        Row(
+            val chrome = LocalClassicChrome.current
+            Row(
             Modifier.fillMaxWidth()
                 .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed && !isMe) menu = true }
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .padding(horizontal = if (chrome) 4.dp else 16.dp, vertical = if (chrome) 1.dp else 6.dp)
+                .padding(start = if (chrome) 18.dp else 0.dp)
                 .testTag("classic_person_${user.name}"),
             verticalAlignment = Alignment.Top,
         ) {
             Row(Modifier.weight(0.9f), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    when (user.isReady) {
-                        true -> Icons.Filled.CheckCircle
-                        false -> Icons.Filled.RadioButtonUnchecked
-                        null -> Icons.Filled.Remove
-                    },
-                    contentDescription = when (user.isReady) { true -> "Ready"; false -> "Not ready"; null -> null },
-                    tint = when (user.isReady) { true -> AppColors.Ready; false -> AppColors.NotReady; null -> AppColors.TextDim },
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
+                if (chrome && user.isReady != null) {
+                    SilkIcon(if (user.isReady == true) "tick_checkbox" else "empty_checkbox", Modifier.size(16.dp), if (user.isReady == true) "Ready" else "Not ready")
+                } else {
+                    Icon(
+                        when (user.isReady) {
+                            true -> Icons.Filled.CheckCircle
+                            false -> Icons.Filled.RadioButtonUnchecked
+                            null -> Icons.Filled.Remove
+                        },
+                        contentDescription = when (user.isReady) { true -> "Ready"; false -> "Not ready"; null -> null },
+                        tint = when (user.isReady) { true -> AppColors.Ready; false -> AppColors.NotReady; null -> AppColors.TextDim },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(if (chrome) 4.dp else 8.dp))
                 Text(
                     user.name + (if (user.isController) " ★" else ""),
-                    fontWeight = if (isMe) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isBlocked) AppColors.Error else AppColors.Text,
+                    fontWeight = if (chrome || isMe) FontWeight.Bold else FontWeight.Normal,
+                    color = when {
+                        isBlocked -> AppColors.Error
+                        chrome -> QtUser
+                        else -> AppColors.Text
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -681,7 +822,13 @@ private fun PersonRow(
                 if (file != null) {
                     Text(file.name, color = if (difference != null) AppColors.NotReady else AppColors.Text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 } else {
-                    Text("(No file being played)", color = AppColors.Accent, fontStyle = FontStyle.Italic, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text(
+                        "(No file being played)",
+                        color = if (LocalClassicChrome.current) QtNoFile else AppColors.Accent,
+                        fontStyle = FontStyle.Italic,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                    )
                 }
                 if (difference != null) Text(difference, color = AppColors.NotReady, style = MaterialTheme.typography.labelSmall)
                 relayNote(room, user)?.let { Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall) }
@@ -722,26 +869,50 @@ private fun RoomBar(container: AppContainer) {
         val to = text.trim()
         if (to.isNotEmpty() && to != room.room) container.sync.changeRoom(to)
     }
+    val chrome = LocalClassicChrome.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {
-            OutlinedTextField(
-                text, { text = it.take(60) },
-                label = { Text("Room") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { join() }),
-                trailingIcon = if (others.isEmpty()) null else ({
-                    IconButton({ pick = true }) { Icon(Icons.Filled.ArrowDropDown, contentDescription = "Rooms you know") }
-                }),
-                modifier = Modifier.fillMaxWidth().testTag("classic_room_field"),
-            )
+            if (chrome) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 26.dp).border(1.dp, Color(0xFFB8B8B8)).background(Color.White),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        text, { text = it.take(60) },
+                        Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 3.dp).testTag("classic_room_field"),
+                        textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { join() }),
+                    )
+                    if (others.isNotEmpty()) {
+                        IconButton({ pick = true }, Modifier.size(22.dp)) { Icon(Icons.Filled.ArrowDropDown, contentDescription = "Rooms you know") }
+                    }
+                }
+            } else {
+                OutlinedTextField(
+                    text, { text = it.take(60) },
+                    label = { Text("Room") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { join() }),
+                    trailingIcon = if (others.isEmpty()) null else ({
+                        IconButton({ pick = true }) { Icon(Icons.Filled.ArrowDropDown, contentDescription = "Rooms you know") }
+                    }),
+                    modifier = Modifier.fillMaxWidth().testTag("classic_room_field"),
+                )
+            }
             DropdownMenu(pick, { pick = false }) {
                 others.forEach { r ->
                     MenuItem(savedRoomLabel(r) + if (r.saved) " ★" else "") { pick = false; text = r.room; container.sync.changeRoom(r.room) }
                 }
             }
         }
-        Button(::join, enabled = text.isNotBlank() && text.trim() != room.room, modifier = Modifier.testTag("classic_change_room")) { Text("Join room") }
+        if (LocalClassicChrome.current) {
+            QtButton("Join room", ::join, Modifier.testTag("classic_change_room"), icon = "door_in", enabled = text.isNotBlank() && text.trim() != room.room)
+        } else {
+            Button(::join, enabled = text.isNotBlank() && text.trim() != room.room, modifier = Modifier.testTag("classic_change_room")) { Text("Join room") }
+        }
         SaveCurrentRoom(container)
     }
 }
@@ -751,6 +922,17 @@ private fun RoomBar(container: AppContainer) {
 private fun ReadyToWatch(container: AppContainer) {
     val room by container.sync.roomView.collectAsState()
     val ready = room.isReady == true
+    if (LocalClassicChrome.current) {
+        QtButton(
+            "I'm ready to watch!",
+            { container.sync.toggleReady() },
+            Modifier.fillMaxWidth().testTag("classic_ready"),
+            icon = if (ready) "tick_checkbox" else "empty_checkbox",
+            bold = true,
+            checked = ready,
+        )
+        return
+    }
     Surface(
         onClick = { container.sync.toggleReady() },
         color = if (ready) AppColors.Ready.copy(alpha = 0.18f) else AppColors.Surface,
@@ -801,21 +983,24 @@ private fun ClassicJoin(container: AppContainer) {
         model.connect()
     }
 
+    val chrome = LocalClassicChrome.current
     Box(Modifier.fillMaxSize().testTag("classic_join"), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = if (showMore) 1040.dp else 720.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DesktopAppMark(44.dp)
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Join a room", style = MaterialTheme.typography.headlineSmall, color = AppColors.Text)
-                    Text(
-                        "The room opens in this window and the player in a window of its own",
-                        color = AppColors.TextDim,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+        Column(Modifier.widthIn(max = if (showMore) 1040.dp else 720.dp).fillMaxSize().padding(horizontal = if (chrome) 8.dp else 20.dp, vertical = if (chrome) 8.dp else 16.dp)) {
+            if (!chrome) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DesktopAppMark(44.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Join a room", style = MaterialTheme.typography.headlineSmall, color = AppColors.Text)
+                        Text(
+                            "The room opens in this window and the player in a window of its own",
+                            color = AppColors.TextDim,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
+                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(16.dp))
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (showMore) {
                     Column(Modifier.width(220.dp).fillMaxHeight().verticalScroll(rememberScrollState()).testTag("classic_settings_nav")) {
@@ -826,13 +1011,21 @@ private fun ClassicJoin(container: AppContainer) {
                     }
                     Spacer(Modifier.width(16.dp))
                 }
-                Surface(color = AppColors.Surface, contentColor = AppColors.OnSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Surface(
+                    color = if (chrome) AppColors.Background else AppColors.Surface,
+                    contentColor = AppColors.OnSurface,
+                    shape = if (chrome) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
                     SurfaceInk {
                         val category = section?.takeIf { showMore }
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             if (category == null) {
                                 // After an update, its notes, like Home's card; it scrolls with the form.
-                                WhatsNewCard(container, ClassicWindows.nav, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp), desktop = true)
+                                // The Classic theme keeps this off the connection form; Help > What's new still opens it.
+                                if (!chrome) {
+                                    WhatsNewCard(container, ClassicWindows.nav, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp), desktop = true)
+                                }
                                 JoinBasics(container, model, showMore, video, onVideo = { video = it }, onJoin = ::join)
                             } else {
                                 Text(category.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
@@ -878,7 +1071,11 @@ private fun ClassicJoin(container: AppContainer) {
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                Button(::join, enabled = !connecting, modifier = Modifier.testTag("classic_join_button")) { Text("Join room") }
+                if (chrome) {
+                    QtButton("Join room", ::join, Modifier.testTag("classic_join_button"), icon = "door_in", enabled = !connecting, bold = true)
+                } else {
+                    Button(::join, enabled = !connecting, modifier = Modifier.testTag("classic_join_button")) { Text("Join room") }
+                }
                 }
             }
         }
@@ -902,28 +1099,50 @@ private fun JoinBasics(
     val pickVideo = rememberVideoPicker { onVideo(it) }
     val enter = KeyboardActions(onGo = { onJoin() })
     val go = KeyboardOptions(imeAction = ImeAction.Go)
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLabel("Connection")
+    val chrome = LocalClassicChrome.current
+    Column(Modifier.padding(if (chrome) 4.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (chrome) 8.dp else 12.dp)) {
+        JoinGroup(if (chrome) "Connection settings" else "Connection", chrome) {
         ServerField(container, model, enter)
         if (!approvedOnly(settings.knownServers, model.host, model.port)) {
-            OutlinedTextField(
-                model.password, { model.password = it },
-                label = { Text("Server password (if any)") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+            if (LocalClassicChrome.current) {
+                QtLabeledField(
+                    model.password, { model.password = it },
+                    "Server password (if any):",
+                    Modifier.testTag("classic_server_password"),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                    keyboardActions = enter,
+                )
+            } else {
+                OutlinedTextField(
+                    model.password, { model.password = it },
+                    label = { Text("Server password (if any)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                    keyboardActions = enter,
+                    modifier = Modifier.fillMaxWidth().testTag("classic_server_password"),
+                )
+            }
+        }
+        if (LocalClassicChrome.current) {
+            QtLabeledField(
+                model.username, { model.username = it.take(16) },
+                "Username (optional):",
+                Modifier.testTag("classic_name"),
+                keyboardOptions = go,
                 keyboardActions = enter,
-                modifier = Modifier.fillMaxWidth().testTag("classic_server_password"),
+            )
+        } else {
+            OutlinedTextField(
+                model.username, { model.username = it.take(16) },
+                label = { Text("Your name") },
+                singleLine = true,
+                keyboardOptions = go,
+                keyboardActions = enter,
+                modifier = Modifier.fillMaxWidth().testTag("classic_name"),
             )
         }
-        OutlinedTextField(
-            model.username, { model.username = it.take(16) },
-            label = { Text("Your name") },
-            singleLine = true,
-            keyboardOptions = go,
-            keyboardActions = enter,
-            modifier = Modifier.fillMaxWidth().testTag("classic_name"),
-        )
         RoomField(container, model, enter)
         if (model.showsOperatorPassword) {
             OutlinedTextField(
@@ -942,9 +1161,13 @@ private fun JoinBasics(
             model.serverKey?.takeIf(container::hasDeviceKey)?.let { server ->
                 TextButton({ container.forgetDeviceKey(server) }) { Text("Forget this device's key") }
             }
+            if (chrome) {
+                Text("Use the same server and room as your friends' Syncplay. $ROOM_PRIVACY_HINT", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         }
 
-        SectionLabel("Joining")
+        JoinGroup(if (chrome) "Media player settings" else "Joining", chrome) {
         SwitchRow(
             "Auto-join",
             "Join this room as soon as YarmiplayTV starts, without this screen",
@@ -955,24 +1178,52 @@ private fun JoinBasics(
             container.scope.launch { container.settingsStore.setAutoConnect(on) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                video?.let { uriFileName(it) ?: it }.orEmpty(), {},
-                readOnly = true,
-                label = { Text("Video to play once joined (optional)") },
-                singleLine = true,
-                trailingIcon = if (video == null) null else ({
-                    IconButton({ onVideo(null) }) { Icon(Icons.Filled.Clear, contentDescription = "No video") }
-                }),
-                modifier = Modifier.weight(1f).testTag("classic_video"),
-            )
-            OutlinedButton(pickVideo, Modifier.testTag("classic_video_browse")) { Text("Browse") }
+            if (LocalClassicChrome.current) {
+                Box(Modifier.weight(1f)) {
+                    QtLabeledField(
+                        video?.let { uriFileName(it) ?: it }.orEmpty(), {},
+                        "Path to video (optional):",
+                        Modifier.testTag("classic_video"),
+                        readOnly = true,
+                    )
+                }
+                QtButton("Browse", pickVideo, Modifier.testTag("classic_video_browse"), icon = "folder_explore")
+            } else {
+                OutlinedTextField(
+                    video?.let { uriFileName(it) ?: it }.orEmpty(), {},
+                    readOnly = true,
+                    label = { Text("Video to play once joined (optional)") },
+                    singleLine = true,
+                    trailingIcon = if (video == null) null else ({
+                        IconButton({ onVideo(null) }) { Icon(Icons.Filled.Clear, contentDescription = "No video") }
+                    }),
+                    modifier = Modifier.weight(1f).testTag("classic_video"),
+                )
+                OutlinedButton(pickVideo, Modifier.testTag("classic_video_browse")) { Text("Browse") }
+            }
+        }
         }
 
         model.error?.let { Text(it, color = AppColors.Error, modifier = Modifier.testTag("classic_error")) }
         connectionStatusLine(room.status, connectionError)?.let {
             Text(it, color = if (room.status == ConnectionStatus.DISCONNECTED) AppColors.Error else AppColors.TextDim, modifier = Modifier.testTag("classic_status"))
         }
-        Text("Use the same server and room as your friends' Syncplay. $ROOM_PRIVACY_HINT", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+        if (!chrome) {
+            Text("Use the same server and room as your friends' Syncplay. $ROOM_PRIVACY_HINT", color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** A titled block on the join form. Classic draws Qt's group box; the other themes keep a section heading. */
+@Composable
+private fun ColumnScope.JoinGroup(title: String, chrome: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    if (chrome) {
+        QtGroupBox(title) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    } else {
+        SectionLabel(title)
+        content()
     }
 }
 
@@ -988,7 +1239,29 @@ private fun ServerField(container: AppContainer, model: SyncplayConnectModel, en
         if (host != model.host || (port ?: DEFAULT_SYNCPLAY_PORT).toString() != model.port) text = formatServerAddress(model.host, model.port)
     }
     val used = remember(settings.savedRooms) { settings.savedRooms.distinctBy { "${it.host.lowercase()}:${it.port}" } }
+    val chrome = LocalClassicChrome.current
     Box {
+        if (chrome) {
+            QtLabeledField(
+                text,
+                { value ->
+                    text = value
+                    val (host, port) = parseServerAddress(value)
+                    model.host = host
+                    model.port = (port ?: DEFAULT_SYNCPLAY_PORT).toString()
+                },
+                "Server address:",
+                Modifier.testTag("classic_server"),
+                placeholder = "syncplay.pl:8999",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = enter,
+                trailing = {
+                    IconButton({ pick = true }, Modifier.size(22.dp).testTag("classic_server_pick")) {
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "Servers")
+                    }
+                },
+            )
+        } else {
         OutlinedTextField(
             text,
             { value ->
@@ -1005,6 +1278,7 @@ private fun ServerField(container: AppContainer, model: SyncplayConnectModel, en
             trailingIcon = { IconButton({ pick = true }, Modifier.testTag("classic_server_pick")) { Icon(Icons.Filled.ArrowDropDown, contentDescription = "Servers") } },
             modifier = Modifier.fillMaxWidth().testTag("classic_server"),
         )
+        }
         DropdownMenu(pick, { pick = false }) {
             used.forEach { r ->
                 MenuItem(formatServerAddress(r.host, r.port.toString())) {
@@ -1038,7 +1312,22 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
     var renaming by remember { mutableStateOf<SavedRoom?>(null) }
     val here = settings.savedRooms.filter { it.host.equals(model.host.trim(), ignoreCase = true) && it.port.toString() == model.port }
     val rooms: List<SavedRoom> = (here + settings.savedRooms.sortedByDescending { it.saved }).distinctBy { it.key }
+    val chrome = LocalClassicChrome.current
     Box {
+        if (chrome) {
+            QtLabeledField(
+                model.room, { model.room = it.take(60) },
+                "Default room:",
+                Modifier.testTag("classic_room"),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = enter,
+                trailing = if (rooms.isEmpty()) null else ({
+                    IconButton({ pick = true }, Modifier.size(22.dp).testTag("classic_room_pick")) {
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "Rooms you know")
+                    }
+                }),
+            )
+        } else {
         OutlinedTextField(
             model.room, { model.room = it.take(60) },
             label = { Text("Room") },
@@ -1050,6 +1339,7 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
             }),
             modifier = Modifier.fillMaxWidth().testTag("classic_room"),
         )
+        }
         DropdownMenu(pick, { pick = false }) {
             rooms.forEach { r ->
                 val elsewhere = r !in here
@@ -1106,7 +1396,11 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+    if (LocalClassicChrome.current) {
+        Text(text, color = Color.Black, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+    } else {
+        Text(text.uppercase(), color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+    }
 }
 
 @Composable

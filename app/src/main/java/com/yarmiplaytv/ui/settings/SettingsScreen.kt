@@ -558,7 +558,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     }
                     TvSettingsCategory.APPEARANCE -> {
                         val chosen = AppTheme.of(settings.theme)
-                        AppTheme.entries.forEach { theme ->
+                        AppTheme.choices(desktop = false).forEach { theme ->
                             ValueRow(
                                 theme.label, if (theme == chosen) "Chosen" else "",
                                 { container.scope.launch { container.settingsStore.saveTheme(theme.key) } },
