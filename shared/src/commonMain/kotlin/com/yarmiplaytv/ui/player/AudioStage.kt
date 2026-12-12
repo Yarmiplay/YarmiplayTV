@@ -59,8 +59,11 @@ fun BoxScope.AudioStage(
     title: String,
     subtitle: String?,
     compact: Boolean,
+    artworkUrl: String? = null,
+    forceAudio: Boolean = false,
 ) {
-    val show = state.fileLoaded && !playbackShowsVideo(state, fileName)
+    // A known audio item covers the video surface immediately, before tracks (or a blank video track) arrive.
+    val show = forceAudio || (state.fileLoaded && !playbackShowsVideo(state, fileName, forceAudio))
     if (!show) return
     val accent = AppColors.Accent
     val cover by player.coverArt.collectAsStateWithLifecycle()
@@ -82,7 +85,7 @@ fun BoxScope.AudioStage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CoverArt(cover, if (compact) 56.dp else 84.dp)
+            CoverArt(cover, artworkUrl, if (compact) 56.dp else 84.dp)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(heading, color = Color.White, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!byline.isNullOrBlank()) {
@@ -154,7 +157,7 @@ fun BoxScope.AudioStage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
         ) {
-            CoverArt(cover, if (compact) 96.dp else 148.dp)
+            CoverArt(cover, artworkUrl, if (compact) 96.dp else 148.dp)
             Text(
                 heading,
                 color = Color.White,
@@ -178,15 +181,16 @@ fun BoxScope.AudioStage(
 }
 
 @Composable
-private fun CoverArt(bytes: ByteArray?, edge: Dp) {
+private fun CoverArt(bytes: ByteArray?, url: String?, edge: Dp) {
     Box(
         Modifier.size(edge).clip(RoundedCornerShape(edge * 0.16f)).background(AppColors.SurfaceHigh),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.Audiotrack, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(edge * 0.42f))
-        if (bytes != null) {
+        val model = bytes ?: url?.takeIf { it.isNotBlank() }
+        if (model != null) {
             AsyncImage(
-                model = bytes,
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

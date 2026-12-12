@@ -191,7 +191,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
     var seekFlash by remember { mutableStateOf<String?>(null) }
     val barsHover = remember { MutableInteractionSource() }
     val onBars by barsHover.collectIsHoveredAsState()
-    val pip = rememberPictureInPicture(player, settings.playback.pictureInPicture, inRoom)
+    val pip = rememberPictureInPicture(player, settings.playback.pictureInPicture, inRoom, nowPlaying?.audioOnly == true)
 
     LaunchedEffect(pip.active) {
         if (pip.active) {
@@ -343,6 +343,8 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                             title = nowPlaying?.let(::playerTitle) ?: FileNames.baseName(state.url.orEmpty()),
                             subtitle = nowPlaying?.episode?.seriesName,
                             compact = isPortrait,
+                            artworkUrl = nowPlaying?.artworkUrl,
+                            forceAudio = nowPlaying?.audioOnly == true,
                         )
                         // Debug mode (Settings > Playback): under everything else, so the controls stay usable.
                         DebugPanel(player, container.appVersion, Modifier.align(Alignment.TopStart).fillMaxWidth().fillMaxHeight(0.5f).padding(8.dp))

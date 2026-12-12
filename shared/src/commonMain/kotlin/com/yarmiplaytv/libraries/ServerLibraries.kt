@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -102,13 +103,21 @@ data class ServerLibrary(
     val name: String,
     val searchable: Boolean,
     val imageUrl: String? = null,
+    /**
+     * How to draw this library, from the server's `style`. Null when the server omitted it
+     * (or sent a value this client does not know); the items then decide.
+     */
+    val style: ServerLibraryStyle? = null,
+    /** The server says every item in this library is audio. Null when the field was omitted. */
+    val audioOnly: Boolean? = null,
 )
 
 enum class ServerLibraryKind { FOLDER, VIDEO }
 
 /**
- * How a library is drawn. [LIST] is the plain text list. [ANIME] and [CHANNELS] are poster grids.
- * Identified from the library id and name the server already sends; missing either stays a list.
+ * How a library is drawn. [LIST] is the plain text list. [ANIME] is a poster grid.
+ * [CHANNELS] is the live-channel grid. The server names this with `style`
+ * (`list`, `poster_grid`, `live_grid`). When that field is missing, the items decide.
  */
 enum class ServerLibraryStyle { LIST, ANIME, CHANNELS }
 
@@ -129,21 +138,39 @@ enum class MalListStatus(val wire: String, val label: String) {
     }
 }
 
-fun serverLibraryStyle(library: ServerLibrary): ServerLibraryStyle = serverLibraryStyle(library.id, library.name)
+/** The `style` the server sent. A library with no `style` is [ServerLibraryStyle.LIST] until its items say otherwise. */
+fun serverLibraryStyle(library: ServerLibrary): ServerLibraryStyle = library.style ?: ServerLibraryStyle.LIST
 
-fun serverLibraryStyle(id: String, name: String): ServerLibraryStyle {
-    val key = id.trim().lowercase()
-    val label = name.trim().lowercase()
-    return when {
-        key == "channels" || key == "twitch" || label == "channels" || label == "twitch" || label == "twitch channels" ->
-            ServerLibraryStyle.CHANNELS
-        // News and 24/7 are the same live-channel grid. They are absent from the list when the host turns them off.
-        key == "news" || label == "news" || key == "always" || label == "24/7" ->
-            ServerLibraryStyle.CHANNELS
-        key == "anime" || label == "anime" -> ServerLibraryStyle.ANIME
-        else -> ServerLibraryStyle.LIST
-    }
+/** `style` on a library. An unknown or missing value is null so the items can decide. */
+fun parseLibraryStyle(raw: String?): ServerLibraryStyle? = when (raw?.trim()?.lowercase()) {
+    "live_grid" -> ServerLibraryStyle.CHANNELS
+    "poster_grid" -> ServerLibraryStyle.ANIME
+    "list" -> ServerLibraryStyle.LIST
+    else -> null
 }
+
+/**
+ * How to draw a library whose server did not send `style`, from the items it did send.
+ * A live, audio, or categorized item is the channel grid. Show fields are the poster grid.
+ * Anything else, including an empty page, stays a text list.
+ */
+fun inferLibraryStyle(items: List<ServerLibraryItem>): ServerLibraryStyle {
+    if (items.any { it.live || it.audioOnly || it.liveDeclared || !it.category.isNullOrBlank() }) {
+        return ServerLibraryStyle.CHANNELS
+    }
+    if (items.any { item ->
+            item.malStatus != null || item.episodeCount != null || item.episodeNumber != null ||
+                item.year != null || !item.overview.isNullOrBlank() || isListFolderId(item.id)
+        }
+    ) {
+        return ServerLibraryStyle.ANIME
+    }
+    return ServerLibraryStyle.LIST
+}
+
+/** A watching-list folder id such as `list:watching`, including a library prefix. `playlist:` is not one. */
+private fun isListFolderId(id: String): Boolean =
+    id.trim().substringAfterLast('/').lowercase().startsWith("list:")
 
 /** Live rows are read from the library's own id. The older channel alias still uses the channels route. */
 internal fun liveLibraryId(libraryId: String): String {
@@ -173,6 +200,10 @@ data class ServerLibraryItem(
     val liveImageUrl: String? = null,
     /** Set by a server that categorizes live channels. Omitted by older servers, which stay a flat list. */
     val category: String? = null,
+    /** The server says this row is audio (a station). `kind: audio` sets it too. */
+    val audioOnly: Boolean = false,
+    /** The JSON included `live`, even when the value is false, so an offline station still counts as a channel. */
+    val liveDeclared: Boolean = false,
 )
 
 data class ServerLibraryPage(val items: List<ServerLibraryItem>, val nextCursor: String?)
@@ -799,6 +830,8 @@ fun parseLibraries(text: String, baseUrl: String): List<ServerLibrary> {
             name = name,
             searchable = o.bool("searchable") == true,
             imageUrl = serverLibraryImageUrl(baseUrl, o.text("image") ?: o.text("image_url")),
+            style = parseLibraryStyle(o.text("style")),
+            audioOnly = if (o.present("audio_only")) o.bool("audio_only") == true else null,
         )
     }
 }
@@ -825,9 +858,10 @@ fun parseLibraryListing(text: String, baseUrl: String): ServerLibraryPage {
 private fun parseLibraryItem(o: JsonObject, baseUrl: String): ServerLibraryItem? {
     val id = o.text("id") ?: return null
     val title = o.text("title") ?: return null
-    val kind = when (o.text("kind")) {
+    val wireKind = o.text("kind")
+    val kind = when (wireKind) {
         "folder" -> ServerLibraryKind.FOLDER
-        "video" -> ServerLibraryKind.VIDEO
+        "video", "audio" -> ServerLibraryKind.VIDEO
         else -> return null
     }
     return ServerLibraryItem(
@@ -850,6 +884,8 @@ private fun parseLibraryItem(o: JsonObject, baseUrl: String): ServerLibraryItem?
         liveGame = o.text("live_game"),
         liveImageUrl = serverLibraryImageUrl(baseUrl, o.text("live_image")),
         category = o.text("category"),
+        audioOnly = o.bool("audio_only") == true || wireKind == "audio",
+        liveDeclared = o.present("live"),
     )
 }
 
@@ -963,6 +999,8 @@ private fun Response.readLimited(): String {
         bytes.copyOf(n).toString(Charsets.UTF_8)
     }
 }
+
+private fun JsonObject.present(key: String): Boolean = this[key]?.let { it !is JsonNull } == true
 
 private fun JsonObject.text(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }

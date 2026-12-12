@@ -9,6 +9,7 @@ import com.yarmiplaytv.libraries.ServerLibraryKind
 import com.yarmiplaytv.libraries.ServerLibraryMode
 import com.yarmiplaytv.libraries.ServerLibraryPage
 import com.yarmiplaytv.libraries.ServerLibraryStatus
+import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.YarmiplayInfo
@@ -40,8 +41,8 @@ class GhostLibraryStoreTest {
         @Volatile var silent = false
 
         @Volatile var libraries = listOf(
-            ServerLibrary("anime", "Anime", true),
-            ServerLibrary("twitch", "Twitch", false),
+            ServerLibrary("anime", "Anime", true, style = ServerLibraryStyle.ANIME),
+            ServerLibrary("twitch", "Twitch", false, style = ServerLibraryStyle.CHANNELS),
             ServerLibrary("files", "Files", false),
         )
 
@@ -90,8 +91,9 @@ class GhostLibraryStoreTest {
             session.value = session("http://a")
             room.value = connected
             val home = withTimeout(5_000) { store.home.first { h -> h.posters.isNotEmpty() && h.posters.all { it.imageUrl != null } } }
-            assertEquals(listOf("anime", "twitch"), home.posters.map { it.library.id })
-            assertTrue("a list library keeps the Libraries tile", home.showTile)
+            assertEquals(listOf("anime", "twitch", "files"), home.posters.map { it.library.id })
+            assertEquals(ServerLibraryStyle.LIST, home.posters[2].style)
+            assertFalse("every listed library has a card", home.showTile)
             assertEquals(1, store.cachedPage("anime")?.items?.size)
             withTimeout(5_000) { while (store.cachedLive("twitch") == null) kotlinx.coroutines.delay(10) }
 
@@ -105,7 +107,10 @@ class GhostLibraryStoreTest {
             api.silent = true
             room.value = connected
             val back = withTimeout(5_000) { store.home.first { it.posters.isNotEmpty() } }
-            assertEquals(listOf("http://server/anime.jpg", "http://server/twitch.jpg"), back.posters.map { it.imageUrl })
+            assertEquals(
+                listOf("http://server/anime.jpg", "http://server/twitch.jpg", "http://server/files.jpg"),
+                back.posters.map { it.imageUrl },
+            )
         } finally {
             scope.cancel()
         }
@@ -122,17 +127,20 @@ class GhostLibraryStoreTest {
             val session = MutableStateFlow<YarmiplaySession?>(session("http://a"))
             val api = Api()
             api.libraries = listOf(
-                ServerLibrary("anime", "Shows", true, card),
-                ServerLibrary("twitch", "Channels", false),
+                ServerLibrary("anime", "Shows", true, card, style = ServerLibraryStyle.ANIME),
+                ServerLibrary("twitch", "Channels", false, style = ServerLibraryStyle.CHANNELS),
                 ServerLibrary("files", "Files", false),
             )
             var time = 0L
             val store = GhostLibraryStore(scope, room, session, api, now = { time })
-            val home = withTimeout(5_000) { store.home.first { h -> h.posters.size == 2 && h.posters.all { it.imageUrl != null } } }
+            val home = withTimeout(5_000) { store.home.first { h -> h.posters.size == 3 && h.posters.all { it.imageUrl != null } } }
             assertEquals(card, home.posters[0].imageUrl)
             assertEquals("http://server/twitch.jpg", home.posters[1].imageUrl)
 
-            api.libraries = listOf(ServerLibrary("anime", "Shows", true, next), ServerLibrary("twitch", "Channels", false))
+            api.libraries = listOf(
+                ServerLibrary("anime", "Shows", true, next, style = ServerLibraryStyle.ANIME),
+                ServerLibrary("twitch", "Channels", false, style = ServerLibraryStyle.CHANNELS),
+            )
             time = 1_000
             reload(store, api)
             val replaced = withTimeout(5_000) { store.home.first { it.posters[0].imageUrl == next } }
@@ -171,6 +179,53 @@ class GhostLibraryStoreTest {
             assertTrue("until b answers, only the Libraries tile shows", other.showTile)
             assertNull(store.cachedPage("anime"))
             assertNull(store.cachedLive("twitch"))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a library with no style follows its items and a live probe`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val room = MutableStateFlow(connected)
+            val session = MutableStateFlow<YarmiplaySession?>(session("http://a"))
+            val api = object : ServerLibraryApi {
+                override suspend fun libraries() = listOf(
+                    ServerLibrary("future", "Future", false),
+                    ServerLibrary("radio", "Radio", false, audioOnly = true),
+                    ServerLibrary("sports", "Sports", false),
+                    ServerLibrary("docs", "Docs", true),
+                )
+                override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) =
+                    when (libraryId) {
+                        "future" -> ServerLibraryPage(listOf(item("f", "http://server/f.jpg").copy(live = true, liveDeclared = true, category = "News")), null)
+                        "radio" -> ServerLibraryPage(listOf(item("r", "http://server/r.jpg").copy(liveDeclared = true, audioOnly = true)), null)
+                        else -> ServerLibraryPage(listOf(item(libraryId, "http://server/$libraryId.jpg")), null)
+                    }
+                override suspend fun liveChannels(libraryId: String): ServerLibraryPage {
+                    val channel = libraryId == "sports"
+                    return ServerLibraryPage(listOf(item("$libraryId-live", null).copy(live = channel, liveDeclared = channel)), null)
+                }
+                override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = error("unused")
+                override suspend fun status(libraryId: String, ticket: String) = error("unused")
+                override suspend fun relaySize(relayId: String) = error("unused")
+            }
+            val store = GhostLibraryStore(scope, room, session, api)
+            val home = withTimeout(5_000) {
+                store.home.first { h ->
+                    h.posters.size == 4 && h.posters.all { it.imageUrl != null } && h.posters[2].style == ServerLibraryStyle.CHANNELS
+                }
+            }
+            assertEquals(listOf("future", "radio", "sports", "docs"), home.posters.map { it.library.id })
+            assertEquals(ServerLibraryStyle.CHANNELS, home.posters[0].style)
+            assertEquals(ServerLibraryStyle.CHANNELS, home.posters[1].style)
+            assertTrue(home.posters[1].audioOnly)
+            assertEquals(ServerLibraryStyle.CHANNELS, home.posters[2].style)
+            assertEquals(ServerLibraryStyle.LIST, home.posters[3].style)
+            assertFalse(home.showTile)
+            withTimeout(5_000) { while (store.cachedLive("future") == null || store.cachedLive("sports") == null) kotlinx.coroutines.delay(10) }
+            assertNull(store.cachedLive("docs"))
         } finally {
             scope.cancel()
         }

@@ -7,9 +7,9 @@ import com.yarmiplaytv.libraries.ServerLibraryImageFreshness
 import com.yarmiplaytv.libraries.ServerLibraryItem
 import com.yarmiplaytv.libraries.ServerLibraryPage
 import com.yarmiplaytv.libraries.ServerLibraryStyle
+import com.yarmiplaytv.libraries.inferLibraryStyle
 import com.yarmiplaytv.libraries.librariesFallbackTile
 import com.yarmiplaytv.libraries.serverLibrariesVisible
-import com.yarmiplaytv.libraries.serverLibraryStyle
 import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.YarmiplaySession
@@ -86,6 +86,10 @@ class GhostLibraryStore(
     /** The live channels of [libraryId] last loaded from the current server. */
     fun cachedLive(libraryId: String): List<ServerLibraryItem>? = target.value.server?.let { lives[keyOf(it, libraryId)] }
 
+    /** The card for [libraryId] once this server's list has been drawn, including how it is presented. */
+    fun posterFor(libraryId: String): GhostLibraryPoster? =
+        cache.value?.takeIf { it.server == target.value.server }?.posters?.firstOrNull { it.library.id == libraryId }
+
     /** A library screen loaded [libraryId]'s first page: the next visit starts from it. */
     fun storePage(libraryId: String, page: ServerLibraryPage) {
         target.value.server?.let { pages[keyOf(it, libraryId)] = page }
@@ -117,30 +121,51 @@ class GhostLibraryStore(
             val loaded = catchingLoad { api.libraries() }.getOrNull() ?: return@launch
             if (target.value.server != server) return@launch
             val known = cache.value?.takeIf { it.server == server }?.posters.orEmpty().associate { it.library.id to it.imageUrl }
-            val styled = loaded.mapNotNull { library ->
-                serverLibraryStyle(library).takeIf { it != ServerLibraryStyle.LIST }?.let { library to it }
-            }
-            // The cards first, with the server's picture or the one already known. Each library's first page
-            // fills a card that still has no picture, and is kept so opening the library is immediate.
-            cache.value = Cache(server, loaded, styled.map { (library, style) -> GhostLibraryPoster(library, style, cardImage(library, null, known[library.id])) })
+            // Every library the server listed, in its order, before the first page arrives.
+            // A missing `style` starts as a list and is replaced once the items say what it is.
+            cache.value = Cache(server, loaded, loaded.map { library -> provisionalPoster(library, known[library.id]) })
             loadedAt = now()
             val posters = coroutineScope {
-                styled.map { (library, style) ->
-                    async {
-                        if (style == ServerLibraryStyle.CHANNELS) {
-                            launch {
-                                catchingLoad { api.liveChannels(library.id).items }.getOrNull()
-                                    ?.let { if (target.value.server == server) lives[keyOf(server, library.id)] = it }
-                            }
-                        }
-                        val page = catchingLoad { api.items(library.id, null, null, null) }.getOrNull()
-                        if (page != null && target.value.server == server) pages[keyOf(server, library.id)] = page
-                        GhostLibraryPoster(library, style, cardImage(library, page, known[library.id]))
-                    }
+                loaded.map { library ->
+                    async { classify(server, library, known[library.id]) }
                 }.awaitAll()
             }
             if (target.value.server == server) cache.value = Cache(server, loaded, posters)
         }
+    }
+
+    private fun provisionalPoster(library: ServerLibrary, known: String?) = GhostLibraryPoster(
+        library,
+        library.style ?: ServerLibraryStyle.LIST,
+        cardImage(library, null, known),
+        audioOnly = library.audioOnly == true,
+    )
+
+    /**
+     * The server's `style` wins. Otherwise the items decide. A library that still looks like a plain list
+     * is checked on its live route: only items that say they are live (or audio) promote it to the channel grid.
+     * A missing route leaves it a list.
+     */
+    private suspend fun classify(server: String, library: ServerLibrary, known: String?): GhostLibraryPoster {
+        val page = catchingLoad { api.items(library.id, null, null, null) }.getOrNull()
+        if (page != null && target.value.server == server) pages[keyOf(server, library.id)] = page
+        var style = library.style ?: inferLibraryStyle(page?.items.orEmpty())
+        val probe = library.style == null && style == ServerLibraryStyle.LIST
+        var liveItems: List<ServerLibraryItem>? = null
+        if (style == ServerLibraryStyle.CHANNELS || probe) {
+            val live = catchingLoad { api.liveChannels(library.id).items }.getOrNull()
+            if (style == ServerLibraryStyle.CHANNELS) {
+                liveItems = live
+            } else if (live != null && live.any { it.live || it.audioOnly || it.liveDeclared }) {
+                style = ServerLibraryStyle.CHANNELS
+                liveItems = live
+            }
+        }
+        if (liveItems != null && target.value.server == server) lives[keyOf(server, library.id)] = liveItems
+        val audio = library.audioOnly == true ||
+            page?.items?.any { it.audioOnly } == true ||
+            liveItems?.any { it.audioOnly } == true
+        return GhostLibraryPoster(library, style, cardImage(library, page, known), audioOnly = audio)
     }
 
     /**
@@ -164,7 +189,8 @@ class GhostLibraryStore(
         fun homeFor(t: Target, c: Cache?): GhostLibraryHome {
             if (!t.visible) return GhostLibraryHome(emptyList(), librariesFallbackTile(false, emptyList()))
             val kept = c?.takeIf { it.server == t.server }
-            return GhostLibraryHome(kept?.posters.orEmpty(), librariesFallbackTile(true, kept?.libraries))
+            val shown = kept?.posters?.size ?: 0
+            return GhostLibraryHome(kept?.posters.orEmpty(), librariesFallbackTile(true, kept?.libraries, shown))
         }
     }
 }

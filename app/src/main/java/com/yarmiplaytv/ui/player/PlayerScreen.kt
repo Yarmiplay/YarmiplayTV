@@ -213,7 +213,7 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
     val step = settings.playback.seekStepSeconds.toDouble()
     val hideAfter = settings.playback.controlsHideSeconds
     val inRoom = room.status == ConnectionStatus.CONNECTED
-    val pip = rememberPictureInPicture(player, settings.playback.pictureInPicture, inRoom)
+    val pip = rememberPictureInPicture(player, settings.playback.pictureInPicture, inRoom, nowPlaying?.audioOnly == true)
     LaunchedEffect(pip.active) { if (pip.active) overlay = Overlay.Hidden }
 
     val view = LocalView.current
@@ -406,6 +406,8 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
                     title = nowPlaying?.let(::playerTitle) ?: FileNames.baseName(state.url.orEmpty()),
                     subtitle = nowPlaying?.episode?.seriesName,
                     compact = false,
+                    artworkUrl = nowPlaying?.artworkUrl,
+                    forceAudio = nowPlaying?.audioOnly == true,
                 )
                 // Debug mode (Settings > Playback): under everything else, so cards, controls and menus stay usable.
                 DebugPanel(player, container.appVersion, Modifier.align(Alignment.TopStart).fillMaxWidth().fillMaxHeight(0.6f).padding(16.dp))

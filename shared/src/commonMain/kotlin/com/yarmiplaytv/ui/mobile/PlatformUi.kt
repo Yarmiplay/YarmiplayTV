@@ -114,7 +114,7 @@ object PlayerPortraitFullscreen {
  * alone (in a room that would pause everyone, so there it plays on as when switching apps).
  */
 @Composable
-expect fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean): PictureInPicture
+expect fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean, audioOnly: Boolean = false): PictureInPicture
 
 /** Settings have a row to go into picture-in-picture automatically ([autoPictureInPictureTitle]). */
 expect val autoPictureInPictureSetting: Boolean

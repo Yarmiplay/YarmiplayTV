@@ -18,6 +18,8 @@ data class GhostLibraryPoster(
     val library: ServerLibrary,
     val style: ServerLibraryStyle,
     val imageUrl: String?,
+    /** The library, or one of its items, plays as audio. */
+    val audioOnly: Boolean = false,
 )
 
 /** Posters for the home row, and whether the single Libraries tile is still the way in. */
@@ -81,7 +83,11 @@ fun homeLibraryCards(
                 title = poster.library.name,
                 subtitle = null,
                 imageUrl = poster.imageUrl,
-                icon = if (poster.style == ServerLibraryStyle.CHANNELS) HomeLibraryIcon.CHANNEL else HomeLibraryIcon.ANIME,
+                icon = when (poster.style) {
+                    ServerLibraryStyle.CHANNELS -> HomeLibraryIcon.CHANNEL
+                    ServerLibraryStyle.ANIME -> HomeLibraryIcon.ANIME
+                    ServerLibraryStyle.LIST -> HomeLibraryIcon.FOLDER
+                },
                 onClick = { openGhost(poster) },
             ),
         )
@@ -89,12 +95,30 @@ fun homeLibraryCards(
 }
 
 fun openGhostLibrary(nav: Navigator, poster: GhostLibraryPoster) {
+    nav.push(libraryScreen(poster.library, poster.style, poster.audioOnly))
+}
+
+/** A library from the full list, using the card's presentation once the store has classified it. */
+fun openListedLibrary(store: GhostLibraryStore, nav: Navigator, library: ServerLibrary) {
+    val poster = store.posterFor(library.id)
     nav.push(
-        Screen.ServerLibraries(
-            libraryId = poster.library.id,
-            libraryName = poster.library.name,
-            searchable = poster.library.searchable,
-            style = poster.style,
+        libraryScreen(
+            library,
+            poster?.style ?: library.style ?: ServerLibraryStyle.LIST,
+            poster?.audioOnly == true || library.audioOnly == true,
         ),
     )
 }
+
+/** The presentation already decided for [library], or the server's `style`, or a text list. */
+fun listedLibraryStyle(store: GhostLibraryStore, library: ServerLibrary): ServerLibraryStyle =
+    store.posterFor(library.id)?.style ?: library.style ?: ServerLibraryStyle.LIST
+
+private fun libraryScreen(library: ServerLibrary, style: ServerLibraryStyle, audioOnly: Boolean) =
+    Screen.ServerLibraries(
+        libraryId = library.id,
+        libraryName = library.name,
+        searchable = library.searchable,
+        style = style,
+        audioOnly = audioOnly,
+    )

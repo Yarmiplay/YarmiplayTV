@@ -29,17 +29,20 @@ import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.libraries.continueWatchingFromFolder
 import com.yarmiplaytv.libraries.continueWatchingPlan
 import com.yarmiplaytv.libraries.ContinueWatchingSource
-import com.yarmiplaytv.libraries.serverLibraryStyle
+import com.yarmiplaytv.libraries.inferLibraryStyle
 import com.yarmiplaytv.ui.nav.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Anime and Channels keep their poster style inside a series. A library opened by name still matches. */
-fun Screen.ServerLibraries.resolvedStyle(): ServerLibraryStyle {
+/**
+ * The presentation to draw. A style already chosen (the server's `style`, or the store) is kept inside a folder.
+ * A list with no style yet is decided from [items], so an older server that omits `style` still opens a grid.
+ */
+fun Screen.ServerLibraries.resolvedStyle(items: List<ServerLibraryItem> = emptyList()): ServerLibraryStyle {
     if (style != ServerLibraryStyle.LIST) return style
-    val id = libraryId ?: return ServerLibraryStyle.LIST
-    return serverLibraryStyle(ServerLibrary(id, libraryName, searchable))
+    if (libraryId == null || items.isEmpty()) return ServerLibraryStyle.LIST
+    return inferLibraryStyle(items)
 }
 
 class ServerLibraryBrowserState(
@@ -76,7 +79,14 @@ fun onlyVideo(page: ServerLibraryPage): ServerLibraryItem? =
  */
 fun ServerLibraryItem.inFolder(folder: ServerLibraryItem): ServerLibraryItem {
     val channel = folder.title.trim()
-    if (channel.isEmpty()) return copy(imageUrl = imageUrl ?: folder.imageUrl, overview = overview ?: folder.overview)
+    if (channel.isEmpty()) {
+        return copy(
+            imageUrl = imageUrl ?: folder.imageUrl,
+            overview = overview ?: folder.overview,
+            audioOnly = audioOnly || folder.audioOnly,
+            liveImageUrl = liveImageUrl ?: folder.liveImageUrl,
+        )
+    }
     val detail = listOfNotNull(title, subtitle)
         .map { it.trim() }
         .filter { it.isNotEmpty() && !it.equals(channel, ignoreCase = true) }
@@ -87,6 +97,8 @@ fun ServerLibraryItem.inFolder(folder: ServerLibraryItem): ServerLibraryItem {
         subtitle = detail.ifEmpty { null },
         imageUrl = imageUrl ?: folder.imageUrl,
         overview = overview ?: folder.overview,
+        audioOnly = audioOnly || folder.audioOnly,
+        liveImageUrl = liveImageUrl ?: folder.liveImageUrl,
     )
 }
 
@@ -106,7 +118,6 @@ fun rememberServerLibraryBrowser(
     val client = remember(container, api) { api ?: ServerLibraryClient({ container.sync.session.value }) }
     val actions = remember(client) { ServerLibraryActions(client) }
     val scope = rememberCoroutineScope()
-    val style = screen.resolvedStyle()
     // The app keeps each poster library's first page: a library opened again (or from home) shows it at once while
     // this screen refreshes it. A screen given its own api (tests) starts empty.
     val kept = container.ghostLibraries.takeIf { api == null }
@@ -115,8 +126,9 @@ fun rememberServerLibraryBrowser(
     var page by remember {
         mutableStateOf(rootId?.let { kept?.cachedPage(it) } ?: ServerLibraryPage(emptyList(), null))
     }
+    val style = screen.resolvedStyle(page.items)
     var live by remember {
-        mutableStateOf(rootId?.takeIf { style == ServerLibraryStyle.CHANNELS }?.let { kept?.cachedLive(it) }.orEmpty())
+        mutableStateOf(rootId?.takeIf { screen.resolvedStyle(page.items) == ServerLibraryStyle.CHANNELS }?.let { kept?.cachedLive(it) }.orEmpty())
     }
     var folderWatchingId by remember { mutableStateOf<String?>(null) }
     var folderWatching by remember { mutableStateOf<List<ServerLibraryItem>>(emptyList()) }
@@ -299,6 +311,8 @@ fun rememberLibraryActionRunner(
     actions: ServerLibraryActions,
     /** The folder the items are listed in, remembered with a played video so the playlist can queue the next one. */
     parentId: String? = null,
+    /** The library plays as audio, so a row that does not say so itself still opens on the audio card. */
+    audioOnly: Boolean = false,
 ): LibraryActionRunner {
     val scope = rememberCoroutineScope()
     val prep = remember(actions) { ServerLibraryPrep(actions, scope) }
@@ -345,7 +359,14 @@ fun rememberLibraryActionRunner(
                 when (val result = prep.play(libraryId, item.id) { progress = it }) {
                     is LibraryActionResult.Ready -> {
                         container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(libraryId, parentId, item.id))
-                        container.playlist.playServerLibraryFile(item.title, result.name, result.relayId, result.sizeBytes)
+                        container.playlist.playServerLibraryFile(
+                            item.title,
+                            result.name,
+                            result.relayId,
+                            result.sizeBytes,
+                            artworkUrl = item.imageUrl ?: item.liveImageUrl,
+                            audioOnly = item.audioOnly || audioOnly,
+                        )
                         prep.forget(libraryId, item.id)
                         busy = false
                         progress = null

@@ -43,7 +43,7 @@ actual val skipKeyHint: String? = null
 actual val pictureInPictureWindow = false
 
 @Composable
-actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean): PictureInPicture {
+actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean, audioOnly: Boolean): PictureInPicture {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() as? ComponentActivity }
     val supported = remember(activity) { activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true }
@@ -52,12 +52,13 @@ actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: 
     var active by remember { mutableStateOf(activity.isInPictureInPictureMode) }
     // Without the clock: none of the window's parameters follow the position.
     val state by player.collectStateWithoutClockAlways()
-    val isVideo = playbackShowsVideo(state)
+    val isVideo = playbackShowsVideo(state, forcedAudio = audioOnly)
     val auto = autoEnter && isVideo
     val params = remember(state.displayAspect, state.paused, auto) { pipParams(activity, state.displayAspect, state.paused, auto) }
     val latestParams by rememberUpdatedState(params)
     val latestAuto by rememberUpdatedState(auto)
     val latestInRoom by rememberUpdatedState(inRoom)
+    val latestAudio by rememberUpdatedState(audioOnly)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(params) { runCatching { activity.setPictureInPictureParams(params) }.onFailure { Logger.w(TAG, "PiP parameters refused", it) } }
@@ -93,7 +94,7 @@ actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: 
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) activity.removeOnUserLeaveHintListener(leaveHint)
             PlayerPictureInPicture.active = false
             // Off the player screen, keep auto-enter enabled if media is loaded and setting is on.
-            val keepAuto = latestAuto && playbackShowsVideo(state)
+            val keepAuto = latestAuto && playbackShowsVideo(state, forcedAudio = latestAudio)
             runCatching { activity.setPictureInPictureParams(pipParams(activity, state.displayAspect, state.paused, autoEnter = keepAuto)) }
         }
     }
