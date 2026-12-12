@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.5" date="2026-12-12">
+      <description>
+        <p>Desktop: the Classic theme's shared playlist matches the Syncplay client's list, including the Enable shared playlists checkbox, drag to add and reorder, and the same right-click actions. Classic Dark (Syncplay-style) is a second appearance on computers. Other themes are unchanged, and phones and TVs are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+      </description>
+    </release>
     <release version="3.7.4" date="2026-12-12">
       <description>
         <p>Desktop: an optional Classic (Syncplay-style) theme in Settings, Appearance. It restyles the windows, colours and controls to follow the Syncplay desktop client, and every feature stays available under it. Other themes and the default look are unchanged. YarmiplayTV is not the official Syncplay client.</p>

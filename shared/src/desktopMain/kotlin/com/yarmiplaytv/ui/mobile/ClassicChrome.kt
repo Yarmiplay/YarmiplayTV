@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.yarmiplaytv.ui.theme.LocalClassicDark
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -49,8 +50,50 @@ private val QtButtonTop = Color(0xFFF8F8F8)
 private val QtButtonFace = Color(0xFFEFEFEF)
 private val QtChecked = Color(0xFFD0E5FF)
 private val QtCheckedBorder = Color(0xFF84ACDD)
-internal val QtNoFile = Color(0xFF0000FF)
-internal val QtUser = Color(0xFF367AA9)
+private val QtDarkWindow = Color(0xFF353535)
+private val QtDarkBase = Color(0xFF232323)
+private val QtDarkBorder = Color(0xFF6E6E6E)
+private val QtDarkHighlight = Color(0xFF2A82DA)
+private val QtDarkLink = Color(0xFF1A78D5)
+
+@Composable
+internal fun classicWindow(): Color = if (LocalClassicDark.current) QtDarkWindow else Color(0xFFEFEFEF)
+
+@Composable
+internal fun classicBase(): Color = if (LocalClassicDark.current) QtDarkBase else Color.White
+
+@Composable
+internal fun classicText(): Color = if (LocalClassicDark.current) Color.White else Color.Black
+
+@Composable
+internal fun classicBorder(): Color = if (LocalClassicDark.current) QtDarkBorder else QtBorder
+
+@Composable
+internal fun classicButtonTop(): Color = if (LocalClassicDark.current) Color(0xFF3C3C3C) else QtButtonTop
+
+@Composable
+internal fun classicButtonFace(): Color = if (LocalClassicDark.current) QtDarkWindow else QtButtonFace
+
+@Composable
+internal fun qtNoFile(): Color = if (LocalClassicDark.current) QtDarkLink else Color(0xFF0000FF)
+
+@Composable
+internal fun qtUser(): Color = if (LocalClassicDark.current) QtDarkLink else Color(0xFF367AA9)
+
+@Composable
+internal fun classicError(): Color = if (LocalClassicDark.current) Color(0xFFE94F64) else Color.Red
+
+@Composable
+internal fun classicMissing(): Color = if (LocalClassicDark.current) Color(0xFFE94F64) else Color.Red
+
+@Composable
+internal fun classicUntrusted(): Color = if (LocalClassicDark.current) Color(0xFF882FBC) else Color(0xFF800080)
+
+@Composable
+internal fun classicHighlight(): Color = if (LocalClassicDark.current) QtDarkHighlight else Color(0xFF308CC6)
+
+@Composable
+internal fun classicHighlightText(): Color = if (LocalClassicDark.current) QtDarkBase else Color.White
 
 private object SilkImages {
     private val cache = HashMap<String, ImageBitmap>()
@@ -77,17 +120,24 @@ internal fun QtButton(
     bold: Boolean = false,
     checked: Boolean = false,
 ) {
-    val border = if (checked) QtCheckedBorder else QtBorder
+    val dark = LocalClassicDark.current
+    val border = if (checked && !dark) QtCheckedBorder else classicBorder()
     val face = when {
+        !enabled && dark -> Color(0xFF2A2A2A)
         !enabled -> Color(0xFFE4E4E4)
+        checked && dark -> Color(0xFF4A4A4A)
         checked -> QtChecked
-        else -> QtButtonFace
+        else -> classicButtonFace()
+    }
+    val label = when {
+        !enabled -> Color(0xFF808080)
+        else -> classicText()
     }
     Row(
         modifier
             .heightIn(min = 26.dp)
             .border(1.dp, border, RoundedCornerShape(2.dp))
-            .background(if (checked) face else QtButtonTop, RoundedCornerShape(2.dp))
+            .background(if (checked) face else classicButtonTop(), RoundedCornerShape(2.dp))
             .background(face)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .clickable(enabled = enabled, onClick = onClick)
@@ -98,7 +148,7 @@ internal fun QtButton(
         if (icon != null) SilkIcon(icon, Modifier.size(16.dp), description = null)
         Text(
             text,
-            color = if (enabled) Color.Black else Color(0xFF808080),
+            color = label,
             fontSize = 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
@@ -111,8 +161,8 @@ internal fun QtIconButton(icon: String, description: String, modifier: Modifier 
     Box(
         modifier
             .size(26.dp)
-            .border(1.dp, QtBorder, RoundedCornerShape(2.dp))
-            .background(QtButtonFace)
+            .border(1.dp, classicBorder(), RoundedCornerShape(2.dp))
+            .background(classicButtonFace())
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -135,13 +185,13 @@ internal fun QtGroupBox(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp)
-                .border(1.dp, QtBorder)
+                .border(1.dp, classicBorder())
                 .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
         Row(
-            Modifier.padding(start = 8.dp).background(Color(0xFFEFEFEF)).padding(horizontal = 4.dp),
+            Modifier.padding(start = 8.dp).background(classicWindow()).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (checked != null && onChecked != null) {
@@ -151,7 +201,7 @@ internal fun QtGroupBox(
                     modifier = Modifier.size(18.dp).padding(end = 2.dp),
                 )
             }
-            Text(title, color = Color.Black, fontSize = 13.sp)
+            Text(title, color = classicText(), fontSize = 13.sp)
         }
     }
 }
@@ -175,23 +225,23 @@ internal fun QtLabeledField(
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(196.dp).padding(end = 8.dp), color = Color.Black, fontSize = 13.sp, maxLines = 2)
+        Text(label, Modifier.width(196.dp).padding(end = 8.dp), color = classicText(), fontSize = 13.sp, maxLines = 2)
         Row(
-            Modifier.weight(1f).heightIn(min = 26.dp).border(1.dp, QtBorder).background(Color.White),
+            Modifier.weight(1f).heightIn(min = 26.dp).border(1.dp, classicBorder()).background(classicBase()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = fieldModifier.weight(1f).padding(horizontal = 4.dp, vertical = 3.dp),
-                textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                textStyle = TextStyle(color = classicText(), fontSize = 13.sp),
                 singleLine = true,
                 readOnly = readOnly,
                 enabled = enabled,
                 visualTransformation = visualTransformation,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
-                cursorBrush = SolidColor(Color.Black),
+                cursorBrush = SolidColor(classicText()),
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty() && placeholder != null) {

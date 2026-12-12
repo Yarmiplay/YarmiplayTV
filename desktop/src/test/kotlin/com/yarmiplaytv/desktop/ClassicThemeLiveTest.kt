@@ -44,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -149,6 +150,29 @@ class ClassicThemeLiveTest {
         onNodeWithText(note, substring = true).assertIsDisplayed()
         screenshot("classic_live_chat")
 
+        runBlocking {
+            withTimeoutOrNull(8_000) {
+                while (app.sync.room.value.playlist.none { it.contains("classic-sync") }) delay(50)
+            }
+        }
+        waitForIdle()
+        if (app.sync.room.value.playlist.any { it.contains("classic-sync") }) {
+            assertTrue(
+                "the shared playlist shows the room's file",
+                onAllNodesWithText("classic-sync.mp4", substring = true).fetchSemanticsNodes().isNotEmpty(),
+            )
+        }
+        onNodeWithTag("classic_shared_playlist_toggle").performClick()
+        runBlocking {
+            withTimeout(5_000) { while (app.settings.value.sync.sharedPlaylists) delay(30) }
+        }
+        onNodeWithTag("classic_shared_playlist_toggle").performClick()
+        runBlocking {
+            withTimeout(5_000) { while (!app.settings.value.sync.sharedPlaylists) delay(30) }
+        }
+        waitForIdle()
+        screenshot("classic_live_playlist")
+
         app.playlist.playLocal(FileLocalLibrary.uriOf(clip.toPath()), inRoom = true)
         runBlocking {
             withTimeout(20_000) { while (!mpv.state.value.fileLoaded) delay(50) }
@@ -187,6 +211,15 @@ class ClassicThemeLiveTest {
         onNodeWithTag("classic_back").performClick()
         onNodeWithText("Notifications").assertIsDisplayed()
         screenshot("classic_live_theme_restored")
+        onNodeWithTag("classic_menu_view").performClick()
+        onNodeWithText("Settings…").performClick()
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("theme_classic-dark").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic-dark" }
+        onNodeWithTag("classic_back").performClick()
+        waitForIdle()
+        onNodeWithText("Enable shared playlists").assertIsDisplayed()
+        screenshot("classic_live_classic_dark")
     }
 
     private fun ComposeUiTest.show(width: Int, height: Int) {

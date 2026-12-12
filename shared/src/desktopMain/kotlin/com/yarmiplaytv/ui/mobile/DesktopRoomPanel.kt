@@ -544,7 +544,7 @@ internal fun DesktopChat(container: AppContainer, modifier: Modifier) {
     }
 
     val chrome = com.yarmiplaytv.ui.theme.LocalClassicChrome.current
-    Column(modifier.fillMaxWidth().background(if (chrome) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Transparent)) {
+    Column(modifier.fillMaxWidth().background(if (chrome) classicBase() else androidx.compose.ui.graphics.Color.Transparent)) {
         // Classic keeps Hide chat in the View menu, so the notification pane stays a plain log.
         if (!chrome || !showChat) {
             Row(Modifier.fillMaxWidth().padding(start = if (chrome) 4.dp else 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -626,7 +626,7 @@ private fun ClassicChatEntry(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            Modifier.weight(1f).heightIn(min = 26.dp).border(1.dp, androidx.compose.ui.graphics.Color(0xFFB8B8B8)).background(androidx.compose.ui.graphics.Color.White),
+            Modifier.weight(1f).heightIn(min = 26.dp).border(1.dp, classicBorder()).background(classicBase()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
@@ -645,9 +645,9 @@ private fun ClassicChatEntry(
                         true
                     },
                 enabled = connected,
-                textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                textStyle = TextStyle(color = classicText(), fontSize = 13.sp),
                 singleLine = true,
-                cursorBrush = SolidColor(Color.Black),
+                cursorBrush = SolidColor(classicText()),
             )
         }
         QtButton("Send", send, icon = "email_go", enabled = connected && message.text.isNotBlank())
@@ -663,23 +663,24 @@ private fun ChatLine(msg: FeedMessage, onBlock: (() -> Unit)?, onTimestampClick:
         val message = chatLineAnnotated(
             sender = null,
             body = msg.text,
-            linkColor = QtUser,
+            linkColor = qtUser(),
             openLinks = true,
             italic = false,
             onTimestampClick = onTimestampClick,
-            timestampColor = QtUser,
+            timestampColor = qtUser(),
         )
+        val ink = classicText()
         val line = buildAnnotatedString {
-            withStyle(SpanStyle(color = if (msg.isError) Color.Red else Color.Black)) { append("[$time] ") }
+            withStyle(SpanStyle(color = if (msg.isError) classicError() else ink)) { append("[$time] ") }
             if (from != null) {
-                withStyle(SpanStyle(color = QtUser, fontWeight = FontWeight.Bold)) { append("<$from> ") }
+                withStyle(SpanStyle(color = qtUser(), fontWeight = FontWeight.Bold)) { append("<$from> ") }
             }
             append(message)
         }
         ChatMessageText(
             line,
             Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            color = if (msg.isError) Color.Red else Color.Black,
+            color = if (msg.isError) classicError() else ink,
             style = MaterialTheme.typography.bodyMedium,
             blockLabel = if (onBlock != null && from != null) "Block $from" else null,
             onBlock = onBlock,

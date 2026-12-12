@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.LocalClassicChrome
+import com.yarmiplaytv.ui.theme.LocalClassicDark
 import com.yarmiplaytv.ui.theme.SurfaceInk
 
 @Composable
@@ -189,10 +190,22 @@ fun SideNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: ()
         selected = selected,
         onClick = onClick,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = if (LocalClassicChrome.current) Color(0xFFD0E5FF) else AppColors.SurfaceHigh,
+            selectedContainerColor = when {
+                LocalClassicDark.current -> Color(0xFF2A82DA)
+                LocalClassicChrome.current -> Color(0xFFD0E5FF)
+                else -> AppColors.SurfaceHigh
+            },
             unselectedContainerColor = Color.Transparent,
-            selectedIconColor = if (LocalClassicChrome.current) Color.Black else AppColors.Accent,
-            selectedTextColor = if (LocalClassicChrome.current) Color.Black else AppColors.Text,
+            selectedIconColor = when {
+                LocalClassicDark.current -> Color(0xFF232323)
+                LocalClassicChrome.current -> Color.Black
+                else -> AppColors.Accent
+            },
+            selectedTextColor = when {
+                LocalClassicDark.current -> Color(0xFF232323)
+                LocalClassicChrome.current -> Color.Black
+                else -> AppColors.Text
+            },
         ),
         modifier = modifier.padding(vertical = 2.dp),
     )

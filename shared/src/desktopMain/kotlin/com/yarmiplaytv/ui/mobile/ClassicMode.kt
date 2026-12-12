@@ -102,6 +102,7 @@ import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.SavedRoom
 import com.yarmiplaytv.syncplay.ConnectionStatus
+import com.yarmiplaytv.syncplay.Filenames
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.RoomUser
@@ -590,10 +591,10 @@ private fun ClassicPanel(
 ) {
     val chrome = LocalClassicChrome.current
     Surface(
-        color = if (chrome) Color.White else AppColors.Surface,
+        color = if (chrome) classicBase() else AppColors.Surface,
         contentColor = AppColors.OnSurface,
         shape = if (chrome) RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp),
-        border = if (chrome) BorderStroke(1.dp, Color(0xFFB8B8B8)) else null,
+        border = if (chrome) BorderStroke(1.dp, classicBorder()) else null,
         modifier = modifier,
     ) {
         SurfaceInk {
@@ -604,7 +605,7 @@ private fun ClassicPanel(
                 ) {
                     Text(
                         if (chrome) title else title.uppercase(),
-                        color = if (chrome) Color.Black else AppColors.TextDim,
+                        color = if (chrome) classicText() else AppColors.TextDim,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (chrome) FontWeight.Normal else FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -617,24 +618,47 @@ private fun ClassicPanel(
     }
 }
 
-/** Syncplay's checkable "Enable shared playlists" group, with the shared playlist inside it. */
+/** Syncplay's checkable "Enable shared playlists" group: the checkbox sits on the top border, the list fills the box. */
 @Composable
 private fun ClassicPlaylistGroup(container: AppContainer, modifier: Modifier) {
     val settings by container.settings.collectAsState()
     val on = settings.sync.sharedPlaylists
-    Column(modifier.border(1.dp, Color(0xFFB8B8B8)).background(Color.White)) {
+    Box(modifier.padding(top = 8.dp)) {
+        Column(
+            Modifier.fillMaxSize().padding(top = 10.dp).border(1.dp, classicBorder()).background(classicBase())
+                .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 2.dp),
+        ) {
+            DesktopPlaylist(container, Modifier.weight(1f).fillMaxWidth())
+        }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(start = 4.dp, end = 8.dp),
+            Modifier.padding(start = 8.dp).background(classicWindow()).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(on, { checked ->
-                val sync = container.settings.value.sync
-                container.scope.launch { container.settingsStore.savePlaylistOptions(checked, sync.loopPlaylist, sync.loopSingleFile) }
-            })
-            Text("Enable shared playlists", color = Color.Black, style = MaterialTheme.typography.bodyMedium)
+            Checkbox(
+                on,
+                { checked ->
+                    val sync = container.settings.value.sync
+                    container.scope.launch { container.settingsStore.savePlaylistOptions(checked, sync.loopPlaylist, sync.loopSingleFile) }
+                    if (checked) catchUpPlaylist(container)
+                },
+                modifier = Modifier.size(16.dp).padding(end = 2.dp).testTag("classic_shared_playlist_toggle"),
+            )
+            Text(
+                "Enable shared playlists",
+                color = if (on) classicText() else Color(0xFF808080),
+                fontSize = 13.sp,
+            )
         }
-        DesktopPlaylist(container, Modifier.weight(1f))
     }
+}
+
+/** Turning shared playlists back on opens the file the room is on, the way Syncplay's checkbox does. */
+private fun catchUpPlaylist(container: AppContainer) {
+    val room = container.sync.room.value
+    val index = room.playlistIndex ?: return
+    val name = room.playlist.getOrNull(index) ?: return
+    val playing = container.playlist.nowPlaying.value?.fileName
+    if (playing == null || !Filenames.same(playing, name)) container.playlist.selectIndex(index)
 }
 
 /** Syncplay's optional playback buttons, under the notification pane. */
@@ -704,7 +728,7 @@ private fun PeopleTable(container: AppContainer, modifier: Modifier = Modifier) 
             }
         }
         val chrome = LocalClassicChrome.current
-        Row(Modifier.fillMaxWidth().background(if (chrome) Color(0xFFEFEFEF) else Color.Transparent).padding(horizontal = if (chrome) 4.dp else 16.dp, vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth().background(if (chrome) classicWindow() else Color.Transparent).padding(horizontal = if (chrome) 4.dp else 16.dp, vertical = 2.dp)) {
             HeaderCell(if (chrome) "Room / User" else "Person", Modifier.weight(0.9f).padding(start = if (chrome) 4.dp else 26.dp))
             HeaderCell("Size", Modifier.width(72.dp))
             HeaderCell("Length", Modifier.width(64.dp))
@@ -750,7 +774,7 @@ private fun HeaderCell(text: String, modifier: Modifier) {
     val chrome = LocalClassicChrome.current
     Text(
         text,
-        color = if (chrome) Color.Black else AppColors.TextDim,
+        color = if (chrome) classicText() else AppColors.TextDim,
         style = if (chrome) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall,
         maxLines = 1,
         modifier = modifier,
@@ -775,9 +799,13 @@ private fun PersonRow(
     var menu by remember { mutableStateOf(false) }
     Box {
             val chrome = LocalClassicChrome.current
+            val filename = user.file?.name
+            val canAddToPlaylist = chrome && filename != null && room.playlist.none { Filenames.same(it, filename) }
             Row(
             Modifier.fillMaxWidth()
-                .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed && !isMe) menu = true }
+                .onPointerEvent(PointerEventType.Press) {
+                    if (it.buttons.isSecondaryPressed && (!isMe || canAddToPlaylist)) menu = true
+                }
                 .padding(horizontal = if (chrome) 4.dp else 16.dp, vertical = if (chrome) 1.dp else 6.dp)
                 .padding(start = if (chrome) 18.dp else 0.dp)
                 .testTag("classic_person_${user.name}"),
@@ -804,7 +832,7 @@ private fun PersonRow(
                     fontWeight = if (chrome || isMe) FontWeight.Bold else FontWeight.Normal,
                     color = when {
                         isBlocked -> AppColors.Error
-                        chrome -> QtUser
+                        chrome -> qtUser()
                         else -> AppColors.Text
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -824,7 +852,7 @@ private fun PersonRow(
                 } else {
                     Text(
                         "(No file being played)",
-                        color = if (LocalClassicChrome.current) QtNoFile else AppColors.Accent,
+                        color = if (LocalClassicChrome.current) qtNoFile() else AppColors.Accent,
                         fontStyle = FontStyle.Italic,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
@@ -835,24 +863,38 @@ private fun PersonRow(
             }
         }
         DropdownMenu(menu, { menu = false }) {
-            if (voiceMuted != null) {
+            filename?.takeIf { canAddToPlaylist }?.let { name ->
+                val url = Filenames.isUrl(name)
+                val short = if (user.name.length < 15) user.name else user.name.take(12) + "..."
+                val label = when {
+                    isMe && url -> "Add your stream to playlist"
+                    isMe -> "Add your file to playlist"
+                    url -> "Add $short' stream to playlist"
+                    else -> "Add $short's file to playlist"
+                }
+                MenuItem(label, silk = if (url) "world_add" else "film_add") {
+                    menu = false
+                    container.playlist.shared.add(listOf(name))
+                }
+            }
+            if (!isMe && voiceMuted != null) {
                 MenuItem(if (voiceMuted) "Unmute ${user.name}'s voice" else "Mute ${user.name}'s voice (only for you)") {
                     menu = false
                     container.voice.setPeerMuted(user.name, !voiceMuted)
                 }
             }
-            MenuItem(if (isBlocked) "Unblock ${user.name}" else "Block ${user.name} (hide their messages)") {
+            if (!isMe) MenuItem(if (isBlocked) "Unblock ${user.name}" else "Block ${user.name} (hide their messages)") {
                 menu = false
                 if (isBlocked) container.sync.unblock(user.name) else container.sync.block(user.name)
             }
-            if (room.isOperator) {
+            if (!isMe && room.isOperator) {
                 val markReady = user.isReady != true
                 MenuItem(if (markReady) "Mark ${user.name} ready" else "Mark ${user.name} not ready") {
                     menu = false
                     container.sync.setOthersReady(user.name, markReady)
                 }
             }
-            MenuItem("Voice volume and more…") { menu = false; onDetails() }
+            if (!isMe) MenuItem("Voice volume and more…") { menu = false; onDetails() }
         }
     }
 }
@@ -874,13 +916,13 @@ private fun RoomBar(container: AppContainer) {
         Box(Modifier.weight(1f)) {
             if (chrome) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 26.dp).border(1.dp, Color(0xFFB8B8B8)).background(Color.White),
+                    Modifier.fillMaxWidth().heightIn(min = 26.dp).border(1.dp, classicBorder()).background(classicBase()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     androidx.compose.foundation.text.BasicTextField(
                         text, { text = it.take(60) },
                         Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 3.dp).testTag("classic_room_field"),
-                        textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                        textStyle = TextStyle(color = classicText(), fontSize = 13.sp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { join() }),
@@ -1397,7 +1439,7 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
 @Composable
 private fun SectionLabel(text: String) {
     if (LocalClassicChrome.current) {
-        Text(text, color = Color.Black, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        Text(text, color = classicText(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
     } else {
         Text(text.uppercase(), color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
     }

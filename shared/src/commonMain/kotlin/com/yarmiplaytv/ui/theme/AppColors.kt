@@ -193,6 +193,27 @@ object Palettes {
         onSurface = Color(0xFF000000),
         onSurfaceDim = Color(0xFF606060),
     )
+
+    /**
+     * Qt's Fusion dark palette, which Syncplay 1.7 uses on Windows when the system is dark:
+     * window #353535, fields #232323, highlight #2A82DA. Desktop only.
+     */
+    val ClassicDark = Palette(
+        isLight = false,
+        background = Color(0xFF353535),
+        surface = Color(0xFF232323),
+        surfaceHigh = Color(0xFF353535),
+        accent = Color(0xFF2A82DA),
+        onAccent = Color(0xFF232323),
+        text = Color(0xFFFFFFFF),
+        textDim = Color(0xFF808080),
+        ready = Color(0xFF3DDC84),
+        notReady = Color(0xFFE94F64),
+        error = Color(0xFFE94F64),
+        scrim = Color(0xCC000000),
+        onSurface = Color(0xFFFFFFFF),
+        onSurfaceDim = Color(0xFF808080),
+    )
 }
 
 /** The themes to pick from in Settings; [SYSTEM] is Light or Dark as the device's own setting is. */
@@ -217,6 +238,12 @@ enum class AppTheme(
         "The Syncplay desktop client's windows, colours and controls. YarmiplayTV is not Syncplay",
         desktopOnly = true,
     ),
+    CLASSIC_DARK(
+        "classic-dark",
+        "Classic Dark (Syncplay-style)",
+        "The Syncplay desktop client's dark windows. YarmiplayTV is not Syncplay",
+        desktopOnly = true,
+    ),
     SYSTEM("system", "Match the system", "Light or dark, as your device is set");
 
     /** The palette this theme draws with; [systemDark] is whether the device is in dark mode. */
@@ -230,13 +257,14 @@ enum class AppTheme(
         GRASS -> Palettes.Grass
         SKY -> Palettes.Sky
         CLASSIC -> Palettes.Classic
+        CLASSIC_DARK -> Palettes.ClassicDark
         SYSTEM -> if (systemDark) Palettes.Dark else Palettes.Light
     }
 
     companion object {
         fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: DARK
 
-        /** Themes for the Appearance list. [desktop] includes the desktop-only Classic theme. */
+        /** Themes for the Appearance list. [desktop] includes the desktop-only Classic themes. */
         fun choices(desktop: Boolean): List<AppTheme> = entries.filter { desktop || !it.desktopOnly }
     }
 }
@@ -248,10 +276,13 @@ const val THEME_NOTE = "The player takes the theme too; what's written on the vi
 val LocalPalette = staticCompositionLocalOf { Palettes.Dark }
 
 /**
- * True while the desktop Classic (Syncplay-style) theme is drawing. Phones, tablets and TV leave this false,
- * so their layouts stay as they are.
+ * True while a desktop Classic (Syncplay-style) theme is drawing, light or dark. Phones, tablets and TV leave
+ * this false, so their layouts stay as they are.
  */
 val LocalClassicChrome = staticCompositionLocalOf { false }
+
+/** True while Classic Dark is drawing. Light Classic and every other theme leave this false. */
+val LocalClassicDark = staticCompositionLocalOf { false }
 
 /** True while drawing on a [Palette.surface] card, so its text stays dark when the page text is white. */
 val LocalSurfaceInk = staticCompositionLocalOf { false }

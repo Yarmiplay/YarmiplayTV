@@ -19,6 +19,7 @@ import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.ui.theme.AppTheme
 import com.yarmiplaytv.ui.theme.LocalClassicChrome
+import com.yarmiplaytv.ui.theme.LocalClassicDark
 import com.yarmiplaytv.ui.theme.LocalIconLabels
 import com.yarmiplaytv.ui.theme.LocalPalette
 import com.yarmiplaytv.ui.theme.Palette
@@ -52,11 +53,12 @@ fun MobileTheme(
             )
         }
     }
-    val classic = palette == Palettes.Classic
+    val classic = palette == Palettes.Classic || palette == Palettes.ClassicDark
     CompositionLocalProvider(
         LocalPalette provides palette,
         LocalIconLabels provides iconLabels,
         LocalClassicChrome provides classic,
+        LocalClassicDark provides (palette == Palettes.ClassicDark),
     ) {
         // One MaterialTheme call so switching to Classic keeps the screen's state. Other themes pass Material's own
         // shapes and type, the same values MaterialTheme would use when those arguments are left out.

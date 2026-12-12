@@ -99,6 +99,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
@@ -116,6 +117,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
@@ -127,10 +129,12 @@ import com.yarmiplaytv.local.LocalFile
 import com.yarmiplaytv.local.LocalMatcher
 import com.yarmiplaytv.media.ResolveResult
 import com.yarmiplaytv.sync.PlaylistEdits
+import com.yarmiplaytv.sync.TrustedDomains
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.Filenames
 import com.yarmiplaytv.ui.player.sizeWarning
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.theme.LocalClassicChrome
 import java.awt.datatransfer.StringSelection
 import java.awt.dnd.DropTargetDragEvent
 import java.awt.dnd.DropTargetDropEvent
@@ -287,19 +291,24 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
         }
     }
     val connected = room.status == ConnectionStatus.CONNECTED
+    val chrome = LocalClassicChrome.current
     val canAddCurrent = nowPlaying?.fileName?.let { name ->
         name.isNotBlank() && playlist.none { Filenames.same(it, name) }
     } == true
 
-    LaunchedEffect(room.playlistIndex) {
+    LaunchedEffect(room.playlistIndex, chrome) {
+        if (chrome) return@LaunchedEffect
         val idx = room.playlistIndex?.takeIf { it in playlist.indices } ?: return@LaunchedEffect
         listState.animateScrollToItem(idx)
     }
 
     Column(
         modifier.fillMaxWidth().then(
-            if (connected) Modifier.dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop)
-            else Modifier
+            if (connected && !chrome) {
+                Modifier.dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop)
+            } else {
+                Modifier
+            }
         ),
     ) {
         if (!connected) {
@@ -311,7 +320,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
             )
             return@Column
         }
-        if (!options.sharedPlaylists) {
+        if (!options.sharedPlaylists && !chrome) {
             Row(
                 Modifier.fillMaxWidth().background(AppColors.NotReady.copy(alpha = 0.15f)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +329,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 TextButton({ saveOptions(sharedPlaylists = true) }) { Text("Turn on") }
             }
         }
-        Row(
+        if (!chrome) Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -389,7 +398,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
         // One row under the tools: the episode actions on the left, the saved playlists on the right. On a narrow
         // panel the saved-playlist pair wraps under the episode pair rather than squeezing it.
         val episodeActions = nowPlaying?.episode != null && !room.followsOperators
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
+        if (!chrome) BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
             val iconOnly = maxWidth < SAVED_ACTIONS_ICON_ONLY_BELOW
             FlowRow(
                 Modifier.fillMaxWidth().testTag("playlist_actions_row"),
@@ -519,21 +528,49 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
             )
         }
 
-        if (playlist.isEmpty()) {
-            val chrome = com.yarmiplaytv.ui.theme.LocalClassicChrome.current
+        if (!chrome && playlist.isEmpty()) {
             Text(
-                if (chrome) "Drag file here to add it to the shared playlist." else "The playlist is empty. Add videos, a folder or URLs, or drop videos or folders here.",
+                "The playlist is empty. Add videos, a folder or URLs, or drop videos or folders here.",
                 color = AppColors.TextDim,
-                fontStyle = if (chrome) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(if (chrome) 8.dp else 20.dp),
+                modifier = Modifier.padding(20.dp),
             )
         }
 
+        if (chrome) {
+            ClassicSyncplayPlaylist(
+                container = container,
+                playlist = playlist,
+                playlistIndex = room.playlistIndex,
+                available = available,
+                availabilityKnown = availabilityKnown,
+                localIndex = localIndex,
+                enabled = options.sharedPlaylists,
+                canUndo = canUndo,
+                loop = options.loopPlaylist,
+                loopSingle = options.loopSingleFile,
+                episodeActions = episodeActions,
+                onPlay = ::play,
+                onToggleLoop = { saveOptions(loop = !options.loopPlaylist) },
+                onToggleSingle = { saveOptions(single = !options.loopSingleFile) },
+                onAddUrls = { addingUrls = true },
+                onEmpty = { confirmEmpty = true },
+                onSaveNamed = {
+                    saveName = defaultSavedPlaylistName(playlist)
+                    saving = true
+                    showingSaved = false
+                },
+                onLoadSaved = {
+                    showingSaved = true
+                    saving = false
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
         var dragFrom by remember { mutableStateOf<Int?>(null) }
         var dragOffset by remember { mutableFloatStateOf(0f) }
         val dropLine = AppColors.Accent
-        LazyColumn(
+        if (!chrome) LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("playlist_list")
                 .padding(horizontal = 4.dp)
@@ -684,7 +721,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
                 }
             }
         }
-        when {
+        if (!chrome) when {
             dropAt != null -> Text(
                 if (dropAt!! < playlist.size) "Release to insert at the line" else "Release to add at the end",
                 color = AppColors.Accent,
@@ -705,6 +742,412 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
             )
         }
     }
+}
+
+/**
+ * Syncplay 1.7's playlist: a plain list (the current file marked with a bullet), drag to reorder, and the
+ * right-click menu. The toolbar the other themes use is not drawn. YarmiplayTV's extra playlist actions sit at
+ * the bottom of that menu.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ClassicSyncplayPlaylist(
+    container: AppContainer,
+    playlist: List<String>,
+    playlistIndex: Int?,
+    available: List<Boolean>,
+    availabilityKnown: Boolean,
+    localIndex: LocalMatcher.Index?,
+    enabled: Boolean,
+    canUndo: Boolean,
+    loop: Boolean,
+    loopSingle: Boolean,
+    episodeActions: Boolean,
+    onPlay: (Int) -> Unit,
+    onToggleLoop: () -> Unit,
+    onToggleSingle: () -> Unit,
+    onAddUrls: () -> Unit,
+    onEmpty: () -> Unit,
+    onSaveNamed: () -> Unit,
+    onLoadSaved: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shared = container.playlist.shared
+    val listState = rememberLazyListState()
+    val listFocus = remember { FocusRequester() }
+    val doubleClickMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val lastClick = remember { LastClick() }
+    var selected by remember { mutableStateOf(emptySet<Int>()) }
+    var anchor by remember { mutableStateOf<Int?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuIndex by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<String?>(null) }
+    var mediaDirs by remember { mutableStateOf<String?>(null) }
+    var trustedText by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var listCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var dropAt by remember { mutableStateOf<Int?>(null) }
+    val density by rememberUpdatedState(LocalDensity.current.density)
+    LaunchedEffect(playlist) {
+        selected = selected.filter { it in playlist.indices }.toSet()
+        if (anchor != null && anchor !in playlist.indices) anchor = selected.minOrNull()
+    }
+    LaunchedEffect(playlistIndex) {
+        val idx = playlistIndex?.takeIf { it in playlist.indices } ?: return@LaunchedEffect
+        listState.animateScrollToItem(idx)
+    }
+    fun localFile(name: String): File? {
+        val uri = localIndex?.find(name)?.file?.uri ?: return null
+        return runCatching { Paths.get(URI(uri)).toFile() }.getOrNull()?.takeIf { it.isFile }
+    }
+    fun openMenu(index: Int?) {
+        if (!enabled) return
+        listFocus.requestFocus()
+        menuIndex = index
+        menuOpen = true
+    }
+    val drop = remember(container, enabled) {
+        object : DragAndDropTarget {
+            fun indexAt(event: DragAndDropEvent): Int {
+                val count = container.sync.room.value.playlist.size
+                val coords = listCoords?.takeIf { it.isAttached } ?: return count
+                val pointerY = when (val native = event.nativeEvent) {
+                    is DropTargetDragEvent -> native.location.y
+                    is DropTargetDropEvent -> native.location.y
+                    else -> return count
+                }
+                val y = pointerY * density - coords.positionInRoot().y
+                return playlistDropIndex(y, coords.size.height, listState.layoutInfo.visibleItemsInfo, count)
+            }
+            override fun onEntered(event: DragAndDropEvent) { if (enabled) dropAt = indexAt(event) }
+            override fun onMoved(event: DragAndDropEvent) { if (enabled) dropAt = indexAt(event) }
+            override fun onExited(event: DragAndDropEvent) { dropAt = null }
+            override fun onEnded(event: DragAndDropEvent) { dropAt = null }
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                if (!enabled) return false
+                val at = indexAt(event)
+                dropAt = null
+                val paths = (event.dragData() as? DragData.FilesList)?.readFiles().orEmpty()
+                    .mapNotNull { runCatching { Paths.get(URI(it)) }.getOrNull() }
+                if (paths.isEmpty()) return false
+                container.playlist.addLocalFilesToRoomPlaylist(paths.flatMap(DesktopDialogs::videosIn).map(FileLocalLibrary::uriOf), at)
+                return true
+            }
+        }
+    }
+    val ink = classicText()
+    val missingColor = classicMissing()
+    val untrustedColor = classicUntrusted()
+    val highlight = classicHighlight()
+    val highlightInk = classicHighlightText()
+    Box(
+        modifier
+            .then(if (enabled) Modifier.dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop) else Modifier)
+            .onPointerEvent(PointerEventType.Press, pass = PointerEventPass.Final) { ev ->
+                if (!enabled || ev.button != PointerButton.Secondary) return@onPointerEvent
+                if (ev.changes.any { it.isConsumed }) return@onPointerEvent
+                openMenu(null)
+            },
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().testTag("playlist_list")
+                .onGloballyPositioned { listCoords = it }
+                .drawWithContent {
+                    drawContent()
+                    val at = dropAt ?: return@drawWithContent
+                    val rows = listState.layoutInfo.visibleItemsInfo
+                    val y = rows.firstOrNull { it.index == at }?.offset?.toFloat()
+                        ?: rows.lastOrNull()?.let { (it.offset + it.size).toFloat() } ?: 0f
+                    val thickness = 1.dp.toPx()
+                    drawRect(ink, topLeft = Offset(0f, (y - thickness / 2).coerceAtLeast(0f)), size = Size(size.width, thickness))
+                }
+                .focusRequester(listFocus).focusable()
+                .onPreviewKeyEvent { event ->
+                    if (!enabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.Delete, Key.Backspace -> {
+                            if (selected.isNotEmpty()) {
+                                shared.remove(selected)
+                                selected = emptySet()
+                                anchor = null
+                            }
+                            true
+                        }
+                        Key.Enter, Key.NumPadEnter -> {
+                            selected.minOrNull()?.let(onPlay)
+                            true
+                        }
+                        else -> false
+                    }
+                },
+        ) {
+            if (playlist.isEmpty()) {
+                item {
+                    Text(
+                        "Drag file here to add it to the shared playlist.",
+                        color = if (enabled) ink else Color(0xFF808080),
+                        fontSize = 13.sp,
+                        fontStyle = FontStyle.Italic,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 4.dp, vertical = 1.dp)
+                            .onPointerEvent(PointerEventType.Press) { ev ->
+                                if (ev.button == PointerButton.Secondary) {
+                                    ev.changes.forEach { it.consume() }
+                                    openMenu(null)
+                                }
+                            },
+                    )
+                }
+            }
+            itemsIndexed(playlist, key = { index, file -> "$index:$file" }) { index, file ->
+                val current = index == playlistIndex
+                val rowSelected = index in selected
+                val untrusted = Filenames.isUrl(file) && !TrustedDomains.isTrusted(file, container.settings.value.trustedDomains)
+                val missing = availabilityKnown && available.getOrElse(index) { true }.not()
+                val dragging = dragFrom == index
+                val color = when {
+                    !enabled -> Color(0xFF808080)
+                    rowSelected -> highlightInk
+                    untrusted -> untrustedColor
+                    missing -> missingColor
+                    else -> ink
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .zIndexSafe(dragging)
+                        .graphicsLayer { translationY = if (dragging) dragOffset else 0f }
+                        .heightIn(min = 22.dp)
+                        .background(if (enabled && rowSelected) highlight else Color.Transparent)
+                        .padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 1.dp)
+                        .then(if (!enabled) Modifier else Modifier
+                            .onPointerEvent(PointerEventType.Press) { ev ->
+                                if (ev.button == PointerButton.Secondary) {
+                                    ev.changes.forEach { it.consume() }
+                                    listFocus.requestFocus()
+                                    if (index !in selected) {
+                                        selected = setOf(index)
+                                        anchor = index
+                                    }
+                                    openMenu(index)
+                                }
+                            }
+                            .onClick(keyboardModifiers = { isCtrlPressed || isMetaPressed }) {
+                                listFocus.requestFocus()
+                                selected = if (index in selected) selected - index else selected + index
+                                anchor = index
+                            }
+                            .onClick(keyboardModifiers = { isShiftPressed }) {
+                                listFocus.requestFocus()
+                                selected = rangeOf(anchor ?: index, index)
+                            }
+                            .onClick(keyboardModifiers = { !isCtrlPressed && !isMetaPressed && !isShiftPressed }) {
+                                listFocus.requestFocus()
+                                selected = setOf(index)
+                                anchor = index
+                                if (lastClick.isSecond(index, doubleClickMs)) onPlay(index)
+                            }
+                            .pointerInput(index, playlist.size) {
+                                detectDragGestures(
+                                    onDragStart = { dragFrom = index; dragOffset = 0f },
+                                    onDragEnd = {
+                                        val to = playlistDragTarget(index, dragOffset, listState.layoutInfo.visibleItemsInfo, playlist.lastIndex)
+                                        if (to != index) {
+                                            shared.move(index, to)
+                                            selected = setOf(to)
+                                            anchor = to
+                                        }
+                                        dragFrom = null
+                                        dragOffset = 0f
+                                    },
+                                    onDragCancel = { dragFrom = null; dragOffset = 0f },
+                                    onDrag = { change, amount -> change.consume(); dragOffset += amount.y },
+                                )
+                            }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (current) SilkIcon("bullet_right_grey", Modifier.padding(end = 4.dp).size(6.dp, 16.dp))
+                    Text(file, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        DropdownMenu(menuOpen, { menuOpen = false }) {
+            val index = menuIndex
+            val file = index?.let { playlist.getOrNull(it) }
+            if (index != null && file != null) {
+                val currentName = container.playlist.nowPlaying.value?.fileName
+                val isCurrent = currentName != null && Filenames.same(file, currentName)
+                val found = localFile(file)
+                if (!isCurrent && Filenames.isUrl(file)) {
+                    PlaylistMenuRow("world_go", "Open media stream URL") { menuOpen = false; onPlay(index) }
+                } else if (!isCurrent && found != null) {
+                    PlaylistMenuRow("film_go", "Open media file") { menuOpen = false; onPlay(index) }
+                }
+                if (found != null) {
+                    PlaylistMenuRow("folder_film", "Open folder containing this file") {
+                        menuOpen = false
+                        runCatching { java.awt.Desktop.getDesktop().open(found.parentFile) }
+                            .onFailure { container.sync.postLocal("Couldn't open the folder: ${it.message}", isError = true) }
+                    }
+                }
+                if (Filenames.isUrl(file) && !TrustedDomains.isTrusted(file, container.settings.value.trustedDomains)) {
+                    val domain = TrustedDomains.domainOf(file)
+                    if (domain != null) {
+                        PlaylistMenuRow("shield_add", "Add $domain as trusted domain") {
+                            menuOpen = false
+                            val settings = container.settings.value
+                            container.scope.launch {
+                                container.settingsStore.saveTrustedDomains(settings.trustedDomains + domain, settings.onlySwitchToTrustedDomains)
+                            }
+                        }
+                    }
+                }
+                PlaylistMenuRow("delete", "Remove from playlist") {
+                    menuOpen = false
+                    val remove = if (index in selected && selected.size > 1) selected else setOf(index)
+                    shared.remove(remove)
+                    selected = emptySet()
+                    anchor = null
+                }
+                HorizontalDivider()
+            }
+            PlaylistMenuRow("arrow_switch", "Shuffle remaining playlist") { menuOpen = false; shared.shuffle(entire = false) }
+            PlaylistMenuRow("arrow_switch", "Shuffle entire playlist") { menuOpen = false; shared.shuffle(entire = true) }
+            PlaylistMenuRow("arrow_undo", "Undo last change to playlist", enabled = canUndo) { menuOpen = false; shared.undo() }
+            PlaylistMenuRow("film_edit", "Edit playlist") {
+                menuOpen = false
+                editing = playlist.joinToString("\n")
+            }
+            PlaylistMenuRow("film_add", "Add file(s) to bottom of playlist") {
+                menuOpen = false
+                val paths = DesktopDialogs.pickVideos()
+                if (paths.isNotEmpty()) container.playlist.addLocalFilesToRoomPlaylist(paths.flatMap(DesktopDialogs::videosIn).map(FileLocalLibrary::uriOf))
+            }
+            PlaylistMenuRow("world_add", "Add URL(s) to bottom of playlist") { menuOpen = false; onAddUrls() }
+            HorizontalDivider()
+            PlaylistMenuRow(null, "Load playlist from file") { menuOpen = false; loadPlaylistFile(container, shuffle = false) }
+            PlaylistMenuRow(null, "Load and shuffle playlist from file") { menuOpen = false; loadPlaylistFile(container, shuffle = true) }
+            PlaylistMenuRow(null, "Save playlist to file", enabled = playlist.isNotEmpty()) {
+                menuOpen = false
+                val room = container.sync.room.value.room
+                DesktopDialogs.savePlaylist("${room.replace(Regex("[\\\\/:*?\"<>|]"), "-")}.txt")?.let { path ->
+                    runCatching { Files.writeString(path, PlaylistEdits.format(playlist)) }
+                        .onSuccess { container.sync.postLocal("Playlist saved as ${path.fileName}") }
+                        .onFailure { container.sync.postLocal("Couldn't save the playlist: ${it.message}", isError = true) }
+                }
+            }
+            HorizontalDivider()
+            PlaylistMenuRow("film_folder_edit", "Set media directories") {
+                menuOpen = false
+                mediaDirs = container.local.folders.value.joinToString("\n") { folder ->
+                    runCatching { Paths.get(URI(folder.uri)).toString() }.getOrElse { folder.uri }
+                }
+            }
+            PlaylistMenuRow("shield_edit", "Set trusted domains") {
+                menuOpen = false
+                trustedText = container.settings.value.trustedDomains.joinToString("\n")
+            }
+            HorizontalDivider()
+            CheckItem("Loop at end of playlist", loop) { onToggleLoop() }
+            CheckItem("Loop single file", loopSingle) { onToggleSingle() }
+            PlaylistMenuRow(null, "Sort A to Z", enabled = playlist.size > 1) { menuOpen = false; shared.sortAlphabetically() }
+            PlaylistMenuRow(null, "Empty playlist", enabled = playlist.isNotEmpty()) { menuOpen = false; onEmpty() }
+            PlaylistMenuRow(null, "Save this playlist…", enabled = playlist.isNotEmpty()) { menuOpen = false; onSaveNamed() }
+            PlaylistMenuRow(null, "Load a saved playlist…") { menuOpen = false; onLoadSaved() }
+            if (episodeActions) {
+                PlaylistMenuRow(null, "Queue the next episode") { menuOpen = false; container.playlist.queueNextEpisodeForCurrent() }
+                PlaylistMenuRow(null, "Queue the rest of this season") { menuOpen = false; container.playlist.queueRestOfSeasonForCurrent() }
+            }
+        }
+    }
+    editing?.let { text ->
+        LinesDialog("Set playlist (one per line)", text, { editing = it }, { editing = null }) {
+            shared.replace(PlaylistEdits.parse(text))
+            editing = null
+        }
+    }
+    mediaDirs?.let { text ->
+        LinesDialog(
+            "Directories to search for media (one path per line)",
+            text,
+            { mediaDirs = it },
+            { mediaDirs = null },
+            extra = {
+                TextButton({
+                    DesktopDialogs.pickFolder("Add folder")?.let { path ->
+                        val soFar = mediaDirs.orEmpty()
+                        mediaDirs = if (soFar.isBlank()) path.toString() else soFar.trimEnd() + "\n" + path
+                    }
+                }) { Text("Add folder") }
+            },
+        ) {
+            val uris = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+                runCatching { FileLocalLibrary.uriOf(Paths.get(line)) }.getOrElse { line }
+            }.toList()
+            val current = container.local.folders.value
+            current.filter { it.uri !in uris }.forEach { container.local.removeFolder(it) }
+            container.local.addFolders(uris)
+            mediaDirs = null
+        }
+    }
+    trustedText?.let { text ->
+        LinesDialog("Domains it is okay to automatically switch to (one per line)", text, { trustedText = it }, { trustedText = null }) {
+            val domains = PlaylistEdits.parse(text)
+            val only = container.settings.value.onlySwitchToTrustedDomains
+            container.scope.launch { container.settingsStore.saveTrustedDomains(domains, only) }
+            trustedText = null
+        }
+    }
+}
+
+@Composable
+private fun PlaylistMenuRow(icon: String?, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    DropdownMenuItem(
+        { Text(label, fontSize = 13.sp) },
+        onClick,
+        enabled = enabled,
+        leadingIcon = if (icon == null) null else ({ SilkIcon(icon, Modifier.size(16.dp)) }),
+    )
+}
+
+@Composable
+private fun LinesDialog(
+    title: String,
+    text: String,
+    onText: (String) -> Unit,
+    onDismiss: () -> Unit,
+    extra: @Composable (() -> Unit)? = null,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    text,
+                    onText,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                    minLines = 8,
+                )
+                extra?.invoke()
+            }
+        },
+        confirmButton = { TextButton(onConfirm) { Text("OK") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun loadPlaylistFile(container: AppContainer, shuffle: Boolean) {
+    val path = DesktopDialogs.openPlaylist() ?: return
+    runCatching { PlaylistEdits.parse(Files.readString(path)).filter { !it.startsWith("#") } }
+        .onSuccess { parsed ->
+            val files = if (shuffle) parsed.shuffled() else parsed
+            container.playlist.shared.replace(files)
+            container.sync.postLocal("Imported ${files.size} entries from ${path.fileName}")
+        }
+        .onFailure { container.sync.postLocal("Couldn't read the playlist: ${it.message}", isError = true) }
 }
 
 @Composable

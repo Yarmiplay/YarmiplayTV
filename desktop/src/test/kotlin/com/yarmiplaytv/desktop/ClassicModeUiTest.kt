@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performScrollTo
@@ -179,6 +180,20 @@ class ClassicModeUiTest {
         onNodeWithText("I'm ready to watch!").assertIsDisplayed()
         onNodeWithTag("classic_layout_syncplay").assertIsDisplayed()
         screenshot("classic_theme_room")
+        onNodeWithText("Drag file here to add it to the shared playlist.").assertIsDisplayed()
+        onNodeWithTag("playlist_Add videos").assertDoesNotExist()
+        onNodeWithText("Drag file here to add it to the shared playlist.").performMouseInput { rightClick() }
+        onNodeWithText("Add file(s) to bottom of playlist").assertIsDisplayed()
+        onNodeWithText("Shuffle remaining playlist").assertIsDisplayed()
+        onNodeWithText("Set media directories").assertIsDisplayed()
+        onNodeWithText("Shuffle remaining playlist").performClick()
+        runBlocking { app.settingsStore.saveTheme("classic-dark") }
+        waitForIdle()
+        onNodeWithText("Enable shared playlists").assertIsDisplayed()
+        onNodeWithText("Drag file here to add it to the shared playlist.").assertIsDisplayed()
+        screenshot("classic_dark_room")
+        runBlocking { app.settingsStore.saveTheme("classic") }
+        waitForIdle()
         onNodeWithTag("classic_ready").performClick()
         waitUntil(timeoutMillis = 5_000) { app.sync.room.value.isReady == true }
         onNodeWithTag("classic_menu_file").performClick()

@@ -35,7 +35,7 @@ internal fun useTitleBarTheme(window: Window, dark: Boolean) {
 internal fun macAppearance(theme: String): String = when (AppTheme.of(theme)) {
     AppTheme.LIGHT, AppTheme.CLASSIC -> "NSAppearanceNameAqua"
     AppTheme.SYSTEM -> "system"
-    AppTheme.DARK, AppTheme.NOIRE, AppTheme.MONOCHROME, AppTheme.EMBER, AppTheme.SNOW, AppTheme.GRASS, AppTheme.SKY -> "NSAppearanceNameDarkAqua"
+    AppTheme.DARK, AppTheme.NOIRE, AppTheme.MONOCHROME, AppTheme.EMBER, AppTheme.SNOW, AppTheme.GRASS, AppTheme.SKY, AppTheme.CLASSIC_DARK -> "NSAppearanceNameDarkAqua"
 }
 
 @Suppress("FunctionName")

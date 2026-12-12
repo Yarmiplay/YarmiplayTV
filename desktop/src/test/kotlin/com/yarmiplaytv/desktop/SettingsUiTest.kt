@@ -254,6 +254,12 @@ class SettingsUiTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic" }
         assertEquals("classic", runBlocking { app.settingsStore.current() }.theme)
         onNodeWithText("Classic (Syncplay-style)").assertIsDisplayed()
+        onNodeWithTag("theme_classic-dark").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic-dark" }
+        assertEquals("classic-dark", runBlocking { app.settingsStore.current() }.theme)
+        onNodeWithText("Classic Dark (Syncplay-style)").assertIsDisplayed()
+        assertTrue(com.yarmiplaytv.ui.theme.AppTheme.choices(desktop = false).none { it.desktopOnly })
+        assertTrue(com.yarmiplaytv.ui.theme.AppTheme.choices(desktop = true).any { it.key == "classic-dark" })
         onNodeWithTag("theme_dark").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "dark" }
         onNodeWithText("Classic (Syncplay-style)").assertIsDisplayed()
