@@ -17,7 +17,10 @@ class ServerLibraryEpisodesTest {
         private val search: List<ServerLibraryItem>,
     ) : ServerLibraryApi {
         val queries = mutableListOf<String?>()
-        override suspend fun libraries() = listOf(ServerLibrary("channels", "Channels", true), ServerLibrary("anime", "Anime", searchable))
+        override suspend fun libraries() = listOf(
+            ServerLibrary("channels", "Channels", true, style = ServerLibraryStyle.CHANNELS),
+            ServerLibrary("anime", "Anime", searchable),
+        )
         override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage {
             check(libraryId == "anime") { "only the anime library is looked in, not $libraryId" }
             if (query != null) {

@@ -73,7 +73,6 @@ import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
-import com.yarmiplaytv.libraries.groupsLiveChannelsByCategory
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
@@ -100,14 +99,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Anime and Channels on a TV: the same poster grid as Jellyfin, with focus restored onto the opened card.
- * List progress and live state come from the server. The client does not ask MyAnimeList or Twitch.
+ * A poster or live-channel library on a TV: the same poster grid as Jellyfin, with focus restored onto the opened card.
+ * List progress and live state come from the server. The client does not ask another service for them.
  */
 @Composable
 fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Screen.ServerLibraries) {
     val state = rememberServerLibraryBrowser(container, screen)
-    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId)
-    val style = screen.resolvedStyle()
+    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId, screen.audioOnly)
+    val style = screen.resolvedStyle(state.items)
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var refocusToken by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
@@ -156,11 +155,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
     val atRoot = screen.parentId == null && state.query.isBlank()
     val watching = if (style == ServerLibraryStyle.ANIME && atRoot) state.watching else emptyList()
     val live = if (style == ServerLibraryStyle.CHANNELS && atRoot) state.live else emptyList()
-    val categories = if (atRoot && groupsLiveChannelsByCategory(screen.libraryId, screen.libraryName)) {
-        channelCategoryRows(state.items)
-    } else {
-        null
-    }
+    val categories = if (atRoot && style == ServerLibraryStyle.CHANNELS) channelCategoryRows(state.items) else null
 
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
         Column(Modifier.padding(start = GridPad, top = 28.dp, end = GridPad)) {
@@ -246,6 +241,7 @@ private fun openItem(
                     style = style,
                     overview = item.overview,
                     year = item.year,
+                    audioOnly = screen.audioOnly || item.audioOnly,
                 ),
             )
         }, onVideo)

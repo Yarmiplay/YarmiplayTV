@@ -32,9 +32,10 @@ fun formatClock(seconds: Double): String {
 /**
  * True when picture-in-picture should treat this as a video. A spectrum on an audio-only file
  * reports a picture size, and that must not pull music into the video window.
+ * [forcedAudio] is a file the server already called audio, before the player has seen its tracks.
  */
-fun playbackShowsVideo(state: PlaybackState, name: String = state.url.orEmpty()): Boolean =
-    state.fileLoaded && !state.audioOnly &&
+fun playbackShowsVideo(state: PlaybackState, name: String = state.url.orEmpty(), forcedAudio: Boolean = false): Boolean =
+    !forcedAudio && state.fileLoaded && !state.audioOnly &&
         (state.videoWidth > 0 || state.displayAspect > 0.0 || !FileNames.isAudio(name))
 
 /**

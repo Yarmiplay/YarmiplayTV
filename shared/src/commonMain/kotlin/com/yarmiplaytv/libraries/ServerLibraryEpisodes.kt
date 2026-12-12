@@ -41,7 +41,7 @@ class ServerLibraryEpisodes(
         val number = episode?.episode ?: return null
         val show = episode.seriesName.takeIf { it.isNotBlank() } ?: return null
         val libraries = runCatching { api.libraries() }.getOrDefault(emptyList())
-            .filter { it.searchable && serverLibraryStyle(it) != ServerLibraryStyle.CHANNELS }
+            .filter { it.searchable && it.style != ServerLibraryStyle.CHANNELS && it.audioOnly != true }
         for (library in libraries) {
             val found = runCatching { api.items(library.id, null, show, null).items }.getOrDefault(emptyList())
             val folder = bestShowFolder(found, show) ?: continue

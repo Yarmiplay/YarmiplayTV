@@ -93,13 +93,13 @@ import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
-import com.yarmiplaytv.libraries.groupsLiveChannelsByCategory
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
 import com.yarmiplaytv.libraries.nextQueueEpisode
-import com.yarmiplaytv.libraries.serverLibraryStyle
+import com.yarmiplaytv.ui.shared.listedLibraryStyle
+import com.yarmiplaytv.ui.shared.openListedLibrary
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
@@ -107,8 +107,8 @@ import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
 
 /**
- * Libraries the connected server advertised. Anime and Channels use the same poster grid as a media library.
- * Anything else, including an older server, stays a text list. MyAnimeList numbers on a card are the server's.
+ * Libraries the connected server advertised, in the server's order. A live library is a channel grid,
+ * a show library is a poster grid, and anything else is a text list. MyAnimeList numbers on a card are the server's.
  */
 @Composable
 fun ServerLibrariesScreen(
@@ -119,8 +119,8 @@ fun ServerLibrariesScreen(
     api: ServerLibraryApi? = null,
 ) {
     val state = rememberServerLibraryBrowser(container, screen, api)
-    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId)
-    val style = screen.resolvedStyle()
+    val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId, screen.audioOnly)
+    val style = screen.resolvedStyle(state.items)
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }
     LaunchedEffect(screen.libraryId, style, state.items) {
@@ -190,25 +190,12 @@ fun ServerLibrariesScreen(
                 screen.libraryId == null && state.loading -> EmptyMessage("Loading…")
                 screen.libraryId == null && state.error != null && state.libraries.isEmpty() -> LibraryError(state.error, state.retry)
                 screen.libraryId == null && state.libraries.isEmpty() -> EmptyMessage("No libraries")
-                screen.libraryId == null && desktop -> DesktopLibraryCards(state.libraries) { library ->
-                    nav.push(
-                        Screen.ServerLibraries(
-                            library.id,
-                            library.name,
-                            searchable = library.searchable,
-                            style = serverLibraryStyle(library),
-                        ),
-                    )
-                }
+                screen.libraryId == null && desktop -> DesktopLibraryCards(
+                    state.libraries,
+                    styleOf = { listedLibraryStyle(container.ghostLibraries, it) },
+                ) { openListedLibrary(container.ghostLibraries, nav, it) }
                 screen.libraryId == null -> LibraryList(state.libraries) { library ->
-                    nav.push(
-                        Screen.ServerLibraries(
-                            library.id,
-                            library.name,
-                            searchable = library.searchable,
-                            style = serverLibraryStyle(library),
-                        ),
-                    )
+                    openListedLibrary(container.ghostLibraries, nav, library)
                 }
                 style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, if (desktop) DesktopSide else 16.dp) { selected = it }
                 desktop -> DesktopPosterLibrary(state, screen, style, kind, nav) { selected = it }
@@ -302,7 +289,11 @@ private fun SeriesHeading(year: Int?, overview: String?, desktop: Boolean = fals
 
 /** The libraries a server shares, as Home-style cards in a grid. */
 @Composable
-private fun DesktopLibraryCards(libraries: List<ServerLibrary>, onOpen: (ServerLibrary) -> Unit) {
+private fun DesktopLibraryCards(
+    libraries: List<ServerLibrary>,
+    styleOf: (ServerLibrary) -> ServerLibraryStyle,
+    onOpen: (ServerLibrary) -> Unit,
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(280.dp),
         modifier = Modifier.fillMaxSize().testTag("library_list"),
@@ -311,7 +302,7 @@ private fun DesktopLibraryCards(libraries: List<ServerLibrary>, onOpen: (ServerL
         verticalArrangement = Arrangement.spacedBy(HomeCardGap),
     ) {
         items(libraries, key = { it.id }) { library ->
-            val icon = when (serverLibraryStyle(library)) {
+            val icon = when (styleOf(library)) {
                 ServerLibraryStyle.ANIME -> Icons.Filled.Tv
                 ServerLibraryStyle.CHANNELS -> Icons.Filled.PlayCircle
                 ServerLibraryStyle.LIST -> Icons.Filled.Folder
@@ -457,7 +448,7 @@ private fun DesktopStrip(
 }
 
 private fun libraryCategoryRows(screen: Screen.ServerLibraries, items: List<ServerLibraryItem>, atRoot: Boolean) =
-    if (atRoot && groupsLiveChannelsByCategory(screen.libraryId, screen.libraryName)) channelCategoryRows(items) else null
+    if (atRoot && screen.resolvedStyle(items) == ServerLibraryStyle.CHANNELS) channelCategoryRows(items) else null
 
 @Composable
 private fun CategorySections(
@@ -576,6 +567,7 @@ private fun openLibraryItem(
                     style = style,
                     overview = item.overview,
                     year = item.year,
+                    audioOnly = screen.audioOnly || item.audioOnly,
                 ),
             )
         }, onVideo)
@@ -706,7 +698,8 @@ private fun TextItemList(
                                             libraryName = item.title,
                                             parentId = item.id,
                                             searchable = screen.searchable,
-                                            style = ServerLibraryStyle.LIST,
+                                            style = screen.style,
+                                            audioOnly = screen.audioOnly || item.audioOnly,
                                         ),
                                     )
                                 } else {

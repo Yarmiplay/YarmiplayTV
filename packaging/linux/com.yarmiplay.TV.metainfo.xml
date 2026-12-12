@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.3" date="2026-12-12">
+      <description>
+        <p>Each library a server lists now appears with the name, order and picture the server sends. A live library opens as a channel grid, and an audio station plays on a card with its logo instead of an empty video. A server that does not describe how to draw a library is still shown from the items it sends, so a new library does not need an app update.</p>
+      </description>
+    </release>
     <release version="3.7.2" date="2026-12-11">
       <description>
         <p>Upright phones keep the video clear, with Back, picture-in-picture and full screen under it; portrait videos fill the upright screen in full screen; picture-in-picture no longer shows the app's tabs.</p>

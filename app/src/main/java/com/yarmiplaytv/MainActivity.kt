@@ -247,8 +247,9 @@ class MainActivity : ComponentActivity() {
         if (hasPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             lifecycleScope.launch {
                 // Only what the parameters are made of: the player's clock ticks several times a second.
-                combine(container.settings, container.player.state) { settings, state ->
-                    PipShape(settings.playback.pictureInPicture && playbackShowsVideo(state), state.displayAspect, state.paused)
+                combine(container.settings, container.player.state, container.playlist.nowPlaying) { settings, state, playing ->
+                    val video = playbackShowsVideo(state, playing?.fileName ?: state.url.orEmpty(), playing?.audioOnly == true)
+                    PipShape(settings.playback.pictureInPicture && video, state.displayAspect, state.paused)
                 }.distinctUntilChanged().collect { shape ->
                     val params = pipParams(this@MainActivity, shape.aspect, shape.paused, autoEnter = shape.auto)
                     runCatching { setPictureInPictureParams(params) }
@@ -346,7 +347,8 @@ class MainActivity : ComponentActivity() {
             val settings = container.settings.value
             val player = container.player
             val state = player.state.value
-            val isVideo = playbackShowsVideo(state)
+            val playing = container.playlist.nowPlaying.value
+            val isVideo = playbackShowsVideo(state, playing?.fileName ?: state.url.orEmpty(), playing?.audioOnly == true)
             if (settings.playback.pictureInPicture && isVideo && !isInPictureInPictureMode) {
                 val screens = (application as YarmiplayTvApp).screens
                 if (screens.lastOrNull() != Screen.Player) {

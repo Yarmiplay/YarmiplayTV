@@ -60,11 +60,13 @@ sealed interface Screen {
         val libraryName: String = "Libraries",
         val parentId: String? = null,
         val searchable: Boolean = false,
-        /** Poster grid for Anime and Channels. [ServerLibraryStyle.LIST] is the text list. */
+        /** Poster grid, live-channel grid, or a text list. The server's `style`, or what the items imply. */
         val style: ServerLibraryStyle = ServerLibraryStyle.LIST,
         /** Shown on a series page when the server sent them. */
         val overview: String? = null,
         val year: Int? = null,
+        /** This library plays as audio. An item can say so on its own as well. */
+        val audioOnly: Boolean = false,
     ) : Screen {
         override val key = "server-libraries/${libraryId.orEmpty()}/${parentId.orEmpty()}"
     }

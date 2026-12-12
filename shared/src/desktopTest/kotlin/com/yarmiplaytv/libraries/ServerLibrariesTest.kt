@@ -41,7 +41,7 @@ class ServerLibrariesTest {
     }
 
     @Test
-    fun `listings parse and drop anything that is not a folder or a video`() {
+    fun `listings parse folders, videos and audio and drop anything else`() {
         val libraries = parseLibraries(
             """[{"id":"films","name":"Films","searchable":true},{"id":"","name":"no"},{"name":"missing id"},{"id":"shorts","name":"Shorts"}]""",
             "http://media.example:8999",
@@ -74,20 +74,22 @@ class ServerLibrariesTest {
               {"id":"a","title":"Folder","kind":"folder"},
               {"id":"b","title":"Clip","subtitle":"Extra","image_url":"http://media.example:8999/cover.jpg","kind":"video","duration_seconds":125},
               {"id":"c","title":"Elsewhere","image_url":"https://other.example/cover.jpg","kind":"video"},
-              {"id":"d","title":"Skip","kind":"audio"},
+              {"id":"d","title":"Station","kind":"audio"},
               {"title":"No id","kind":"video"}
             ],"next_cursor":"n2"}
             """.trimIndent(),
             "http://media.example:8999",
         )
         assertEquals("n2", page.nextCursor)
-        assertEquals(3, page.items.size)
+        assertEquals(4, page.items.size)
         assertEquals(ServerLibraryKind.FOLDER, page.items[0].kind)
         assertNull(page.items[0].imageUrl)
         assertEquals("Extra", page.items[1].subtitle)
         assertEquals("http://media.example:8999/cover.jpg", page.items[1].imageUrl)
         assertEquals(125.0, page.items[1].durationSeconds!!, 0.0)
         assertNull(page.items[2].imageUrl)
+        assertTrue(page.items[3].audioOnly)
+        assertEquals(ServerLibraryKind.VIDEO, page.items[3].kind)
     }
 
     @Test
@@ -203,10 +205,6 @@ class ServerLibrariesTest {
         assertEquals(listOf("Sports", "news", "Regional", "Other"), rows.map { it.title })
         assertEquals(listOf("Zee", "Euronews"), rows[1].items.map { it.title })
         assertEquals(listOf("Unsorted", "Listed other"), rows.last().items.map { it.title })
-        assertTrue(groupsLiveChannelsByCategory("always", "24/7"))
-        assertTrue(groupsLiveChannelsByCategory("custom", "24/7"))
-        assertFalse(groupsLiveChannelsByCategory("news", "News"))
-        assertFalse(groupsLiveChannelsByCategory("channels", "Channels"))
     }
 
     @Test
@@ -287,31 +285,80 @@ class ServerLibrariesTest {
     }
 
     @Test
-    fun `anime and channels replace the libraries tile unless something else is listed`() {
-        val anime = ServerLibrary("anime", "Anime", true)
-        val channels = ServerLibrary("channels", "Twitch Channels", false)
+    fun `every listed library is a card and a missing style is not guessed from the id`() {
+        val anime = ServerLibrary("anime", "Shows", true, style = ServerLibraryStyle.ANIME)
+        val channels = ServerLibrary("channels", "Live", false, style = ServerLibraryStyle.CHANNELS)
         val films = ServerLibrary("films", "Films", true)
         assertEquals(ServerLibraryStyle.ANIME, serverLibraryStyle(anime))
         assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(channels))
-        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("news", "News", false)))
-        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("always", "24/7", false)))
-        assertEquals(ServerLibraryStyle.CHANNELS, serverLibraryStyle(ServerLibrary("custom", "24/7", false)))
+        // An older server omits style. The id and the name do not choose the grid.
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("news", "News", false)))
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("always", "24/7", false)))
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("israel", "Israel", false)))
+        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("radio", "Israeli Radio", false)))
         assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(films))
-        assertEquals(ServerLibraryStyle.LIST, serverLibraryStyle(ServerLibrary("archive", "Newsroom", false)))
-        val offered = listOf(anime, channels, ServerLibrary("news", "News", false), ServerLibrary("always", "24/7", false))
-        assertEquals(listOf("anime", "channels", "news", "always"), offered.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
-        val turnedOff = listOf(anime, channels)
-        assertEquals(listOf("anime", "channels"), turnedOff.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
+        val live = ServerLibraryItem("n", "Bulletin", null, null, ServerLibraryKind.FOLDER, null, live = false, liveDeclared = true)
+        val offline = live.copy(category = "News")
+        val station = live.copy(audioOnly = true, liveDeclared = false)
+        val show = ServerLibraryItem("list:watching", "Watching", null, null, ServerLibraryKind.FOLDER, null)
+        val film = ServerLibraryItem("clip", "Clip", null, null, ServerLibraryKind.VIDEO, null, overview = "A story")
+        val plain = ServerLibraryItem("clip", "Clip", null, null, ServerLibraryKind.VIDEO, null)
+        assertEquals(ServerLibraryStyle.CHANNELS, inferLibraryStyle(listOf(live)))
+        assertEquals(ServerLibraryStyle.CHANNELS, inferLibraryStyle(listOf(offline)))
+        assertEquals(ServerLibraryStyle.CHANNELS, inferLibraryStyle(listOf(station)))
+        assertEquals(ServerLibraryStyle.ANIME, inferLibraryStyle(listOf(show)))
+        assertEquals(ServerLibraryStyle.ANIME, inferLibraryStyle(listOf(film)))
+        assertEquals(ServerLibraryStyle.LIST, inferLibraryStyle(listOf(plain)))
+        assertEquals(ServerLibraryStyle.LIST, inferLibraryStyle(emptyList()))
+        assertEquals(ServerLibraryStyle.LIST, inferLibraryStyle(listOf(plain.copy(id = "playlist:1"))))
         assertTrue(librariesFallbackTile(true, null))
-        assertTrue(librariesFallbackTile(true, listOf(films)))
-        assertTrue(librariesFallbackTile(true, listOf(anime, films)))
-        assertFalse(librariesFallbackTile(true, listOf(anime, channels)))
-        assertFalse(librariesFallbackTile(false, listOf(anime)))
+        assertTrue(librariesFallbackTile(true, listOf(films), shown = 0))
+        assertFalse(librariesFallbackTile(true, listOf(films)))
+        assertFalse(librariesFallbackTile(true, listOf(anime, films), shown = 2))
+        assertFalse(librariesFallbackTile(false, listOf(anime), shown = 0))
         assertEquals(listOf(LibraryMenuAction.PLAY), libraryMenuActions(inRoom = false, canQueueNext = true))
         assertEquals(
             listOf(LibraryMenuAction.PLAY, LibraryMenuAction.ADD, LibraryMenuAction.QUEUE_NEXT),
             libraryMenuActions(inRoom = true, canQueueNext = true),
         )
+    }
+
+    @Test
+    fun `style and audio_only parse and an unknown style is left unset`() {
+        val listed = parseLibraries(
+            """
+            [
+              {"id":"shows","name":"Shows","searchable":true,"style":"poster_grid"},
+              {"id":"news","name":"News","searchable":false,"style":"live_grid"},
+              {"id":"radio","name":"Israeli Radio","searchable":false,"style":"live_grid","audio_only":true},
+              {"id":"files","name":"Files","searchable":true,"style":"list"},
+              {"id":"later","name":"Later","searchable":false,"style":"mosaic"},
+              {"id":"plain","name":"Plain","searchable":true}
+            ]
+            """.trimIndent(),
+            "http://media.example:8999",
+        )
+        assertEquals(ServerLibraryStyle.ANIME, listed[0].style)
+        assertEquals(ServerLibraryStyle.CHANNELS, listed[1].style)
+        assertNull(listed[1].audioOnly)
+        assertEquals(true, listed[2].audioOnly)
+        assertEquals(ServerLibraryStyle.LIST, listed[3].style)
+        assertNull(listed[4].style)
+        assertNull(listed[5].style)
+        val page = parseLibraryPage(
+            """
+            {"items":[
+              {"id":"s","title":"Station","kind":"folder","live":false,"audio_only":true},
+              {"id":"v","title":"Clip","kind":"video"}
+            ]}
+            """.trimIndent(),
+            "http://media.example:8999",
+        )
+        assertTrue(page.items[0].audioOnly)
+        assertTrue(page.items[0].liveDeclared)
+        assertFalse(page.items[0].live)
+        assertFalse(page.items[1].audioOnly)
+        assertFalse(page.items[1].liveDeclared)
     }
 
     @Test
@@ -407,8 +454,7 @@ class ServerLibrariesTest {
             assertEquals("loop", client.liveChannels("always").items.single().id)
             assertEquals("/yarmiplay/libraries/always/live", server.takeRequest().path)
             val listed = listOf(ServerLibrary("channels", "Channels", false))
-            assertFalse(listed.any { it.id == "news" || it.id == "always" })
-            assertEquals(listOf("channels"), listed.filter { serverLibraryStyle(it) != ServerLibraryStyle.LIST }.map { it.id })
+            assertEquals(listOf("channels"), listed.map { it.id })
         } finally {
             server.shutdown()
         }

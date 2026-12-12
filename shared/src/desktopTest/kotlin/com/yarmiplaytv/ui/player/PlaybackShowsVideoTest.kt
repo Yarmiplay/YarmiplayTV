@@ -28,6 +28,7 @@ class PlaybackShowsVideoTest {
         assertTrue(playbackShowsVideo(video))
         val beforeTracks = PlaybackState(fileLoaded = true, url = "http://radio.example/live")
         assertTrue(playbackShowsVideo(beforeTracks))
+        assertFalse(playbackShowsVideo(beforeTracks, forcedAudio = true))
         assertFalse(playbackShowsVideo(beforeTracks.copy(audioOnly = true)))
         assertFalse(playbackShowsVideo(PlaybackState(fileLoaded = true, url = "song.flac")))
     }

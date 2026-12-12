@@ -30,7 +30,7 @@ with it. Redirects are not followed.
 `GET /yarmiplay/libraries`
 
 ```json
-[{ "id": "films", "name": "Films", "searchable": true, "image": "/yarmiplay/libraries/films/images/card", "image_url": "/yarmiplay/libraries/films/images/card" }]
+[{ "id": "films", "name": "Films", "searchable": true, "image": "/yarmiplay/libraries/films/images/card", "image_url": "/yarmiplay/libraries/films/images/card", "style": "list" }]
 ```
 
 `image` and `image_url`, when present, are the same same-host path. They are the one picture for that
@@ -40,6 +40,18 @@ image route as an item's picture: the session token is sent when the URL is on t
 shown without the token when the token is not sent. The response's `Cache-Control` is how long that
 picture is kept. After that time the card loads it again, so a replaced picture shows up. A path that
 changed is a different picture and is loaded at once.
+
+`style`, when present, is how that library is drawn:
+
+| `style` | What the client draws |
+| --- | --- |
+| `live_grid` | The live-channel grid (round cards, a Live now row, a folder that holds one video opens that video) |
+| `poster_grid` | A poster grid |
+| `list` | A text list |
+
+An unknown `style` is treated as omitted. When `style` is omitted, the client chooses from the items it receives: an item with `live`, `audio_only`, or `category` is a channel grid; an item with show fields (`mal_status`, `episode_count`, `episode_number`, `overview`, `year`, or an id beginning `list:`) is a poster grid; otherwise it is a text list. If that is still a text list, the client also reads `GET /yarmiplay/libraries/{id}/live` and uses the channel grid only when a returned item has `live` true, `audio_only`, or a `live` field. A missing or empty live route stays a text list. Every library in this list is shown, in the server's order, with the server's name and picture. The client does not choose a layout from the library id.
+
+`audio_only` on a library, when present, means the library plays as audio. `true` shows the item's picture on a card instead of a video frame, including before the player has read the file's tracks. Omitted leaves each item to say so itself.
 
 `GET /yarmiplay/libraries/{library}/items?parent={id}&q={text}&cursor={cursor}`
 
@@ -62,8 +74,9 @@ No `parent` lists the top of the library. A folder's `id` is the `parent` of the
 }
 ```
 
-`kind` is `folder` or `video`. Other kinds are skipped. `subtitle`, `image_url`, `duration_seconds`,
-and `next_cursor` are optional.
+`kind` is `folder`, `video`, or `audio`. Any other kind is skipped. `audio` is requested like a video and
+played as audio. `subtitle`, `image_url`, `duration_seconds`, and `next_cursor` are optional.
+`audio_only` on an item does the same as `kind: audio`.
 
 An image is loaded only when it is `http` or `https` on the same scheme, host, and port as the
 session. Any other URL is ignored, so the app does not contact a different host. `image` is a
@@ -78,9 +91,13 @@ On an Anime series: `mal_status` (`watching`, `completed`, `on_hold`, `dropped`,
 The server's order is kept. Series with `mal_status` of `watching` are also shown in Continue
 watching. On an episode: `episode_number`, `played` (a Watched badge when true).
 
-On a channel: `live`, `live_title`, `live_game`, `live_image` (same-host only). Live channels are
-also listed from `GET /yarmiplay/libraries/channels/live`, which returns the same item shape.
-A missing route hides that row and leaves the channel grid. Opening a channel folder lists its
+On a channel: `live`, `live_title`, `live_game`, `live_image` (same-host only), and `category`.
+`live` may be false; sending the field still marks the row as a channel when the library omitted `style`.
+Live channels are also listed from `GET /yarmiplay/libraries/{library}/live`, which returns the same item shape.
+A library whose id was `twitch` still uses `/yarmiplay/libraries/channels/live`.
+A missing route hides that row and leaves the channel grid. When items carry `category`, the grid
+is sectioned by that field, in the order the categories first appear. Items with no category are an
+Other section. A library whose items omit `category` stays one list. Opening a channel folder lists its
 first page; when that is a single video with no further pages, the app goes straight to that
 video's Play / Add actions instead of a page holding one card. Those actions carry the channel's
 name as the title, with the video's own title and subtitle (minus repeats) as the subtitle, and the

@@ -317,7 +317,7 @@ actual val pictureInPictureWindow = true
 
 /** Picture-in-picture is [DesktopPip]'s window: the button or P opens and closes it, and so does minimizing (a setting). */
 @Composable
-actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean): PictureInPicture =
+actual fun rememberPictureInPicture(player: Player, autoEnter: Boolean, inRoom: Boolean, audioOnly: Boolean): PictureInPicture =
     PictureInPicture(supported = true, active = DesktopPip.open) { DesktopPip.toggle() }
 
 @Composable

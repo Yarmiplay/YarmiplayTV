@@ -14,13 +14,14 @@ data class LibraryPoster(
     val round: Boolean,
 )
 
-/** The Libraries tile stays while any listed library is still a plain list. */
-fun librariesFallbackTile(serverVisible: Boolean, libraries: List<ServerLibrary>?): Boolean {
+/**
+ * The Libraries tile shows until every library the server listed has its own card.
+ * [shown] is how many of those cards are on screen. Before the list arrives, [libraries] is null and the tile stays.
+ */
+fun librariesFallbackTile(serverVisible: Boolean, libraries: List<ServerLibrary>?, shown: Int = libraries?.size ?: 0): Boolean {
     if (!serverVisible) return false
     if (libraries == null) return true
-    val posters = libraries.count { serverLibraryStyle(it) != ServerLibraryStyle.LIST }
-    if (posters == 0) return true
-    return posters < libraries.size
+    return shown < libraries.size
 }
 
 /** `5/12` when both counts are known, otherwise the watched count when it is set. */

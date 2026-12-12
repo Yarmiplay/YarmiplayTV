@@ -67,6 +67,10 @@ data class NowPlaying(
      * [durationHint] instead, and positions in it aren't remembered (its timeline is new each time it is written).
      */
     val growing: Boolean = false,
+    /** Station art for an audio item. Shown on the audio card; a video ignores it. */
+    val artworkUrl: String? = null,
+    /** The server says this file is audio, so the card covers the video surface before tracks arrive. */
+    val audioOnly: Boolean = false,
 )
 
 /** The episode a file is, from its name (and folder, e.g. "Show/Season 2"), for files no server describes. */
@@ -716,7 +720,14 @@ class PlaylistController(
      * through [RelayManager.open], the same path as a playlist entry, so the player gets the live playlist
      * of what has been written. A finished file has no `media` and keeps the direct open.
      */
-    fun playServerLibraryFile(title: String, fileName: String, relayId: String, sizeBytes: Long) {
+    fun playServerLibraryFile(
+        title: String,
+        fileName: String,
+        relayId: String,
+        sizeBytes: Long,
+        artworkUrl: String? = null,
+        audioOnly: Boolean = false,
+    ) {
         val manager = relay
         if (manager == null) {
             sync.postLocal("Can't play $title", isError = true)
@@ -734,6 +745,8 @@ class PlaylistController(
                         url = url,
                         episode = episodeFromFile(fileName),
                         growing = true,
+                        artworkUrl = artworkUrl,
+                        audioOnly = audioOnly,
                     )
                 }
             } else {
@@ -745,6 +758,8 @@ class PlaylistController(
                         durationHint = 0.0,
                         url = url,
                         episode = episodeFromFile(fileName),
+                        artworkUrl = artworkUrl,
+                        audioOnly = audioOnly,
                     )
                 }
             }

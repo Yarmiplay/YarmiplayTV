@@ -7,18 +7,9 @@ package com.yarmiplaytv.libraries
 data class ChannelCategoryRow(val title: String, val items: List<ServerLibraryItem>)
 
 /**
- * True for the 24/7 library. News and the other live libraries stay a single list.
- * A library the server names "24/7" is the same catalog even when its id is not `always`.
- */
-fun groupsLiveChannelsByCategory(libraryId: String?, libraryName: String): Boolean {
-    val key = libraryId?.trim()?.lowercase().orEmpty()
-    val label = libraryName.trim().lowercase()
-    return key == "always" || label == "24/7"
-}
-
-/**
  * Sections for [items], or null when none of them named a category. A null result is the flat list
- * an older server still sends. Sections follow the order the categories first appear in [items]
+ * an older server still sends. Any live library whose items carry `category` is sectioned this way.
+ * Sections follow the order the categories first appear in [items]
  * (the order the server already sorted), and channels with no category are the last section, titled Other.
  * The same name with different capitalization stays one section, under the first spelling.
  */
