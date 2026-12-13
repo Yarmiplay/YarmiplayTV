@@ -54,9 +54,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,7 +65,6 @@ import org.junit.rules.TemporaryFolder
 import java.util.concurrent.Executors
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancelAndJoin
 
 /**
  * Anime and Channels on the desktop, which shares the phone grid. The numbers and the live row are the server's.
@@ -98,10 +94,13 @@ class LibraryPostersUiTest {
 
     @After
     fun tearDown() {
-        if (::app.isInitialized) runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
-        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancelAndJoin() }
-        runCatching { Dispatchers.resetMain() }
-        if (::main.isInitialized) main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
     }
 
     @Test

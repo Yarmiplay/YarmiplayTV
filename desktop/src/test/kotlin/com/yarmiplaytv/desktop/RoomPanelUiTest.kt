@@ -56,13 +56,10 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -94,22 +91,27 @@ class RoomPanelUiTest {
     fun setUp() {
         assumeTrue("SYNCPLAY_TEST_SERVER not set", server.isNotBlank())
         main = Executors.newSingleThreadExecutor { Thread(it, "main") }.asCoroutineDispatcher()
-        Dispatchers.setMain(main)
         storeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        Dispatchers.setMain(main)
         DesktopRoomPanel.open = true
         DesktopRoomPanel.tab = RoomPanelTab.PLAYLIST
     }
 
     @After
     fun tearDown() {
-        if (!::main.isInitialized) return
-        onMain { apps.forEach { it.sync.disconnect() } }
-        apps.forEach { it.scope.cancel() }
-        runBlocking { withTimeout(5_000) { apps.forEach { it.scope.coroutineContext.job.join() } } }
-        storeScope.cancel()
-        Dispatchers.resetMain()
-        main.close()
-        DesktopRoomPanel.open = false
+        val installed = ::main.isInitialized
+        try {
+            if (installed && apps.isNotEmpty()) onMain { apps.forEach { it.sync.disconnect() } }
+        } finally {
+            DesktopRoomPanel.open = false
+            releaseDesktopTestMain(
+                main = if (installed) main else null,
+                scopes = buildList {
+                    apps.forEach { add(it.scope) }
+                    if (::storeScope.isInitialized) add(storeScope)
+                },
+            )
+        }
     }
 
     private fun <T> onMain(block: () -> T): T = runBlocking(main) { block() }

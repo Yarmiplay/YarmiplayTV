@@ -37,10 +37,6 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
@@ -77,10 +73,13 @@ class RoomPanelTabScreenshotTest {
     @After
     fun tearDown() {
         DesktopRoomPanel.open = false
-        if (::app.isInitialized) app.scope.cancel()
-        if (::storeScope.isInitialized) storeScope.cancel()
-        runCatching { Dispatchers.resetMain() }
-        if (::main.isInitialized) main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
     }
 
     private fun testRoom() = RoomState(

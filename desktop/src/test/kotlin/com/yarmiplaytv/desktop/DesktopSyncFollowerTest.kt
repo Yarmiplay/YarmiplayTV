@@ -11,9 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -61,11 +59,8 @@ class DesktopSyncFollowerTest {
             follow(app, player)
         } finally {
             runBlocking(main) { app.sync.disconnect() }
-            app.scope.cancel()
             player.close()
-            storeScope.cancel()
-            Dispatchers.resetMain()
-            main.close()
+            releaseDesktopTestMain(main, listOf(app.scope, storeScope))
         }
     }
 

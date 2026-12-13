@@ -42,9 +42,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,11 +83,14 @@ class ClassicThemeLiveTest {
     @After
     fun tearDown() {
         if (::app.isInitialized) runBlocking(main) { app.sync.disconnect() }
-        if (::app.isInitialized) runBlocking { app.scope.coroutineContext.job.cancel() }
         player?.close()
-        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancel() }
-        runCatching { Dispatchers.resetMain() }
-        main.close()
+        releaseDesktopTestMain(
+            main,
+            listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
         ClassicWindows.nav.popTo(Screen.Room)
         ClassicWindows.showMoreSettings = false
     }

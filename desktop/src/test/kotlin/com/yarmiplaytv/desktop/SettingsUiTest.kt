@@ -50,10 +50,7 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -119,14 +116,16 @@ class SettingsUiTest {
         System.clearProperty("yarmiplaytv.updateManifest")
         System.clearProperty("yarmiplaytv.updatePublicKey")
         if (::site.isInitialized) site.stop(0)
-        // Join before resetMain: an update check still on Main races and fails on macOS CI.
-        if (::app.isInitialized) {
-            runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
-            opened.forEach { if (it !== app) runBlocking { it.scope.coroutineContext.job.cancelAndJoin() } }
-        }
-        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancelAndJoin() }
-        runCatching { Dispatchers.resetMain() }
-        if (::main.isInitialized) main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = buildList {
+                if (::app.isInitialized) {
+                    add(app.scope)
+                    opened.forEach { if (it !== app) add(it.scope) }
+                }
+                if (::storeScope.isInitialized) add(storeScope)
+            },
+        )
     }
 
     private fun container(dir: File = tmp.root, voiceEngine: VoiceEngine = NullVoiceEngine()) = AppContainer(
