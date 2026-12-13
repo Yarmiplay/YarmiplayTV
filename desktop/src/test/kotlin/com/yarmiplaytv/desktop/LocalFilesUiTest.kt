@@ -35,9 +35,7 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,11 +87,13 @@ class LocalFilesUiTest {
 
     @After
     fun tearDown() {
-        if (!::app.isInitialized) return
-        app.scope.cancel()
-        storeScope.cancel()
-        Dispatchers.resetMain()
-        main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
     }
 
     private fun ComposeUiTest.showLocalFiles() {

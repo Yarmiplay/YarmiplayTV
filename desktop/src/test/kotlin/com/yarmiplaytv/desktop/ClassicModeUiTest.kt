@@ -57,11 +57,8 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -110,10 +107,13 @@ class ClassicModeUiTest {
     fun tearDown() {
         if (::app.isInitialized) runBlocking(main) { app.sync.disconnect() }
         server?.close()
-        if (::app.isInitialized) runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
-        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancelAndJoin() }
-        runCatching { Dispatchers.resetMain() }
-        if (::main.isInitialized) main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
         ClassicWindows.nav.popTo(Screen.Room)
         ClassicWindows.playerOpen = false
         ClassicWindows.roomHidden = false

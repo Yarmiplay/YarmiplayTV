@@ -51,11 +51,8 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 
@@ -88,11 +85,13 @@ class ServersUiTest {
 
     @After
     fun tearDown() {
-        app.scope.cancel()
-        runBlocking { withTimeout(5_000) { app.scope.coroutineContext.job.join() } }
-        storeScope.cancel()
-        Dispatchers.resetMain()
-        main.close()
+        releaseDesktopTestMain(
+            main = if (::main.isInitialized) main else null,
+            scopes = listOfNotNull(
+                if (::app.isInitialized) app.scope else null,
+                if (::storeScope.isInitialized) storeScope else null,
+            ),
+        )
     }
 
     private fun <T> onMain(block: () -> T): T = runBlocking(main) { block() }
