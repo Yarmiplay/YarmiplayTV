@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.7" date="2026-12-13">
+      <description>
+        <p>Fixed a false 'Couldn't check for updates: timeout' message at launch on slower connections; the update check now waits longer and retries before showing an error.</p>
+      </description>
+    </release>
     <release version="3.7.6" date="2026-12-13">
       <description>
         <p>Desktop: in the Classic themes the shared-playlist switch is View, Enable shared playlists, on by default, and the playlist is a framed list under the splitter. A file this computer can play uses the normal text colour, and a file it cannot find is red. Other themes, and phones and TVs, are unchanged. YarmiplayTV is not the official Syncplay client.</p>

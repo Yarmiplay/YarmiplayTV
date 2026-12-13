@@ -44,7 +44,6 @@ import com.yarmiplaytv.defaultSyncplayName
 import com.yarmiplaytv.device.FileDeviceKeyStore
 import com.yarmiplaytv.local.FileLocalLibrary
 import com.yarmiplaytv.local.FrameGrabber
-import com.yarmiplaytv.media.SharedHttp
 import com.yarmiplaytv.playback.PlaybackAction
 import com.yarmiplaytv.player.desktop.DesktopMpvOptions
 import com.yarmiplaytv.player.desktop.DesktopMpvPlayer
@@ -74,7 +73,6 @@ import java.awt.Dimension
 import java.io.File
 import java.net.URI
 import java.nio.file.Paths
-import java.util.concurrent.TimeUnit
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
@@ -98,10 +96,11 @@ internal fun runApp(args: List<String>) {
     val installer = (updateSource as? UpdateSource.DownloadPage)?.installer
     val failedInstall = loadPendingUpdateFailure(System.getenv(FAILED_INSTALL)?.ifEmpty { null })
     // Before the container, so libmpv isn't loaded yet and the installer can replace it.
+    // This is the process's first network request, so the client waits longer than a warm call.
     val launchUpdate = runBlocking {
         updateBeforeLaunch(store.current(), installer, failedInstall, LaunchUpdateWindow()) {
             val platform = (updateSource as UpdateSource.DownloadPage).platform
-            UpdateChecker(http = SharedHttp.base.newBuilder().callTimeout(5, TimeUnit.SECONDS).build())
+            UpdateChecker(http = launchCheckClient())
                 .fetch(platform, APP_VERSION)
                 .getOrThrow()
         }
@@ -177,9 +176,24 @@ internal fun runApp(args: List<String>) {
             postponed == null && checkFailed == null -> app.updates.checkOnLaunch(failedInstall)
             postponed?.error != null -> app.updates.showFailed(postponed.update, Updates.downloadFailed(postponed.error))
             postponed != null -> app.updates.show(postponed.update)
-            checkFailed != null -> app.updates.showProblem(
-                checkFailed.error.message?.takeIf { it.isNotBlank() } ?: explainUpdateFailure("check", null, null),
-            )
+            // The startup check failed. The window is opening; retry once on the normal 20s checker
+            // before any banner, then keep the six-hour recheck.
+            checkFailed != null -> app.scope.launch {
+                retryFailedLaunchCheck(
+                    retry = {
+                        val platform = app.updates.platform
+                        if (platform == null) {
+                            null
+                        } else {
+                            UpdateChecker().fetch(platform, APP_VERSION).getOrThrow()
+                        }
+                    },
+                    dismissedVersion = { app.settingsStore.current().dismissedUpdate },
+                    showProblem = { app.updates.showProblem(it) },
+                    showUpdate = { app.updates.show(it) },
+                    startBackgroundRecheck = { app.updates.checkOnLaunch(failedInstall) },
+                )
+            }
         }
     }
 

@@ -1,17 +1,36 @@
 package com.yarmiplaytv.desktop
 
 import com.yarmiplaytv.data.AppSettings
+import com.yarmiplaytv.data.desktopSettingsStore
+import com.yarmiplaytv.media.SharedHttp
 import com.yarmiplaytv.update.Update
 import com.yarmiplaytv.update.UpdateFailedException
 import com.yarmiplaytv.update.UpdateInstaller
+import com.yarmiplaytv.update.Updates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.util.concurrent.TimeUnit
 
 class LaunchUpdateTest {
+    @get:Rule val tmp = TemporaryFolder()
+
     private val update = Update("1.2.0", "https://tv.yarmiplay.com/", "https://tv.yarmiplay.com/YarmiplayTV.msi", "bb")
     private val automatic = AppSettings(checkForUpdates = true, installUpdatesOnLaunch = true)
 
@@ -136,5 +155,178 @@ class LaunchUpdateTest {
             listOf("--name", "Living room", "C:\\Videos\\My film.mkv", "C:\\My Clips\\", "say \"hi\"", ""),
             splitWindowsCommandLine(windowsCommandLine(listOf("--name", "Living room", "C:\\Videos\\My film.mkv", "C:\\My Clips\\", "say \"hi\"", ""))),
         )
+    }
+
+    @Test
+    fun startupCheckWaitsFifteenSecondsAndRechecksAfterSixHours() {
+        assertEquals(15L, LAUNCH_CHECK_TIMEOUT_SECONDS)
+        assertEquals(1_500L, LAUNCH_CHECK_RETRY_DELAY_MS)
+        assertEquals(6L * 60 * 60 * 1000, LAUNCH_UPDATE_RECHECK_MS)
+        assertEquals(15_000, launchCheckClient().callTimeoutMillis)
+    }
+
+    /**
+     * A cold fetch that blows the old 5s budget still completes on the startup client.
+     * That old timeout is what the banner used to quote.
+     */
+    @Test
+    fun aColdFetchPastFiveSecondsSucceedsWithinFifteen() {
+        val slow = MockWebServer()
+        slow.start()
+        try {
+            slow.enqueue(MockResponse().setHeadersDelay(6, TimeUnit.SECONDS).setBody("late"))
+            val old = SharedHttp.base.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+            val started = System.nanoTime()
+            val timedOut = runCatching {
+                old.newCall(Request.Builder().url(slow.url("/version.json")).build()).execute().use { it.body?.string() }
+            }
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue(timedOut.isFailure)
+            assertTrue("elapsed ${elapsedMs}ms, error ${timedOut.exceptionOrNull()?.message}", elapsedMs in 4_000L..8_000L)
+            assertTrue(timedOut.exceptionOrNull()?.message.orEmpty().contains("timeout", ignoreCase = true))
+        } finally {
+            slow.shutdown()
+        }
+
+        val warmed = MockWebServer()
+        warmed.start()
+        try {
+            warmed.enqueue(MockResponse().setHeadersDelay(6, TimeUnit.SECONDS).setBody("late"))
+            val started = System.nanoTime()
+            launchCheckClient().newCall(Request.Builder().url(warmed.url("/version.json")).build()).execute().use { response ->
+                assertEquals(200, response.code)
+                assertEquals("late", response.body?.string())
+            }
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("elapsed ${elapsedMs}ms", elapsedMs in 5_500L..12_000L)
+        } finally {
+            warmed.shutdown()
+        }
+    }
+
+    @Test
+    fun aFailedStartupCheckShowsNoBannerWhenTheRetrySucceeds() = runBlocking {
+        val (updates, scope) = testUpdates()
+        try {
+            val first = updateBeforeLaunch(automatic, FakeInstaller(), null, FakeUi()) {
+                throw UpdateFailedException("check", "timeout")
+            }
+            assertTrue(first is LaunchUpdate.CheckFailed)
+            var rechecks = 0
+            retryFailedLaunchCheck(
+                delayMillis = 0,
+                recheckMillis = 0,
+                retry = { null },
+                showProblem = updates::showProblem,
+                showUpdate = { updates.show(it) },
+                startBackgroundRecheck = { rechecks++ },
+            )
+            assertNull(updates.problem.value)
+            assertNull(updates.state.value)
+            assertEquals(1, rechecks)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun aFailedStartupCheckShowsTheUpdateInsteadOfTheBannerWhenTheRetryFindsOne() = runBlocking {
+        val (updates, scope) = testUpdates()
+        try {
+            retryFailedLaunchCheck(
+                delayMillis = 0,
+                recheckMillis = 0,
+                retry = { update },
+                showProblem = updates::showProblem,
+                showUpdate = { updates.show(it) },
+                startBackgroundRecheck = {},
+            )
+            assertNull(updates.problem.value)
+            assertEquals(update, updates.state.value?.update)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun aDismissedUpdateFromTheRetryStaysHidden() = runBlocking {
+        var shown = false
+        var problem: String? = null
+        retryFailedLaunchCheck(
+            delayMillis = 0,
+            recheckMillis = 0,
+            retry = { update },
+            dismissedVersion = { update.version },
+            showProblem = { problem = it },
+            showUpdate = { shown = true },
+            startBackgroundRecheck = {},
+        )
+        assertNull(problem)
+        assertFalse(shown)
+    }
+
+    @Test
+    fun bothAttemptsFailingShowsTheBannerAfterTheRetryAndKeepsTheRecheck() = runBlocking {
+        val (updates, scope) = testUpdates()
+        val events = mutableListOf<String>()
+        val retryEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseRetry = kotlinx.coroutines.CompletableDeferred<Unit>()
+        try {
+            val job = launch {
+                retryFailedLaunchCheck(
+                    delayMillis = 0,
+                    recheckMillis = 0,
+                    retry = {
+                        events += "retry"
+                        retryEntered.complete(Unit)
+                        releaseRetry.await()
+                        throw UpdateFailedException("check", "timeout")
+                    },
+                    showProblem = {
+                        events += "banner"
+                        updates.showProblem(it)
+                    },
+                    showUpdate = { updates.show(it) },
+                    startBackgroundRecheck = { events += "recheck" },
+                )
+            }
+            withTimeout(5_000) { retryEntered.await() }
+            assertEquals(listOf("retry"), events.toList())
+            assertNull(updates.problem.value)
+            releaseRetry.complete(Unit)
+            job.join()
+            assertEquals(listOf("retry", "banner", "recheck"), events)
+            assertEquals("Couldn't check for updates: timeout", updates.problem.value)
+            assertNull(updates.state.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun cancellingTheRetryDoesNotShowTheBanner() = runBlocking {
+        var banner = false
+        var rechecks = 0
+        val job = launch {
+            retryFailedLaunchCheck(
+                delayMillis = 5_000,
+                recheckMillis = 0,
+                retry = { null },
+                showProblem = { banner = true },
+                showUpdate = { banner = true },
+                startBackgroundRecheck = { rechecks++ },
+            )
+        }
+        delay(40)
+        job.cancel()
+        job.join()
+        assertFalse(banner)
+        assertEquals(0, rechecks)
+    }
+
+    private fun testUpdates(): Pair<Updates, CoroutineScope> {
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val store = desktopSettingsStore(tmp.newFolder("settings"), scope)
+        return Updates(scope, store, "3.7.6") to scope
     }
 }

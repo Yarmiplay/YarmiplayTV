@@ -1,15 +1,20 @@
 package com.yarmiplaytv.desktop
 
 import com.yarmiplaytv.data.AppSettings
+import com.yarmiplaytv.media.SharedHttp
 import com.yarmiplaytv.update.Update
 import com.yarmiplaytv.update.UpdateInstaller
+import com.yarmiplaytv.update.explainUpdateFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.select
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Cursor
@@ -56,8 +61,62 @@ internal sealed interface LaunchUpdate {
     /** Skipped, or the download failed ([error]): open the app, with the notice. */
     data class Postponed(val update: Update, val error: Throwable? = null) : LaunchUpdate
 
-    /** The download page couldn't be read, so there is no package yet. Open the app and say why. */
+    /**
+     * The download page couldn't be read, so there is no package yet. Open the app.
+     * The shell retries once before telling the user ([retryFailedLaunchCheck]).
+     */
     data class CheckFailed(val error: Throwable) : LaunchUpdate
+}
+
+/**
+ * How long the check before the window waits. That request is the process's first: cold DNS, cold TLS,
+ * JVM crypto, and sometimes an antivirus scan. A warm call is fine in a few seconds; this one often is not.
+ */
+internal const val LAUNCH_CHECK_TIMEOUT_SECONDS = 15L
+
+/** Pause after the window is up, before the one quiet retry of a failed startup check. */
+internal const val LAUNCH_CHECK_RETRY_DELAY_MS = 1_500L
+
+/**
+ * How long after that retry before [com.yarmiplaytv.update.Updates.checkOnLaunch] runs.
+ * The retry is this launch's check, so the next one is the usual six-hour pass (Updates' default interval).
+ */
+internal const val LAUNCH_UPDATE_RECHECK_MS = 6L * 60 * 60 * 1000
+
+/** The pre-window update client. Shares [SharedHttp.base]'s pool; only the call timeout is its own. */
+internal fun launchCheckClient(): OkHttpClient =
+    SharedHttp.base.newBuilder().callTimeout(LAUNCH_CHECK_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
+
+/**
+ * The check before the window failed. Waits until the window can be up, then tries [retry] once on the normal
+ * checker (the caller passes [com.yarmiplaytv.update.UpdateChecker]'s 20-second client).
+ * The "couldn't check" banner is shown only when that retry throws. A newer version from the retry is handed to
+ * [showUpdate] unless [dismissedVersion] is that version. [startBackgroundRecheck] runs after [recheckMillis],
+ * so the six-hour loop still starts and a later success can replace the banner.
+ */
+internal suspend fun retryFailedLaunchCheck(
+    delayMillis: Long = LAUNCH_CHECK_RETRY_DELAY_MS,
+    recheckMillis: Long = LAUNCH_UPDATE_RECHECK_MS,
+    retry: suspend () -> Update?,
+    dismissedVersion: suspend () -> String = { "" },
+    showProblem: (String) -> Unit,
+    showUpdate: suspend (Update) -> Unit,
+    startBackgroundRecheck: () -> Unit,
+) {
+    delay(delayMillis)
+    val update = try {
+        retry()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        showProblem(e.message?.takeIf { it.isNotBlank() } ?: explainUpdateFailure("check", null, null))
+        delay(recheckMillis)
+        startBackgroundRecheck()
+        return
+    }
+    if (update != null && update.version != dismissedVersion()) showUpdate(update)
+    delay(recheckMillis)
+    startBackgroundRecheck()
 }
 
 /** Shows the download before the window opens. Called from any thread; [show]'s skip may be called from any. */
