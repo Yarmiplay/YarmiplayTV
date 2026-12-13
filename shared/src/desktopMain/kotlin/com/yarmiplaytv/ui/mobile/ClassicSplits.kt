@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.theme.LocalClassicChrome
 import java.awt.Cursor
 import java.util.Locale
 
@@ -100,11 +101,12 @@ internal fun ClassicSplit(
 ) {
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val space = with(density) { ((if (horizontal) maxWidth else maxHeight) - DIVIDER).toPx() }.coerceAtLeast(1f)
+        val bar = if (LocalClassicChrome.current) CHROME_DIVIDER else DIVIDER
+        val space = with(density) { ((if (horizontal) maxWidth else maxHeight) - bar).toPx() }.coerceAtLeast(1f)
         val range = shareRange(space, with(density) { minFirst.toPx() }, with(density) { minSecond.toPx() })
         val share = fraction.coerceIn(range)
         val divider: @Composable () -> Unit = {
-            Divider(horizontal, tag, onDelta = { delta -> onDrag((share + delta / space).coerceIn(range)) }, onDone = onDone) {
+            Divider(horizontal, bar, tag, onDelta = { delta -> onDrag((share + delta / space).coerceIn(range)) }, onDone = onDone) {
                 onDrag(reset.coerceIn(range))
                 onDone()
             }
@@ -138,16 +140,20 @@ internal fun shareRange(space: Float, minFirst: Float, minSecond: Float): Closed
     return even..even
 }
 
-/** The gap between two panels, with a grip that lights up under the pointer. */
+/**
+ * The gap between two panels. The Classic themes use Syncplay's thin splitter (a line the full length of the gap).
+ * The other looks keep a short grip that lights up under the pointer.
+ */
 @Composable
-private fun Divider(horizontal: Boolean, tag: String, onDelta: (Float) -> Unit, onDone: () -> Unit, onReset: () -> Unit) {
+private fun Divider(horizontal: Boolean, thickness: Dp, tag: String, onDelta: (Float) -> Unit, onDone: () -> Unit, onReset: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val dragged by interaction.collectIsDraggedAsState()
     val state = rememberDraggableState(onDelta)
     val cursor = remember(horizontal) { PointerIcon(Cursor(if (horizontal) Cursor.E_RESIZE_CURSOR else Cursor.N_RESIZE_CURSOR)) }
+    val chrome = LocalClassicChrome.current
     Box(
-        (if (horizontal) Modifier.width(DIVIDER).fillMaxHeight() else Modifier.height(DIVIDER).fillMaxWidth())
+        (if (horizontal) Modifier.width(thickness).fillMaxHeight() else Modifier.height(thickness).fillMaxWidth())
             .hoverable(interaction)
             .pointerHoverIcon(cursor)
             .draggable(
@@ -160,14 +166,25 @@ private fun Divider(horizontal: Boolean, tag: String, onDelta: (Float) -> Unit, 
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        val active = hovered || dragged
-        Box(
-            Modifier
-                .then(if (horizontal) Modifier.size(4.dp, 40.dp) else Modifier.size(40.dp, 4.dp))
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (active) AppColors.Accent else AppColors.TextDim.copy(alpha = 0.3f)),
-        )
+        if (chrome) {
+            val active = hovered || dragged
+            Box(
+                (if (horizontal) Modifier.width(1.dp).fillMaxHeight() else Modifier.height(1.dp).fillMaxWidth())
+                    .background(if (active) AppColors.Accent else classicBorder()),
+            )
+        } else {
+            val active = hovered || dragged
+            Box(
+                Modifier
+                    .then(if (horizontal) Modifier.size(4.dp, 40.dp) else Modifier.size(40.dp, 4.dp))
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (active) AppColors.Accent else AppColors.TextDim.copy(alpha = 0.3f)),
+            )
+        }
     }
 }
 
 private val DIVIDER = 12.dp
+
+/** Syncplay's QSplitter handle is 6px and runs the whole edge, with no short grip. */
+private val CHROME_DIVIDER = 6.dp

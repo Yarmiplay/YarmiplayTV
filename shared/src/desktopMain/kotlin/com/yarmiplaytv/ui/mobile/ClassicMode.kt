@@ -396,6 +396,13 @@ private fun ClassicMenuBar(container: AppContainer, inRoom: Boolean, fileLoaded:
                         CheckItem("Show playback buttons", ClassicWindows.showPlaybackButtons) {
                             close(); ClassicWindows.showPlaybackButtons = !ClassicWindows.showPlaybackButtons
                         }
+                        val sharedOn = container.settings.value.sync.sharedPlaylists
+                        CheckItem("Enable shared playlists", sharedOn, Modifier.testTag("classic_shared_playlist_toggle")) {
+                            close()
+                            val sync = container.settings.value.sync
+                            container.scope.launch { container.settingsStore.savePlaylistOptions(!sharedOn, sync.loopPlaylist, sync.loopSingleFile) }
+                            if (!sharedOn) catchUpPlaylist(container)
+                        }
                         val showChat = container.settings.value.showRoomChat
                         MenuItem(if (showChat) "Hide chat" else "Show chat", Modifier.testTag("toggle_chat")) {
                             close(); container.scope.launch { container.settingsStore.saveShowRoomChat(!showChat) }
@@ -618,37 +625,20 @@ private fun ClassicPanel(
     }
 }
 
-/** Syncplay's checkable "Enable shared playlists" group: the checkbox sits on the top border, the list fills the box. */
+/**
+ * Syncplay's playlist list: a sunken frame directly under the splitter, with a small margin of its own.
+ * The shared-playlist switch is View > Enable shared playlists, on by default.
+ */
 @Composable
 private fun ClassicPlaylistGroup(container: AppContainer, modifier: Modifier) {
-    val settings by container.settings.collectAsState()
-    val on = settings.sync.sharedPlaylists
-    Box(modifier.padding(top = 8.dp)) {
-        Column(
-            Modifier.fillMaxSize().padding(top = 10.dp).border(1.dp, classicBorder()).background(classicBase())
-                .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 2.dp),
-        ) {
-            DesktopPlaylist(container, Modifier.weight(1f).fillMaxWidth())
-        }
-        Row(
-            Modifier.padding(start = 8.dp).background(classicWindow()).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                on,
-                { checked ->
-                    val sync = container.settings.value.sync
-                    container.scope.launch { container.settingsStore.savePlaylistOptions(checked, sync.loopPlaylist, sync.loopSingleFile) }
-                    if (checked) catchUpPlaylist(container)
-                },
-                modifier = Modifier.size(16.dp).padding(end = 2.dp).testTag("classic_shared_playlist_toggle"),
-            )
-            Text(
-                "Enable shared playlists",
-                color = if (on) classicText() else Color(0xFF808080),
-                fontSize = 13.sp,
-            )
-        }
+    Box(
+        modifier
+            .padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 2.dp)
+            .border(1.dp, classicBorder())
+            .background(classicBase())
+            .padding(1.dp),
+    ) {
+        DesktopPlaylist(container, Modifier.fillMaxSize())
     }
 }
 

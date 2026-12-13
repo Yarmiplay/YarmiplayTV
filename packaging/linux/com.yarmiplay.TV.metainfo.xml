@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.6" date="2026-12-13">
+      <description>
+        <p>Desktop: in the Classic themes the shared-playlist switch is View, Enable shared playlists, on by default, and the playlist is a framed list under the splitter. A file this computer can play uses the normal text colour, and a file it cannot find is red. Other themes, and phones and TVs, are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+      </description>
+    </release>
     <release version="3.7.5" date="2026-12-12">
       <description>
         <p>Desktop: the Classic theme's shared playlist matches the Syncplay client's list, including the Enable shared playlists checkbox, drag to add and reorder, and the same right-click actions. Classic Dark (Syncplay-style) is a second appearance on computers. Other themes are unchanged, and phones and TVs are unchanged. YarmiplayTV is not the official Syncplay client.</p>

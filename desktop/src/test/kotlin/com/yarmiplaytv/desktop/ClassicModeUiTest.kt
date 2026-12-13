@@ -17,8 +17,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.geometry.Offset
@@ -181,6 +184,7 @@ class ClassicModeUiTest {
         onNodeWithTag("classic_layout_syncplay").assertIsDisplayed()
         screenshot("classic_theme_room")
         onNodeWithText("Drag file here to add it to the shared playlist.").assertIsDisplayed()
+        onNodeWithText("Enable shared playlists").assertDoesNotExist()
         onNodeWithTag("playlist_Add videos").assertDoesNotExist()
         onNodeWithText("Drag file here to add it to the shared playlist.").performMouseInput { rightClick() }
         onNodeWithText("Add file(s) to bottom of playlist").assertIsDisplayed()
@@ -189,8 +193,12 @@ class ClassicModeUiTest {
         onNodeWithText("Shuffle remaining playlist").performClick()
         runBlocking { app.settingsStore.saveTheme("classic-dark") }
         waitForIdle()
-        onNodeWithText("Enable shared playlists").assertIsDisplayed()
         onNodeWithText("Drag file here to add it to the shared playlist.").assertIsDisplayed()
+        onNodeWithText("Enable shared playlists").assertDoesNotExist()
+        onNodeWithTag("classic_menu_view").performClick()
+        onNodeWithTag("classic_shared_playlist_toggle").assertIsDisplayed()
+        screenshot("classic_shared_menu")
+        onNodeWithTag("classic_shared_playlist_toggle").performKeyInput { pressKey(Key.Escape) }
         screenshot("classic_dark_room")
         runBlocking { app.settingsStore.saveTheme("classic") }
         waitForIdle()
@@ -333,10 +341,10 @@ class ClassicModeUiTest {
         val dir = System.getProperty("yarmiplaytv.screenshotDir") ?: return
         val file = File(dir, "${System.getProperty("os.name").substringBefore(' ').lowercase()}/$name.png")
         file.parentFile.mkdirs()
-        val node = if (name.endsWith("_menu")) {
-            onNode(isRoot() and hasAnyDescendant(hasText("Open media file…", substring = true)))
-        } else {
-            onRoot()
+        val node = when (name) {
+            "classic_theme_file_menu" -> onNode(isRoot() and hasAnyDescendant(hasText("Open media file…", substring = true)))
+            "classic_shared_menu" -> onNode(isRoot() and hasAnyDescendant(hasText("Enable shared playlists")))
+            else -> onRoot()
         }
         ImageIO.write(node.captureToImage().toAwtImage(), "png", file)
     }

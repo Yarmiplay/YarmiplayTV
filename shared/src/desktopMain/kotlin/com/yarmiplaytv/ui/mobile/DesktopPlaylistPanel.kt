@@ -841,6 +841,10 @@ private fun ClassicSyncplayPlaylist(
     val untrustedColor = classicUntrusted()
     val highlight = classicHighlight()
     val highlightInk = classicHighlightText()
+    // Syncplay paints a file this client has open in the normal text colour, even when it is not in a media
+    // directory. A file that cannot be found is red (dark: #E94F64). An untrusted URL is purple. The bullet marks
+    // the current entry and does not change its colour.
+    val openName by container.playlist.nowPlaying.collectAsState()
     Box(
         modifier
             .then(if (enabled) Modifier.dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop) else Modifier)
@@ -904,7 +908,8 @@ private fun ClassicSyncplayPlaylist(
                 val current = index == playlistIndex
                 val rowSelected = index in selected
                 val untrusted = Filenames.isUrl(file) && !TrustedDomains.isTrusted(file, container.settings.value.trustedDomains)
-                val missing = availabilityKnown && available.getOrElse(index) { true }.not()
+                val openedHere = openName?.fileName?.let { Filenames.same(it, file) } == true
+                val missing = !openedHere && availabilityKnown && available.getOrElse(index) { true }.not()
                 val dragging = dragFrom == index
                 val color = when {
                     !enabled -> Color(0xFF808080)

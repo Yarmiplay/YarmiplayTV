@@ -9,6 +9,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -129,6 +132,10 @@ class ClassicThemeLiveTest {
         )
         app.deviceKind = DeviceKind.DESKTOP
         ClassicWindows.nav.popTo(Screen.Room)
+        app.local.addFolders(listOf(FileLocalLibrary.uriOf(clip.parentFile.toPath())))
+        runBlocking {
+            withTimeout(15_000) { while (!app.playlist.isAvailable("classic-sync.mp4")) delay(50) }
+        }
 
         runBlocking(main) { app.sync.connect(SyncplayConfig("127.0.0.1", 8999, "Yarmi", "movie-night", useTls = false)) }
         runBlocking {
@@ -162,16 +169,30 @@ class ClassicThemeLiveTest {
                 onAllNodesWithText("classic-sync.mp4", substring = true).fetchSemanticsNodes().isNotEmpty(),
             )
         }
+        if (app.sync.room.value.playlist.none { it == "not-in-media-dirs.mkv" }) {
+            app.playlist.shared.add(listOf("not-in-media-dirs.mkv"))
+        }
+        runBlocking {
+            withTimeout(8_000) { while (app.sync.room.value.playlist.none { it == "not-in-media-dirs.mkv" }) delay(50) }
+        }
+        waitForIdle()
+        onNodeWithText("not-in-media-dirs.mkv").assertIsDisplayed()
+        onNodeWithTag("classic_shared_playlist_toggle").assertDoesNotExist()
+        screenshot("classic_live_playlist")
+        onNodeWithTag("classic_menu_view").performClick()
+        onNodeWithTag("classic_shared_playlist_toggle").assertIsDisplayed()
+        screenshot("classic_live_shared_menu")
         onNodeWithTag("classic_shared_playlist_toggle").performClick()
         runBlocking {
             withTimeout(5_000) { while (app.settings.value.sync.sharedPlaylists) delay(30) }
         }
+        onNodeWithTag("classic_menu_view").performClick()
         onNodeWithTag("classic_shared_playlist_toggle").performClick()
         runBlocking {
             withTimeout(5_000) { while (!app.settings.value.sync.sharedPlaylists) delay(30) }
         }
-        waitForIdle()
-        screenshot("classic_live_playlist")
+        val stray = app.sync.room.value.playlist.indexOf("not-in-media-dirs.mkv")
+        if (stray >= 0) app.playlist.shared.remove(setOf(stray))
 
         app.playlist.playLocal(FileLocalLibrary.uriOf(clip.toPath()), inRoom = true)
         runBlocking {
@@ -218,7 +239,7 @@ class ClassicThemeLiveTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic-dark" }
         onNodeWithTag("classic_back").performClick()
         waitForIdle()
-        onNodeWithText("Enable shared playlists").assertIsDisplayed()
+        onNodeWithText("Enable shared playlists").assertDoesNotExist()
         screenshot("classic_live_classic_dark")
     }
 
@@ -240,7 +261,12 @@ class ClassicThemeLiveTest {
         val dir = System.getProperty("yarmiplaytv.screenshotDir") ?: return
         val file = File(dir, "${System.getProperty("os.name").substringBefore(' ').lowercase()}/$name.png")
         file.parentFile.mkdirs()
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        val node = if (name.endsWith("_menu")) {
+            onNode(isRoot() and hasAnyDescendant(hasText("Enable shared playlists")))
+        } else {
+            onRoot()
+        }
+        ImageIO.write(node.captureToImage().toAwtImage(), "png", file)
     }
 
     private fun serverUp(): Boolean = runCatching {

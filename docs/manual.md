@@ -166,7 +166,8 @@ layout** (**One window** is the default). The app then works like Syncplay with 
   (or playing anything) brings it back.
 - The menus along the top open files, the library and search, control playback, turn skipping openings and
   endings on or off, open **Room details, voice and managed rooms** (voice volumes, operator passwords, creating a
-  managed room) and the settings, and **View > Switch to the regular view** goes back to the usual layout. The
+  managed room) and the settings. **View > Enable shared playlists** (on by default) is the shared-playlist switch
+  in the Classic themes, and **View > Switch to the regular view** goes back to the usual layout. The
   library, search and settings open inside the room window, with a way back to the room.
 - Minimizing the player window while a video plays opens picture-in-picture, as in the regular view.
 
