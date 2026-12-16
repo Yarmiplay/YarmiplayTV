@@ -188,7 +188,7 @@ fun libraryPoster(item: ServerLibraryItem, style: ServerLibraryStyle): LibraryPo
         ServerLibraryStyle.LIST -> LibraryPoster(
             key = item.id,
             title = item.title,
-            subtitle = item.subtitle,
+            subtitle = listLine(item),
             imageUrl = item.imageUrl,
             badge = badge,
             badgeLive = live,
@@ -215,7 +215,13 @@ fun liveNowPoster(item: ServerLibraryItem): LibraryPoster = LibraryPoster(
 fun libraryDetail(item: ServerLibraryItem, style: ServerLibraryStyle): String? = when (style) {
     ServerLibraryStyle.ANIME -> if (item.kind == ServerLibraryKind.FOLDER) seriesSubtitle(item) else episodeSubtitle(item)
     ServerLibraryStyle.CHANNELS -> channelSubtitle(item)
-    ServerLibraryStyle.LIST -> item.subtitle
+    ServerLibraryStyle.LIST -> listLine(item)
+}
+
+/** Title line under a list row: the server's subtitle (an artist, when there is one) and the duration. */
+private fun listLine(item: ServerLibraryItem): String? {
+    val parts = listOfNotNull(item.subtitle?.takeIf { it.isNotBlank() }, durationText(item.durationSeconds))
+    return parts.joinToString(" · ").ifBlank { null }
 }
 
 private fun posterBadge(item: ServerLibraryItem, style: ServerLibraryStyle): Pair<String?, Boolean> = when {

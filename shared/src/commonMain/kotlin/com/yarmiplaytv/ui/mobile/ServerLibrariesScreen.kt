@@ -70,6 +70,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
@@ -94,6 +95,7 @@ import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
 import com.yarmiplaytv.libraries.libraryDetail
+import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
@@ -105,6 +107,7 @@ import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
+import coil3.compose.AsyncImage
 
 /**
  * Libraries the connected server advertised, in the server's order. A live library is a channel grid,
@@ -172,13 +175,15 @@ fun ServerLibrariesScreen(
                 CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp).testTag("library_refresh"))
             }
             // Desktop keeps search in the bar, so the posters start right under it.
-            if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery)
+            if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery, screen.searchPlaceholder)
         })
         if (searchable && !desktop) {
+            val hint = librarySearchHint(screen.searchPlaceholder, "Search")
             OutlinedTextField(
                 state.query,
                 state.setQuery,
-                label = { Text("Search") },
+                label = { Text(hint) },
+                placeholder = { Text(hint) },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("library_search"),
@@ -210,7 +215,8 @@ private val DesktopSide = 16.dp
 
 /** Desktop library search. A short field in the top bar, the same 8 dp corners and 1 dp edge as the other controls. */
 @Composable
-private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit) {
+private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit, placeholder: String?) {
+    val hint = librarySearchHint(placeholder, "Search")
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -242,7 +248,7 @@ private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
-                        Text("Search", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextDim)
+                        Text(hint, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     inner()
                 }
@@ -565,9 +571,11 @@ private fun openLibraryItem(
                     parentId = item.id,
                     searchable = screen.searchable,
                     style = style,
+                    inferStyle = screen.inferStyle,
                     overview = item.overview,
                     year = item.year,
                     audioOnly = screen.audioOnly || item.audioOnly,
+                    searchPlaceholder = screen.searchPlaceholder,
                 ),
             )
         }, onVideo)
@@ -699,7 +707,9 @@ private fun TextItemList(
                                             parentId = item.id,
                                             searchable = screen.searchable,
                                             style = screen.style,
+                                            inferStyle = screen.inferStyle,
                                             audioOnly = screen.audioOnly || item.audioOnly,
+                                            searchPlaceholder = screen.searchPlaceholder,
                                         ),
                                     )
                                 } else {
@@ -710,14 +720,10 @@ private fun TextItemList(
                             .testTag("library_row_${item.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            if (item.kind == ServerLibraryKind.FOLDER) Icons.Filled.Folder else Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            tint = AppColors.TextDim,
-                        )
+                        LibraryRowArt(item)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            itemDetail(item)?.let {
+                            libraryDetail(item, ServerLibraryStyle.LIST)?.let {
                                 Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -782,12 +788,30 @@ fun LibraryWait(
     }
 }
 
-private fun itemDetail(item: ServerLibraryItem): String? {
-    val length = item.durationSeconds?.takeIf { it > 0 }?.let { seconds ->
-        val minutes = (seconds / 60).toInt()
-        if (minutes < 1) "< 1 min" else "$minutes min"
+/** Artwork when the server sent one, otherwise the folder or play icon. */
+@Composable
+private fun LibraryRowArt(item: ServerLibraryItem) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.size(48.dp).clip(shape).background(AppColors.SurfaceHigh).testTag("library_art_${item.id}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        val image = item.imageUrl
+        if (image != null) {
+            AsyncImage(
+                model = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                if (item.kind == ServerLibraryKind.FOLDER) Icons.Filled.Folder else Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = AppColors.TextDim,
+            )
+        }
     }
-    return listOfNotNull(item.subtitle?.takeIf { it.isNotBlank() }, length).joinToString(" · ").ifBlank { null }
 }
 
 /** A bottom sheet on phone and tablet; a centred dialog on desktop, where a sheet from the bottom of a wide window looks lost. */

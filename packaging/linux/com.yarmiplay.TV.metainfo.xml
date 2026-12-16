@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.8" date="2026-12-16">
+      <description>
+        <p>A server library can be searched when that server says so. The search box uses the hint the server sends. With nothing typed, the library shows the list the server returns for this device. A search finds items and plays them the same way as the rest of that library, including audio. The words you type are sent only to your NoireServerTV server, or to a custom server you connected. A server that does not offer search is unchanged.</p>
+      </description>
+    </release>
     <release version="3.7.7" date="2026-12-13">
       <description>
         <p>Fixed a false 'Couldn't check for updates: timeout' message at launch on slower connections; the update check now waits longer and retries before showing an error.</p>

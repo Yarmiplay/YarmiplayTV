@@ -4,6 +4,9 @@ import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.RoomState
 import com.yarmiplaytv.syncplay.YarmiplayInfo
 import com.yarmiplaytv.syncplay.YarmiplaySession
+import com.yarmiplaytv.ui.mobile.resolvedStyle
+import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.libraryScreen
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -359,6 +362,156 @@ class ServerLibrariesTest {
         assertFalse(page.items[0].live)
         assertFalse(page.items[1].audioOnly)
         assertFalse(page.items[1].liveDeclared)
+    }
+
+    @Test
+    fun `a search hint is kept and an older server that omits it stays unset`() {
+        val listed = parseLibraries(
+            """
+            [
+              {"id":"shows","name":"Shows","searchable":true,"style":"poster_grid","search_placeholder":"Search shows"},
+              {"id":"songs","name":"Songs","searchable":true,"style":"list","audio_only":true,"search_placeholder":"  Search for a song or artist  "},
+              {"id":"files","name":"Files","searchable":true,"style":"list","search_placeholder":"  "},
+              {"id":"old","name":"Old","searchable":false}
+            ]
+            """.trimIndent(),
+            "http://media.example:8999",
+        )
+        assertEquals("Search shows", listed[0].searchPlaceholder)
+        assertEquals("Search for a song or artist", listed[1].searchPlaceholder)
+        assertEquals(true, listed[1].audioOnly)
+        assertEquals(ServerLibraryStyle.LIST, listed[1].style)
+        assertNull(listed[2].searchPlaceholder)
+        assertNull(listed[3].searchPlaceholder)
+        assertEquals("Search shows", librarySearchHint(listed[0].searchPlaceholder, "Search"))
+        assertEquals("Search", librarySearchHint(listed[3].searchPlaceholder, "Search"))
+        assertEquals("Type to search", librarySearchHint(null, "Type to search"))
+
+        val screen = libraryScreen(listed[1], ServerLibraryStyle.LIST, audioOnly = true)
+        assertEquals("songs", screen.libraryId)
+        assertEquals("Songs", screen.libraryName)
+        assertTrue(screen.searchable)
+        assertEquals(ServerLibraryStyle.LIST, screen.style)
+        assertTrue(screen.audioOnly)
+        assertEquals("Search for a song or artist", screen.searchPlaceholder)
+        assertFalse(screen.inferStyle)
+        assertNull(libraryScreen(listed[3], ServerLibraryStyle.LIST, false).searchPlaceholder)
+        val omitted = listed[3].copy(style = null)
+        assertTrue(libraryScreen(omitted, ServerLibraryStyle.LIST, false).inferStyle)
+        val song = ServerLibraryItem("s", "Song", "Artist", null, ServerLibraryKind.VIDEO, 90.0, audioOnly = true)
+        val explicit = Screen.ServerLibraries("songs", "Songs", style = ServerLibraryStyle.LIST, audioOnly = true)
+        assertEquals(ServerLibraryStyle.LIST, explicit.resolvedStyle(listOf(song)))
+        assertEquals(ServerLibraryStyle.CHANNELS, explicit.copy(inferStyle = true).resolvedStyle(listOf(song)))
+    }
+
+    @Test
+    fun `a song is a video with an artist, a duration, artwork and audio`() {
+        val base = "http://media.example:8999"
+        val art = "/yarmiplay/libraries/songs/images/opaque"
+        val page = parseLibraryPage(
+            """
+            {"items":[{
+              "id":"ydQw4w9WgXcQ",
+              "title":"Never Gonna Give You Up",
+              "subtitle":"Rick Astley",
+              "kind":"video",
+              "audio_only":true,
+              "duration_seconds":213,
+              "image":"$art",
+              "image_url":"/yarmiplay/libraries/songs/images/other"
+            }]}
+            """.trimIndent(),
+            base,
+        )
+        val song = page.items.single()
+        assertEquals("ydQw4w9WgXcQ", song.id)
+        assertEquals("Never Gonna Give You Up", song.title)
+        assertEquals("Rick Astley", song.subtitle)
+        assertEquals(ServerLibraryKind.VIDEO, song.kind)
+        assertTrue(song.audioOnly)
+        assertEquals(213.0, song.durationSeconds!!, 0.0)
+        assertEquals("$base$art", song.imageUrl)
+        assertNull(page.nextCursor)
+        assertEquals("Rick Astley · 3 min", libraryDetail(song, ServerLibraryStyle.LIST))
+        val poster = libraryPoster(song, ServerLibraryStyle.LIST)
+        assertEquals(song.title, poster.title)
+        assertEquals("Rick Astley · 3 min", poster.subtitle)
+        assertEquals(song.imageUrl, poster.imageUrl)
+    }
+
+    @Test
+    fun `a typed search uses search and a blank query lists the library`() = runBlocking {
+        val api = RecordingLibrary()
+        val starters = api.libraryPage("songs", null, "  ", true, null)
+        assertEquals("starter", starters.items.single().id)
+        assertTrue(api.searches.isEmpty())
+        assertEquals(listOf<String?>(null), api.itemQueries)
+
+        val found = api.libraryPage("songs", "folder", " rick ", true, null)
+        assertEquals(listOf("rick"), api.searches)
+        assertEquals("hit", found.items.single().id)
+        assertEquals(listOf<String?>(null), api.itemQueries)
+
+        val more = api.libraryPage("songs", null, "rick", true, "c2")
+        assertEquals("c2", api.cursors.last())
+        assertEquals("rick", api.itemQueries.last())
+        assertNull(api.parents.last())
+
+        api.libraryPage("files", "folder", "nope", searchable = false, cursor = null)
+        assertEquals("folder", api.parents.last())
+        assertNull(api.itemQueries.last())
+        assertEquals(listOf("rick"), api.searches)
+    }
+
+    @Test
+    fun `search uses the search route and an older server falls back to items`() = runBlocking {
+        val server = MockWebServer()
+        val seen = CopyOnWriteArrayList<RecordedRequest>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                seen += request
+                val path = request.path.orEmpty()
+                return when {
+                    path.startsWith("/yarmiplay/libraries/songs/search") -> {
+                        assertTrue(path, path.contains("q=rick+astley") || path.contains("q=rick%20astley"))
+                        json("""{"items":[{"id":"song","title":"Never","subtitle":"Rick","kind":"video","audio_only":true,"duration_seconds":213}]}""")
+                    }
+                    path.startsWith("/yarmiplay/libraries/old/search") -> MockResponse().setResponseCode(404).setBody("Not found")
+                    path.startsWith("/yarmiplay/libraries/old/items") -> {
+                        assertTrue(path, path.contains("q=show"))
+                        json("""{"items":[{"id":"show","title":"Show","kind":"folder"}]}""")
+                    }
+                    path.startsWith("/yarmiplay/libraries/off/search") -> MockResponse().setResponseCode(404).setBody("Not found")
+                    path.startsWith("/yarmiplay/libraries/off/items") -> MockResponse().setResponseCode(404).setBody("Not found")
+                    path.startsWith("/yarmiplay/libraries/broken/search") -> MockResponse().setResponseCode(500).setBody("nope")
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        try {
+            val session = YarmiplaySession("secret-token", 1, server.url("/").toString().trimEnd('/'))
+            val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+            val client = ServerLibraryClient({ session }, http)
+            val song = client.search("songs", " rick astley ").items.single()
+            assertEquals("song", song.id)
+            assertTrue(song.audioOnly)
+            assertEquals("Rick", song.subtitle)
+            assertEquals(ServerLibraryPage(emptyList(), null), client.search("songs", "  "))
+            val older = client.search("old", "show").items.single()
+            assertEquals("show", older.id)
+            val off = runCatching { client.search("off", "gone") }
+            assertEquals(SERVER_LIBRARY_NOT_FOUND, off.exceptionOrNull()?.message)
+            assertEquals(404, (off.exceptionOrNull() as? ServerLibraryException)?.httpCode)
+            val broken = runCatching { client.search("broken", "x") }
+            assertEquals(SERVER_LIBRARY_ERROR, broken.exceptionOrNull()?.message)
+            assertEquals(500, (broken.exceptionOrNull() as? ServerLibraryException)?.httpCode)
+            assertTrue(seen.none { it.path.orEmpty().contains("/libraries/songs/items") })
+            assertTrue(seen.none { it.path.orEmpty().let { path -> path.contains("/search") && !path.contains("q=") } })
+            assertTrue(seen.all { it.getHeader("Authorization") == "Bearer secret-token" })
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
@@ -778,6 +931,30 @@ class ServerLibrariesTest {
             sizeCalls.incrementAndGet()
             return 10L
         }
+        override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
+    }
+
+    private class RecordingLibrary : ServerLibraryApi {
+        val searches = mutableListOf<String>()
+        val itemQueries = mutableListOf<String?>()
+        val parents = mutableListOf<String?>()
+        val cursors = mutableListOf<String?>()
+        private fun row(id: String) = ServerLibraryItem(id, id, null, null, ServerLibraryKind.VIDEO, null)
+
+        override suspend fun libraries() = emptyList<ServerLibrary>()
+        override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage {
+            itemQueries += query
+            parents += parentId
+            cursors += cursor
+            return ServerLibraryPage(listOf(row(if (query == null) "starter" else "page")), null)
+        }
+        override suspend fun search(libraryId: String, query: String): ServerLibraryPage {
+            searches += query
+            return ServerLibraryPage(listOf(row("hit")), null)
+        }
+        override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = ServerLibraryAccepted("t")
+        override suspend fun status(libraryId: String, ticket: String) = ServerLibraryStatus(ServerLibraryState.PENDING)
+        override suspend fun relaySize(relayId: String) = 1L
         override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
     }
 }

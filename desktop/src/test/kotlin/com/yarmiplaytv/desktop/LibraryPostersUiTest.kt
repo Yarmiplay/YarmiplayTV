@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,8 @@ import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.desktopSettingsStore
 import com.yarmiplaytv.libraries.MalListStatus
+import com.yarmiplaytv.libraries.SERVER_LIBRARY_NOT_FOUND
+import com.yarmiplaytv.libraries.ServerLibraryException
 import com.yarmiplaytv.libraries.ServerLibrary
 import com.yarmiplaytv.libraries.ServerLibraryAccepted
 import com.yarmiplaytv.libraries.ServerLibraryApi
@@ -206,6 +209,89 @@ class LibraryPostersUiTest {
         shown("LIVE")
         shown("Offline")
         shot("channels")
+    }
+
+    @Test
+    fun `a searchable list shows the server hint and a song's title artist duration and art`() = runDesktopComposeUiTest {
+        val song = ServerLibraryItem(
+            id = "ydQw4w9WgXcQ",
+            title = "Never Gonna Give You Up",
+            subtitle = "Rick Astley",
+            imageUrl = "http://127.0.0.1/art.jpg",
+            kind = ServerLibraryKind.VIDEO,
+            durationSeconds = 213.0,
+            audioOnly = true,
+        )
+        val api = object : ServerLibraryApi {
+            override suspend fun libraries() = emptyList<ServerLibrary>()
+            override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) =
+                ServerLibraryPage(listOf(song), null)
+            override suspend fun search(libraryId: String, query: String) = when (query) {
+                "zzz" -> ServerLibraryPage(emptyList(), null)
+                "off" -> throw ServerLibraryException(SERVER_LIBRARY_NOT_FOUND, 404)
+                else -> ServerLibraryPage(listOf(song.copy(id = "found", title = "Found")), null)
+            }
+            override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
+            override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) =
+                ServerLibraryAccepted("ticket", ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("song.ts", "abc123", 1_000)))
+            override suspend fun status(libraryId: String, ticket: String) =
+                ServerLibraryStatus(ServerLibraryState.READY, ServerLibraryFile("song.ts", "abc123", 1_000))
+            override suspend fun relaySize(relayId: String) = 1L
+        }
+        for (kind in listOf(DeviceKind.DESKTOP, DeviceKind.PHONE)) {
+            show(
+                Screen.ServerLibraries(
+                    "songs",
+                    "Songs",
+                    searchable = true,
+                    style = ServerLibraryStyle.LIST,
+                    audioOnly = true,
+                    searchPlaceholder = "Search for a song or artist",
+                ),
+                kind,
+                api,
+            )
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Never Gonna Give You Up").fetchSemanticsNodes().isNotEmpty() }
+            shown("Search for a song or artist")
+            shown("Rick Astley · 3 min")
+            onNodeWithTag("library_art_ydQw4w9WgXcQ", useUnmergedTree = true).assertIsDisplayed()
+        }
+        show(
+            Screen.ServerLibraries(
+                "songs",
+                "Songs",
+                searchable = true,
+                style = ServerLibraryStyle.LIST,
+                audioOnly = true,
+                searchPlaceholder = "Search for a song or artist",
+            ),
+            DeviceKind.DESKTOP,
+            api,
+        )
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_row_ydQw4w9WgXcQ").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_row_ydQw4w9WgXcQ").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_play").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_actions_close").performClick()
+        onNodeWithTag("library_search").performTextReplacement("zzz")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("No results").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_search").performTextReplacement("off")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(SERVER_LIBRARY_NOT_FOUND).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `a library that is off shows that it is unavailable`() = runDesktopComposeUiTest {
+        val off = object : ServerLibraryApi {
+            override suspend fun libraries() = emptyList<ServerLibrary>()
+            override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage =
+                throw ServerLibraryException(SERVER_LIBRARY_NOT_FOUND, 404)
+            override suspend fun liveChannels(libraryId: String) = ServerLibraryPage(emptyList(), null)
+            override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = ServerLibraryAccepted("t")
+            override suspend fun status(libraryId: String, ticket: String) = ServerLibraryStatus(ServerLibraryState.PENDING)
+            override suspend fun relaySize(relayId: String) = 1L
+        }
+        show(Screen.ServerLibraries("songs", "Songs", searchable = true, style = ServerLibraryStyle.LIST), api = off)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(SERVER_LIBRARY_NOT_FOUND).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_retry").assertIsDisplayed()
     }
 
     /** The continue-watching row and the grid both carry the same chip, so more than one node is expected. */

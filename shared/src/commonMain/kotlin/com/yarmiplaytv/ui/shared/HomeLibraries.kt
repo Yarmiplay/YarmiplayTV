@@ -114,11 +114,13 @@ fun openListedLibrary(store: GhostLibraryStore, nav: Navigator, library: ServerL
 fun listedLibraryStyle(store: GhostLibraryStore, library: ServerLibrary): ServerLibraryStyle =
     store.posterFor(library.id)?.style ?: library.style ?: ServerLibraryStyle.LIST
 
-private fun libraryScreen(library: ServerLibrary, style: ServerLibraryStyle, audioOnly: Boolean) =
+internal fun libraryScreen(library: ServerLibrary, style: ServerLibraryStyle, audioOnly: Boolean) =
     Screen.ServerLibraries(
         libraryId = library.id,
         libraryName = library.name,
         searchable = library.searchable,
         style = style,
+        inferStyle = library.style == null,
         audioOnly = audioOnly,
+        searchPlaceholder = library.searchPlaceholder,
     )
