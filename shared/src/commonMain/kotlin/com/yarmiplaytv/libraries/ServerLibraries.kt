@@ -76,6 +76,9 @@ data class LibraryProgress(val message: String, val fraction: Float? = null)
 /** Shown when the extension session is gone, so the request cannot be authenticated. */
 const val SERVER_LIBRARY_UNAVAILABLE = "The server isn't available."
 
+/** Shown when the server answers 404: the library is off, unknown, or not searchable. */
+const val SERVER_LIBRARY_NOT_FOUND = "This library isn't available."
+
 private const val TAG = "ServerLibraries"
 private const val MAX_BODY = 1_000_000
 private const val MAX_TEXT = 300
@@ -110,6 +113,11 @@ data class ServerLibrary(
     val style: ServerLibraryStyle? = null,
     /** The server says every item in this library is audio. Null when the field was omitted. */
     val audioOnly: Boolean? = null,
+    /**
+     * Hint for the search box (`search_placeholder`). Null when the server omitted it, including every
+     * server that does not offer search. Shown only while [searchable] is true.
+     */
+    val searchPlaceholder: String? = null,
 )
 
 enum class ServerLibraryKind { FOLDER, VIDEO }
@@ -242,7 +250,7 @@ sealed interface LibraryActionResult {
     data class Failed(val message: String) : LibraryActionResult
 }
 
-class ServerLibraryException(message: String) : Exception(message)
+class ServerLibraryException(message: String, val httpCode: Int? = null) : Exception(message)
 
 /**
  * HTTP API for one connected server's libraries. Every call uses the extension session
@@ -262,6 +270,14 @@ interface ServerLibraryApi {
      * Older servers that don't have this route fail the call; the grid still shows.
      */
     suspend fun liveChannels(libraryId: String): ServerLibraryPage
+
+    /**
+     * Search one library the server marked searchable (`GET /yarmiplay/libraries/{id}/search?q=`).
+     * A blank query is not a search. The default asks [items] with the query, which is what a server
+     * without this route already did.
+     */
+    suspend fun search(libraryId: String, query: String): ServerLibraryPage =
+        items(libraryId, null, query, null)
 }
 
 /**
@@ -312,6 +328,23 @@ class ServerLibraryClient(
             queryValue(cursor)?.let { c -> addQueryParameter("cursor", c) }
         })
         return parseLibraryListing(text, currentSession().baseUrl)
+    }
+
+    override suspend fun search(libraryId: String, query: String): ServerLibraryPage {
+        val q = queryValue(query) ?: return ServerLibraryPage(emptyList(), null)
+        return try {
+            val text = get(sessionUrl {
+                addPathSegments("yarmiplay/libraries")
+                addPathSegment(pathId(libraryId))
+                addPathSegment("search")
+                addQueryParameter("q", q)
+            })
+            parseLibraryListing(text, currentSession().baseUrl)
+        } catch (e: ServerLibraryException) {
+            // A server older than the search route answers 404. It still searches through items?q=.
+            // A library that is actually off 404s there too, and that error is shown.
+            if (e.httpCode == 404) items(libraryId, null, q, null) else throw e
+        }
     }
 
     override suspend fun liveChannels(libraryId: String): ServerLibraryPage {
@@ -387,7 +420,8 @@ class ServerLibraryClient(
             val text = it.readLimited()
             if (it.code !in ok) {
                 Logger.w(TAG, "Library request HTTP ${it.code}")
-                throw ServerLibraryException(messageOf(text) ?: SERVER_LIBRARY_ERROR)
+                val fallback = if (it.code == 404) SERVER_LIBRARY_NOT_FOUND else SERVER_LIBRARY_ERROR
+                throw ServerLibraryException(messageOf(text) ?: fallback, it.code)
             }
             text
         }
@@ -832,6 +866,7 @@ fun parseLibraries(text: String, baseUrl: String): List<ServerLibrary> {
             imageUrl = serverLibraryImageUrl(baseUrl, o.text("image") ?: o.text("image_url")),
             style = parseLibraryStyle(o.text("style")),
             audioOnly = if (o.present("audio_only")) o.bool("audio_only") == true else null,
+            searchPlaceholder = o.text("search_placeholder"),
         )
     }
 }
@@ -977,6 +1012,31 @@ private fun pathId(value: String): String {
     val v = value.trim()
     if (v.isEmpty() || v.length > 500 || v.any { it.isISOControl() }) throw ServerLibraryException(SERVER_LIBRARY_ERROR)
     return v
+}
+
+/** The search box hint: the server's `search_placeholder`, or [fallback] when that field was omitted. */
+fun librarySearchHint(placeholder: String?, fallback: String): String =
+    placeholder?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+
+/**
+ * One page of a library.
+ * A typed search uses [ServerLibraryApi.search]. A blank query, and any later page, uses [ServerLibraryApi.items]:
+ * a blank query is the server's own list (not an empty search), and the search route has no page cursor.
+ * A library that is not searchable ignores [query] and keeps listing [parentId].
+ */
+suspend fun ServerLibraryApi.libraryPage(
+    libraryId: String,
+    parentId: String?,
+    query: String,
+    searchable: Boolean,
+    cursor: String?,
+): ServerLibraryPage {
+    val typed = query.trim().takeIf { searchable && it.isNotEmpty() }
+    return if (typed != null && cursor == null) {
+        search(libraryId, typed)
+    } else {
+        items(libraryId, if (typed == null) parentId else null, typed, cursor)
+    }
 }
 
 private fun queryValue(value: String?): String? {

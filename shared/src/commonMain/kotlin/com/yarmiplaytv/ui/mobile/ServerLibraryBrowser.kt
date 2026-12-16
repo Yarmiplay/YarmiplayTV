@@ -30,6 +30,7 @@ import com.yarmiplaytv.libraries.continueWatchingFromFolder
 import com.yarmiplaytv.libraries.continueWatchingPlan
 import com.yarmiplaytv.libraries.ContinueWatchingSource
 import com.yarmiplaytv.libraries.inferLibraryStyle
+import com.yarmiplaytv.libraries.libraryPage
 import com.yarmiplaytv.ui.nav.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A list with no style yet is decided from [items], so an older server that omits `style` still opens a grid.
  */
 fun Screen.ServerLibraries.resolvedStyle(items: List<ServerLibraryItem> = emptyList()): ServerLibraryStyle {
-    if (style != ServerLibraryStyle.LIST) return style
+    if (!inferStyle || style != ServerLibraryStyle.LIST) return style
     if (libraryId == null || items.isEmpty()) return ServerLibraryStyle.LIST
     return inferLibraryStyle(items)
 }
@@ -164,8 +165,7 @@ fun rememberServerLibraryBrowser(
             if (id == null) {
                 client.libraries() to null
             } else {
-                val typed = query.trim().takeIf { screen.searchable && it.isNotEmpty() }
-                null to client.items(id, if (typed == null) screen.parentId else null, typed, null)
+                null to client.libraryPage(id, screen.parentId, query, screen.searchable, null)
             }
         }
         if (ticket != tickets[0]) return@LaunchedEffect
@@ -180,7 +180,13 @@ fun rememberServerLibraryBrowser(
             }
         }.onFailure { failure ->
             val message = (failure as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR
-            if (page.items.isEmpty() && libraries.isEmpty()) error = message else refreshError = message
+            val missing = (failure as? ServerLibraryException)?.httpCode == 404
+            if (missing || (page.items.isEmpty() && libraries.isEmpty())) {
+                if (missing) page = ServerLibraryPage(emptyList(), null)
+                error = message
+            } else {
+                refreshError = message
+            }
         }
     }
 
@@ -236,9 +242,8 @@ fun rememberServerLibraryBrowser(
             return@LaunchedEffect
         }
         val ticket = tickets[0]
-        val typed = query.trim().takeIf { screen.searchable && it.isNotEmpty() }
         try {
-            val result = catchingLoad { client.items(id, if (typed == null) screen.parentId else null, typed, cursor) }
+            val result = catchingLoad { client.libraryPage(id, screen.parentId, query, screen.searchable, cursor) }
             if (ticket != tickets[0]) return@LaunchedEffect
             result.onSuccess { next -> page = ServerLibraryPage(page.items + next.items, next.nextCursor) }
                 .onFailure { refreshError = (it as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR }

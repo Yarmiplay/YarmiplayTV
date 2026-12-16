@@ -74,6 +74,7 @@ import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
 import com.yarmiplaytv.libraries.libraryDetail
+import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
@@ -170,7 +171,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                     state.setQuery,
                     "Search",
                     Modifier.fillMaxWidth().padding(top = 12.dp).testTag("library_search"),
-                    placeholder = "Type to search",
+                    placeholder = librarySearchHint(screen.searchPlaceholder, "Type to search"),
                 )
             }
         }
@@ -239,9 +240,11 @@ private fun openItem(
                     parentId = item.id,
                     searchable = screen.searchable,
                     style = style,
+                    inferStyle = screen.inferStyle,
                     overview = item.overview,
                     year = item.year,
                     audioOnly = screen.audioOnly || item.audioOnly,
+                    searchPlaceholder = screen.searchPlaceholder,
                 ),
             )
         }, onVideo)

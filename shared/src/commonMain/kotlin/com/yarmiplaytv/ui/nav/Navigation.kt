@@ -62,11 +62,18 @@ sealed interface Screen {
         val searchable: Boolean = false,
         /** Poster grid, live-channel grid, or a text list. The server's `style`, or what the items imply. */
         val style: ServerLibraryStyle = ServerLibraryStyle.LIST,
+        /**
+         * True when the server omitted `style`, so a text list may still become a grid once its items arrive.
+         * An explicit `list` stays a list, including a library whose items play as audio.
+         */
+        val inferStyle: Boolean = false,
         /** Shown on a series page when the server sent them. */
         val overview: String? = null,
         val year: Int? = null,
         /** This library plays as audio. An item can say so on its own as well. */
         val audioOnly: Boolean = false,
+        /** Hint for the search box, from the server's `search_placeholder`. Null keeps the client's own hint. */
+        val searchPlaceholder: String? = null,
     ) : Screen {
         override val key = "server-libraries/${libraryId.orEmpty()}/${parentId.orEmpty()}"
     }

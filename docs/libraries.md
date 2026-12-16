@@ -30,8 +30,11 @@ with it. Redirects are not followed.
 `GET /yarmiplay/libraries`
 
 ```json
-[{ "id": "films", "name": "Films", "searchable": true, "image": "/yarmiplay/libraries/films/images/card", "image_url": "/yarmiplay/libraries/films/images/card", "style": "list" }]
+[{ "id": "films", "name": "Films", "searchable": true, "search_placeholder": "Search", "image": "/yarmiplay/libraries/films/images/card", "image_url": "/yarmiplay/libraries/films/images/card", "style": "list" }]
 ```
+
+`searchable` true means the library has a search box. `search_placeholder`, when present, is the hint in that box.
+Both fields are optional. A server that omits them is listed exactly as before, with no search box.
 
 `image` and `image_url`, when present, are the same same-host path. They are the one picture for that
 library's card. `image` is used when both are set. A missing field, or a URL on another host, leaves
@@ -47,7 +50,7 @@ changed is a different picture and is loaded at once.
 | --- | --- |
 | `live_grid` | The live-channel grid (round cards, a Live now row, a folder that holds one video opens that video) |
 | `poster_grid` | A poster grid |
-| `list` | A text list |
+| `list` | A text list: title, subtitle, duration, and the picture when the server sent one |
 
 An unknown `style` is treated as omitted. When `style` is omitted, the client chooses from the items it receives: an item with `live`, `audio_only`, or `category` is a channel grid; an item with show fields (`mal_status`, `episode_count`, `episode_number`, `overview`, `year`, or an id beginning `list:`) is a poster grid; otherwise it is a text list. If that is still a text list, the client also reads `GET /yarmiplay/libraries/{id}/live` and uses the channel grid only when a returned item has `live` true, `audio_only`, or a `live` field. A missing or empty live route stays a text list. Every library in this list is shown, in the server's order, with the server's name and picture. The client does not choose a layout from the library id.
 
@@ -56,7 +59,16 @@ An unknown `style` is treated as omitted. When `style` is omitted, the client ch
 `GET /yarmiplay/libraries/{library}/items?parent={id}&q={text}&cursor={cursor}`
 
 No `parent` lists the top of the library. A folder's `id` is the `parent` of the next listing.
-`q` is sent only when the library is searchable. The client omits `parent` while a search is typed.
+Opening a library sends no `q`. That is the server's own list for this device, including a library whose
+first page is recent results or a starter set. A blank search is not sent: an empty box reloads this list.
+
+`GET /yarmiplay/libraries/{library}/search?q={text}`
+
+Sent when the library is searchable and the box is not empty. The answer is the same `{items, next_cursor?}`
+shape. The text in the box is the `q`. A library that is off, unknown, or not searchable is `404`, shown as
+"This library isn't available." A server older than this route answers `404` for it and is then asked with
+`items?q=`, which is how those servers already searched. Further pages of a search use `items` with the same
+`q` and `cursor`, because the search route has no cursor. The client omits `parent` while a search is typed.
 
 ```json
 {

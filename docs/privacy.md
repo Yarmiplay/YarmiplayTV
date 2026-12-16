@@ -1,6 +1,6 @@
 # YarmiplayTV privacy policy
 
-Effective 26 November 2026. This policy covers the YarmiplayTV app for Android TV, Android phones and tablets,
+Effective 16 December 2026. This policy covers the YarmiplayTV app for Android TV, Android phones and tablets,
 desktop (Windows, Linux and macOS), and the browser player.
 
 ## Summary
@@ -52,6 +52,10 @@ turn it off, to GitHub to check for a new version.
     to you. The audio is streamed only while you are in the room; the app does not record it or keep it, and
     (per the server) neither does the host's software. A stock Syncplay server never receives voice. Turn voice
     off with **Voice chat** in Settings to hide the controls and stop sending or receiving audio.
+  - *Library search, when a library on that server can be searched:* the text you type in that library's
+    search box is sent to that server so it can list matching items. The server is the one you connected to,
+    a NoireServerTV server or a custom server that offers the same libraries. A server that does not offer
+    search is not sent any search text. The developer of YarmiplayTV does not receive it.
 - **Jellyfin servers you sign in to:** your Jellyfin user name and password (or a Quick Connect code) to sign
   in, then requests to browse, search and stream your library. Jellyfin shows the app as "YarmiplayTV" in its
   list of devices. You can sign in to several Jellyfin and Plex servers; each one only gets the requests for
