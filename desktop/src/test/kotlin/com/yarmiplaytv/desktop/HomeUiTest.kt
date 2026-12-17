@@ -156,7 +156,7 @@ class HomeUiTest {
     /** Labels that must stay on one line from the smallest window up to a maximized one. */
     private fun ComposeUiTest.assertHomeLabels() {
         listOf(
-            "YarmiplayTV", "Home", "Player", "Library", "Room", "Settings", "Exit",
+            "YarmiplayTV", "Home", "Library", "Room", "Settings", "Exit",
             "Join a Syncplay room", "Media servers", "Network shares", "Files on this device",
         ).forEach { assertOneLine(it) }
         listOf(
@@ -228,7 +228,10 @@ class HomeUiTest {
         // The player takes the light theme; what's written on the video stays white on see-through black.
         saveTheme("light")
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
-        onNodeWithText("Player").performClick()
+        runBlocking { store.saveShowPlayerTab(true) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("tab_Player").fetchSemanticsNodes().isNotEmpty() }
+        assertOneLine("Player")
+        onNodeWithTag("tab_Player").performClick()
         waitForIdle()
         screenshot("player_in_light_theme")
     }

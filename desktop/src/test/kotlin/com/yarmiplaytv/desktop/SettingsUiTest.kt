@@ -245,6 +245,17 @@ class SettingsUiTest {
     }
 
     @Test
+    fun `Show Player tab stays off until it is turned on`() = runComposeUiTest {
+        show(1280, 800)
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("toggle_show_player_tab").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.showPlayerTab)
+        onNodeWithTag("toggle_show_player_tab").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.showPlayerTab }
+        assertEquals(true, runBlocking { app.settingsStore.current() }.showPlayerTab)
+    }
+
+    @Test
     fun `Classic is a desktop theme and switching back restores Dark`() = runComposeUiTest {
         app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
         show(1280, 900)

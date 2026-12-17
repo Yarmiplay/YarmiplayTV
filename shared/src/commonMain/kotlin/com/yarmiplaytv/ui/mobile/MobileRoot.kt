@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.FileNames
@@ -103,6 +105,10 @@ private val tabs = listOf(
     Tab(Screen.SyncplayConnect, "Room", Icons.Filled.Groups),
     Tab(Screen.Settings, "Settings", Icons.Filled.Settings),
 )
+
+/** Home, Library, Room and Settings, plus Player when Settings > Appearance > Show Player tab is on. */
+private fun sectionTabs(showPlayerTab: Boolean): List<Tab> =
+    if (showPlayerTab) tabs else tabs.filter { it.screen != Screen.Player }
 
 /** How the sections are reached: a bar at the bottom (phones), a rail of icons (tablets) or a side list (desktop). */
 private enum class SectionNav { BAR, RAIL, SIDEBAR }
@@ -152,14 +158,18 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
     PlatformBackHandler(enabled = nav.canGoBack && nav.current != Screen.Player) { nav.back() }
 
     val screen = nav.current
+    val settings by container.settings.collectAsStateWithLifecycle()
+    val navTabs = sectionTabs(settings.showPlayerTab)
     // The player covers the tabs while it's showing in landscape; in portrait, the player shows with the tabs.
-    val sections = tabs.filter { it.screen != Screen.Player }
-    val selectedTab = if (screen == Screen.Player) {
-        tabs.first { it.screen == Screen.Player }
+    // With the Player tab hidden, the section underneath stays selected so the four-tab bar still has a mark.
+    val sections = navTabs.filter { it.screen != Screen.Player }
+    val selectedTab = if (screen == Screen.Player && settings.showPlayerTab) {
+        navTabs.first { it.screen == Screen.Player }
     } else {
         stack.lastOrNull { s -> sections.any { it.screen::class == s::class } }?.let { s -> sections.first { it.screen::class == s::class } }
-            ?: tabs.first()
+            ?: navTabs.first()
     }
+    val inPictureInPicture = pip.active || PlayerPictureInPicture.active
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(Modifier.fillMaxSize().exposeTestTags()) {
@@ -181,10 +191,12 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
                 MobileScaffold(
                     container = container,
                     snackbar = snackbar,
+                    navTabs = navTabs,
                     selected = selectedTab,
                     style = style,
                     screen = screen,
                     playerFills = playerFills,
+                    showMiniPlayer = screen != Screen.Player && !inPictureInPicture,
                     desktopPip = desktopPip,
                     onTab = {
                         if (it.screen == Screen.Player) {
@@ -250,11 +262,14 @@ internal fun AppScreen(container: AppContainer, nav: Navigator, screen: Screen, 
 private fun MobileScaffold(
     container: AppContainer,
     snackbar: SnackbarHostState,
+    navTabs: List<Tab>,
     selected: Tab,
     style: SectionNav,
     screen: Screen,
     /** The player is showing and takes the whole window: no navigation bar and no insets around it. */
     playerFills: Boolean,
+    /** A loaded file, away from the player and picture-in-picture: the floating now-playing bar. */
+    showMiniPlayer: Boolean,
     desktopPip: Boolean = false,
     onTab: (Tab) -> Unit,
     onOpenPlayer: () -> Unit,
@@ -291,11 +306,10 @@ private fun MobileScaffold(
         bottomBar = {
             if (showBottomBar) {
                 Column {
-                    if (screen != Screen.Player) {
-                        MiniPlayerBar(container, onOpenPlayer)
-                    }
+                    // In the bar slot, so the page is padded up and the last row stays above the card.
+                    if (showMiniPlayer) MiniPlayerBar(container, onOpenPlayer, aboveTabs = true)
                     NavigationBar(containerColor = AppColors.Surface, contentColor = AppColors.OnSurface) {
-                        tabs.forEach { tab ->
+                        navTabs.forEach { tab ->
                             NavigationBarItem(
                                 selected = tab == selected,
                                 onClick = { onTab(tab) },
@@ -315,7 +329,7 @@ private fun MobileScaffold(
             when (style) {
                 SectionNav.RAIL -> if (screen != Screen.Player) {
                     NavigationRail(containerColor = AppColors.Surface, contentColor = AppColors.OnSurface) {
-                        tabs.forEach { tab ->
+                        navTabs.forEach { tab ->
                             NavigationRailItem(
                                 selected = tab == selected,
                                 onClick = { onTab(tab) },
@@ -337,27 +351,27 @@ private fun MobileScaffold(
                     }
                 }
                 SectionNav.SIDEBAR -> if (screen != Screen.Player || desktopPip) {
-                    Sidebar(container, selected, onTab)
+                    Sidebar(container, navTabs, selected, onTab)
                     VerticalDivider(color = AppColors.SurfaceHigh)
                 }
                 SectionNav.BAR -> Unit
             }
             Column(Modifier.weight(1f).fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxSize()) { content() }
-                if (style != SectionNav.BAR && screen != Screen.Player) {
-                    MiniPlayerBar(container, onOpenPlayer)
-                }
+                // Rail and sidebar have no bottom bar; the card sits at the bottom of the page instead.
+                if (style != SectionNav.BAR && showMiniPlayer) MiniPlayerBar(container, onOpenPlayer, aboveTabs = false)
             }
         }
     }
 }
 
 @Composable
-private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit) {
+private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit, aboveTabs: Boolean) {
     val state by container.player.collectStateWithoutClock()
     if (!state.fileLoaded) return
 
     val nowPlaying by container.playlist.nowPlaying.collectAsStateWithLifecycle()
+    val cover by container.player.coverArt.collectAsStateWithLifecycle()
     val room by container.sync.roomView.collectAsStateWithLifecycle()
     var position by remember { mutableDoubleStateOf(container.player.currentPosition()) }
     LaunchedEffect(state.fileLoaded, state.paused) {
@@ -367,17 +381,30 @@ private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit) {
         }
     }
 
-    val isAudio = FileNames.isAudio(nowPlaying?.fileName ?: state.url.orEmpty())
-    val title = nowPlaying?.title ?: FileNames.baseName(state.url.orEmpty()).ifEmpty { "Playing" }
-    val subtitle = nowPlaying?.episode?.seriesName ?: if (isAudio) "Music" else "Video"
+    val fileName = nowPlaying?.fileName ?: state.url.orEmpty()
+    val isAudio = nowPlaying?.audioOnly == true || state.audioOnly || FileNames.isAudio(fileName)
+    val title = nowPlaying?.title?.takeIf { it.isNotBlank() }
+        ?: state.mediaTitle?.takeIf { it.isNotBlank() }
+        ?: FileNames.withoutExtension(FileNames.baseName(fileName)).ifEmpty { "Playing" }
+    val subtitle = nowPlaying?.episode?.seriesName?.takeIf { it.isNotBlank() }
+        ?: state.mediaArtist?.takeIf { it.isNotBlank() }
+    val artwork = cover?.takeIf { it.isNotEmpty() } ?: nowPlaying?.artworkUrl?.takeIf { it.isNotBlank() }
 
     Surface(
+        onClick = onOpenPlayer,
+        shape = RoundedCornerShape(16.dp),
         color = AppColors.Surface,
         contentColor = AppColors.OnSurface,
+        shadowElevation = 8.dp,
         modifier = Modifier
+            .padding(
+                start = if (aboveTabs) 10.dp else 16.dp,
+                end = if (aboveTabs) 10.dp else 16.dp,
+                top = if (aboveTabs) 8.dp else 4.dp,
+                bottom = if (aboveTabs) 6.dp else 12.dp,
+            )
             .fillMaxWidth()
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onOpenPlayer)
             .testTag("mini_player"),
     ) {
         SurfaceInk {
@@ -385,20 +412,21 @@ private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit) {
             val progress = if (state.duration > 0) (position / state.duration).toFloat().coerceIn(0f, 1f) else 0f
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
+                modifier = Modifier.fillMaxWidth().height(3.dp),
                 color = AppColors.Accent,
                 trackColor = AppColors.SurfaceHigh,
             )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AppColors.SurfaceHigh),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AppColors.SurfaceHigh)
+                        .testTag("mini_artwork"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -407,22 +435,33 @@ private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit) {
                         tint = AppColors.Accent,
                         modifier = Modifier.size(24.dp),
                     )
+                    if (artwork != null) {
+                        AsyncImage(
+                            model = artwork,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = AppColors.Text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AppColors.TextDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (subtitle != null) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppColors.TextDim,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 val inRoom = room.status == ConnectionStatus.CONNECTED
                 val skips = inRoom && room.playlist.isNotEmpty()
@@ -462,7 +501,7 @@ private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit) {
 
 /** Desktop: the app's name, then the sections as a list like the Settings categories. */
 @Composable
-private fun Sidebar(container: AppContainer, selected: Tab, onTab: (Tab) -> Unit) {
+private fun Sidebar(container: AppContainer, navTabs: List<Tab>, selected: Tab, onTab: (Tab) -> Unit) {
     Surface(
         color = AppColors.Surface,
         contentColor = AppColors.OnSurface,
@@ -495,7 +534,7 @@ private fun Sidebar(container: AppContainer, selected: Tab, onTab: (Tab) -> Unit
                     }
                     Spacer(Modifier.height(18.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        tabs.forEach { tab ->
+                        navTabs.forEach { tab ->
                             DesktopSideNavItem(
                                 label = tab.label,
                                 icon = tab.icon,

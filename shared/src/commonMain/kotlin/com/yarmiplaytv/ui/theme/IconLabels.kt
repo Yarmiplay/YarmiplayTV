@@ -27,6 +27,11 @@ const val ICON_LABELS_NOTE = "A short name under the player's buttons, the menu 
 const val COMPACT_PLAYLIST_TITLE = "Compact playlist"
 const val COMPACT_PLAYLIST_NOTE = "Each shared playlist entry on one short line, so more fit. Off shows the whole name (and the thumbnail on a computer)."
 
+/** The switch for the Player entry on the phone, tablet and desktop navigation. */
+const val SHOW_PLAYER_TAB_TITLE = "Show Player tab"
+const val SHOW_PLAYER_TAB_NOTE =
+    "Puts Player on the bar with Home, Library, Room and Settings. Off, those four stay. While something is playing, a bar above them opens the player."
+
 /** The switch for the codec line under the seek bar. */
 const val PLAYBACK_DETAILS_TITLE = "Show playback details"
 const val PLAYBACK_DETAILS_NOTE = "Under the seek bar: the video's codec, height and hardware or software decoding"
