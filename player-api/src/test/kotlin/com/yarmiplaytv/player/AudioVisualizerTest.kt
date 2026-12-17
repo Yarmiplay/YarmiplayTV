@@ -14,6 +14,15 @@ class AudioVisualizerTest {
     )
 
     @Test
+    fun clearingTheVisualizerRestoresTheAudioTrack() {
+        assertEquals("auto", aidAfterLavfiClear(null))
+        assertEquals("auto", aidAfterLavfiClear(""))
+        assertEquals("auto", aidAfterLavfiClear("  "))
+        assertEquals("2", aidAfterLavfiClear("2"))
+        assertEquals("no", aidAfterLavfiClear("no"))
+    }
+
+    @Test
     fun audioOnlyIgnoresCoverArtAndRequiresAudio() {
         val cover = listOf(track(TrackType.VIDEO, 1, image = true), track(TrackType.AUDIO, 1, selected = true))
         assertTrue(AudioOnly.isAudioOnly(cover))

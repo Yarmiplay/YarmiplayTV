@@ -61,6 +61,17 @@ object AudioVisualizerGraph {
             "slide=replace:win_func=hann:overlap=0:fps=${profile.fps}:legend=0[vo]"
 }
 
+/**
+ * `aid` to set after `lavfi-complex` is cleared.
+ *
+ * The spectrum graph takes the audio pad. Clearing the graph leaves that track unselected, so
+ * the file keeps advancing and the notification stays up, but the speakers go quiet. An id that
+ * was already chosen (including `no`, while another decoder owns the track) is put back.
+ * Otherwise mpv selects again with `auto`.
+ */
+fun aidAfterLavfiClear(explicitAid: String?): String =
+    explicitAid?.trim()?.takeIf { it.isNotEmpty() } ?: "auto"
+
 /** What to assign to mpv's `lavfi-complex`. [Leave] means don't touch the property. */
 sealed interface VisualizerCommand {
     data object Leave : VisualizerCommand

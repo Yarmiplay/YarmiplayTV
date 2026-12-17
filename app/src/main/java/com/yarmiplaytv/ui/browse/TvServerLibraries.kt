@@ -76,6 +76,8 @@ import com.yarmiplaytv.libraries.channelCategoryRows
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
+import com.yarmiplaytv.libraries.showAudioFolderActions
+import com.yarmiplaytv.ui.mobile.rememberAudioFolderActions
 import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
 import com.yarmiplaytv.libraries.nextQueueEpisode
@@ -107,7 +109,10 @@ import kotlinx.coroutines.launch
 fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Screen.ServerLibraries) {
     val state = rememberServerLibraryBrowser(container, screen)
     val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId, screen.audioOnly)
+    val folderActions = rememberAudioFolderActions(container, state.actions, screen.libraryId, screen.parentId, screen.audioOnly)
     val style = screen.resolvedStyle(state.items)
+    val room by container.sync.roomView.collectAsStateWithLifecycle()
+    val inRoom = room.status == ConnectionStatus.CONNECTED
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var refocusToken by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
@@ -164,6 +169,30 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
             screen.year?.let { Text(it.toString(), color = AppColors.TextDim, modifier = Modifier.padding(top = 4.dp)) }
             screen.overview?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = AppColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).width(1100.dp).testTag("library_series"))
+            }
+            if (showAudioFolderActions(screen.audioOnly, screen.parentId, style, state.items)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ActionButton(
+                        "Play all",
+                        folderActions.playAll,
+                        Modifier.testTag("library_play_all"),
+                        icon = Icons.Filled.PlayArrow,
+                        enabled = !folderActions.busy,
+                        primary = true,
+                    )
+                    if (inRoom) {
+                        ActionButton(
+                            "Add all to playlist",
+                            folderActions.addAll,
+                            Modifier.testTag("library_add_all"),
+                            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            enabled = !folderActions.busy,
+                        )
+                    }
+                }
             }
             if (screen.searchable && screen.libraryId != null) {
                 TvTextField(

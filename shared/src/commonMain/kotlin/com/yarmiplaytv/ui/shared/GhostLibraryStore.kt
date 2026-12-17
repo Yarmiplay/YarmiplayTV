@@ -63,6 +63,12 @@ class GhostLibraryStore(
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, homeFor(target.value, cache.value))
 
+    /** Every library the connected server listed, in the server's order. Empty when none are offered. */
+    val serverLibraries: StateFlow<List<ServerLibrary>> = combine(target, cache) { t, c ->
+        if (!t.visible || c == null || c.server != t.server) emptyList() else c.libraries.orEmpty()
+    }.distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     init {
         scope.launch {
             combine(roomView, session) { room, s ->
@@ -82,6 +88,9 @@ class GhostLibraryStore(
 
     /** The first page of [libraryId] (root, no search) last loaded from the current server. */
     fun cachedPage(libraryId: String): ServerLibraryPage? = target.value.server?.let { pages[keyOf(it, libraryId)] }
+
+    /** Items already loaded for [libraryId] on the current server, for a search that the server itself does not offer. */
+    fun browsedItems(libraryId: String): List<ServerLibraryItem> = cachedPage(libraryId)?.items.orEmpty()
 
     /** The live channels of [libraryId] last loaded from the current server. */
     fun cachedLive(libraryId: String): List<ServerLibraryItem>? = target.value.server?.let { lives[keyOf(it, libraryId)] }

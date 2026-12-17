@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.yarmiplaytv.ui.player.playbackShowsVideo
+import com.yarmiplaytv.playback.PlaybackPresence
 import com.yarmiplaytv.playback.PlaybackService
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.ui.TvRoot
@@ -320,11 +321,14 @@ class MainActivity : ComponentActivity() {
             val playerState = container.player.state.value
             val inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED
             val isLoaded = playerState.fileLoaded
+            val playing = container.playlist.nowPlaying.value
             val voiceActive = (deviceKind == DeviceKind.PHONE || deviceKind == DeviceKind.TABLET) &&
                 container.voice.ui.value.showUi &&
                 container.voice.ui.value.connection == com.yarmiplaytv.voice.VoiceConnection.CONNECTED
-            // Phones/tablets keep the FGS up while room voice is connected so talk continues in the background.
-            if (voiceActive || (settings.playback.stayConnectedMinimized && (isLoaded || inRoom))) {
+            val audioOnly = playerState.audioOnly || playing?.audioOnly == true ||
+                com.yarmiplaytv.media.FileNames.isAudio(playing?.fileName ?: playerState.url.orEmpty())
+            // Phones and tablets keep playback up for audio, and for room voice, when the app is in the background.
+            if (PlaybackPresence.keepAlive(settings.playback.stayConnectedMinimized, isLoaded, inRoom, voiceActive, audioOnly)) {
                 PlaybackService.start(this)
             }
         }

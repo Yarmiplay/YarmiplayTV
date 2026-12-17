@@ -1,5 +1,6 @@
 package com.yarmiplaytv.ui.mobile
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -42,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,8 +63,14 @@ import com.yarmiplaytv.media.catchingLoad
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.browse.aspectFor
+import com.yarmiplaytv.libraries.ServerLibraryClient
+import com.yarmiplaytv.search.SEARCH_MIN_QUERY
+import com.yarmiplaytv.search.SearchHit
+import com.yarmiplaytv.search.SearchSection
+import com.yarmiplaytv.search.gatherSearch
 import com.yarmiplaytv.ui.browse.openItem
 import com.yarmiplaytv.ui.browse.serverNameOf
+import com.yarmiplaytv.ui.search.openSearchHit
 import com.yarmiplaytv.ui.browse.subtitleFor
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
@@ -188,43 +198,73 @@ fun MobileBrowseScreen(container: AppContainer, nav: Navigator, parent: MediaIte
 @Composable
 fun MobileSearchScreen(container: AppContainer, nav: Navigator, initialQuery: String, pickFor: String?, kind: DeviceKind) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
+    val serverLibraries by container.ghostLibraries.serverLibraries.collectAsStateWithLifecycle()
+    val deviceFiles by container.local.files.collectAsStateWithLifecycle()
+    val openedFiles by container.local.opened.collectAsStateWithLifecycle()
+    val shareCount by container.shares.locations.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf(initialQuery.ifEmpty { pickFor?.let { FileNames.parse(it).title } ?: "" }) }
-    var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var sections by remember { mutableStateOf<List<SearchSection>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     val searches = remember { LoadEpoch() }
-    LaunchedEffect(query, source) {
+    val scope = rememberCoroutineScope()
+    val api = remember(container) { ServerLibraryClient({ container.sync.session.value }) }
+    LaunchedEffect(query, source, serverLibraries, deviceFiles, openedFiles, shareCount) {
         val ticket = searches.open()
-        val s = source ?: return@LaunchedEffect
-        if (query.length < 2) {
-            if (searches.isCurrent(ticket)) results = emptyList()
+        if (query.length < SEARCH_MIN_QUERY) {
+            if (searches.isCurrent(ticket)) sections = emptyList()
             return@LaunchedEffect
         }
         delay(400)
         if (searches.isCurrent(ticket)) searching = true
-        val found = catchingLoad { s.search(query) }
+        val files = (deviceFiles + openedFiles).distinctBy { it.uri }
+        val found = catchingLoad {
+            gatherSearch(query, source, serverLibraries, container.ghostLibraries::browsedItems, api, files, container.shares)
+        }
         if (!searches.isCurrent(ticket)) return@LaunchedEffect
-        results = found.getOrElse { emptyList() }
+        sections = found.getOrElse { emptyList() }
         searching = false
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag("search")) {
         MobileTopBar(if (pickFor != null) "Pick the item to play" else "Search", nav, subtitle = pickFor, showBack = nav.canGoBack)
         OutlinedTextField(
             query, { query = it },
             label = { Text("Title") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("search_field"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (kind.isLarge) 24.dp else 16.dp).testTag("search_field"),
         )
         when {
-            source == null -> EmptyMessage("Connect Jellyfin or Plex first")
-            searching && results.isEmpty() -> EmptyMessage("Searching…")
-            query.length >= 2 && results.isEmpty() -> EmptyMessage("No results")
-            else -> MobileItemGrid(container, results, kind, showServer = true) { item ->
-                if (pickFor != null && item.isPlayable) {
-                    container.playlist.resolveManually(item)
-                    nav.back()
-                } else {
-                    openItem(container, nav, item)
+            searching && sections.isEmpty() -> EmptyMessage("Searching…")
+            query.length >= SEARCH_MIN_QUERY && sections.isEmpty() -> EmptyMessage("No results")
+            else -> SearchResultList(sections) { openSearchHit(scope, container, nav, it, pickFor) }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultList(sections: List<SearchSection>, onClick: (SearchHit) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().testTag("search_results"), contentPadding = PaddingValues(bottom = 24.dp)) {
+        sections.forEachIndexed { index, section ->
+            item(key = "section:$index:${section.title}") {
+                Text(
+                    section.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AppColors.TextDim,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp).testTag("search_section"),
+                )
+            }
+            items(section.hits, key = { it.key }) { hit ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onClick(hit) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .testTag("search_hit"),
+                ) {
+                    Text(hit.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    hit.subtitle?.let {
+                        Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

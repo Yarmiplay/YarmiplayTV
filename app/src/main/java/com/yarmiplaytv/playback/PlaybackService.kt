@@ -280,6 +280,7 @@ class PlaybackService : Service() {
                     speed = it.speed,
                     duration = it.duration,
                     url = it.url,
+                    audioOnly = it.audioOnly,
                 )
             }.distinctUntilChanged()
             val roomSnapshots = container.sync.room.map {
@@ -303,12 +304,10 @@ class PlaybackService : Service() {
                 val voiceKeepsAlive = isPhoneOrTablet &&
                     update.voice.showUi &&
                     update.voice.connection == VoiceConnection.CONNECTED
-                if (!update.stayConnected && !voiceKeepsAlive) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                    return@collect
-                }
-                if (update.stayConnected && !isLoaded && !inRoom && !voiceKeepsAlive) {
+                val audioOnly = update.playerState.audioOnly ||
+                    update.nowPlaying?.audioOnly == true ||
+                    FileNames.isAudio(update.nowPlaying?.fileName ?: update.playerState.url.orEmpty())
+                if (!PlaybackPresence.keepAlive(update.stayConnected, isLoaded, inRoom, voiceKeepsAlive, audioOnly)) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return@collect
@@ -518,10 +517,15 @@ class PlaybackService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        val state = container.player.state.value
+        val playing = container.playlist.nowPlaying.value
         val voiceKeepsAlive = isPhoneOrTablet &&
             container.voice.ui.value.showUi &&
             container.voice.ui.value.connection == VoiceConnection.CONNECTED
-        if (!container.settings.value.playback.stayConnectedMinimized && !voiceKeepsAlive) {
+        val inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED
+        val audioOnly = state.audioOnly || playing?.audioOnly == true ||
+            FileNames.isAudio(playing?.fileName ?: state.url.orEmpty())
+        if (!PlaybackPresence.keepAlive(container.settings.value.playback.stayConnectedMinimized, state.fileLoaded, inRoom, voiceKeepsAlive, audioOnly)) {
             handleExit()
         }
     }
@@ -569,6 +573,7 @@ class PlaybackService : Service() {
         val speed: Double,
         val duration: Double,
         val url: String?,
+        val audioOnly: Boolean,
     )
 
     private data class RoomNotificationSnapshot(

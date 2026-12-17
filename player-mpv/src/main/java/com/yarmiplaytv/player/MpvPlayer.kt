@@ -214,6 +214,10 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
             setOptionString("sub-scale-with-window", "yes")
             setOptionString("osd-duration", "2500")
             setOptionString("user-agent", "YarmiplayTV")
+            // libmpv 0.42 paints uncovered pixels as a checkerboard (`background=tiles`). The
+            // spectrum filter's frames are transparent, so the window behind them is solid black.
+            setOptionString("background", "color")
+            setOptionString("background-color", "#000000")
             // Android has no youtube-dl, so mpv's ytdl hook only starts a process that fails. That start-and-fail
             // came just before an fdsan abort on a binder thread in PlayerSkipTest, so it isn't tried at all.
             setOptionString("ytdl", "no")
@@ -994,18 +998,44 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     }
 
     private fun applyGraph(graph: String): Boolean {
+        if (graph.isEmpty()) {
+            clearLavfi()
+            return true
+        }
         if (!LavfiProbe.supports(filterLibrary, graph)) return false
         val before = mpv.getPropertyString("lavfi-complex").orEmpty()
         if (before == graph) return true
         mpv.setPropertyString("lavfi-complex", graph)
         val after = mpv.getPropertyString("lavfi-complex").orEmpty()
         // A rejected set leaves the previous value. A value mpv accepts may be rewritten.
-        val accepted = after == graph || (after != before && (graph.isEmpty() || after.isNotEmpty()))
+        val accepted = after == graph || (after != before && after.isNotEmpty())
         if (!accepted) {
-            if (after.isNotEmpty()) mpv.setPropertyString("lavfi-complex", "")
+            if (after.isNotEmpty()) clearLavfi()
             return false
         }
-        return graph.isEmpty() || after.isNotEmpty()
+        return after.isNotEmpty()
+    }
+
+    /**
+     * Drops the spectrum graph and puts the audio track back.
+     * The graph owns `[aidN]`. Clearing it leaves `aid` unset, so playback stays silent.
+     */
+    private fun clearLavfi() {
+        if (mpv.getPropertyString("lavfi-complex").orEmpty().isNotEmpty()) {
+            mpv.setPropertyString("lavfi-complex", "")
+        }
+        restoreAudioTrack()
+    }
+
+    /** Re-selects the audio track the graph had taken. Setting the same id again can be a no-op. */
+    private fun restoreAudioTrack() {
+        val value = aidAfterLavfiClear(appliedAid)
+        if (value == "no") {
+            mpv.setPropertyString("aid", "no")
+            return
+        }
+        mpv.setPropertyString("aid", "no")
+        mpv.setPropertyString("aid", value)
     }
 
     private fun refreshVisualizer() {
@@ -1033,7 +1063,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     private fun giveUpOnVisualizer() {
         synchronized(vizLock) {
             visualizer.giveUp()
-            mpv.setPropertyString("lavfi-complex", "")
+            clearLavfi()
         }
         publishState { it.copy(audioVisualizer = false) }
     }

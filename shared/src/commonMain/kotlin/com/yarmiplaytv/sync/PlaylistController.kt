@@ -2,6 +2,10 @@ package com.yarmiplaytv.sync
 
 import com.yarmiplaytv.Logger
 import com.yarmiplaytv.data.SettingsStore
+import com.yarmiplaytv.libraries.LibraryActionResult
+import com.yarmiplaytv.libraries.ServerLibraryOrigin
+import com.yarmiplaytv.libraries.SoloLibraryQueue
+import com.yarmiplaytv.libraries.SoloLibraryTrack
 import com.yarmiplaytv.local.LocalFile
 import com.yarmiplaytv.local.LocalLibrary
 import com.yarmiplaytv.local.LocalMatcher
@@ -222,6 +226,9 @@ class PlaylistController(
     private var prepared: Prepared? = null
     /** The lookup of the next entry under way: an entry selected meanwhile waits for it instead of searching again. */
     private var preparing: Pair<String, Deferred<RoomLocation>>? = null
+    /** Tracks to play on this device after the one that is playing, in order. */
+    private val soloQueue = SoloLibraryQueue()
+    private var advancingSolo = false
 
     init {
         settingsStore?.let { store ->
@@ -236,14 +243,19 @@ class PlaylistController(
         scope.launch { player.events.collect(::onPlayerEvent) }
         scope.launch {
             var wasPaused = true
+            var wasEof = false
             player.state.collect { st ->
                 val pauseEdge = st.paused && !wasPaused
                 wasPaused = st.paused
+                val eof = st.fileLoaded && st.eofReached
+                val eofEdge = eof && !wasEof
+                wasEof = eof
                 if (pending != null || !st.fileLoaded) return@collect
                 val name = _nowPlaying.value?.takeUnless { it.growing }?.fileName
                 if (name != null && st.position > 1.0) {
                     saveSeekPosition(name, st.position, force = pauseEdge)
                 }
+                if (eofEdge && _nowPlaying.value?.growing != true) advanceSoloQueue()
             }
         }
         // Once this entry is loading or playing, look up the next one; again when the playlist, the selection or the
@@ -578,7 +590,8 @@ class PlaylistController(
         }
     }
 
-    private fun load(picked: NowPlaying, resetPosition: Boolean, fromRoom: Boolean) {
+    private fun load(picked: NowPlaying, resetPosition: Boolean, fromRoom: Boolean, keepSoloQueue: Boolean = false) {
+        soloQueue.onLoad(keepSoloQueue)
         // Copies may have been found since the caller took its snapshot.
         val media = knownPlayables[picked.fileName]?.takeIf { it.playable.url == picked.url && it.copies.size > picked.copies.size }
             ?.let { picked.copy(copies = it.copies) } ?: picked
@@ -713,6 +726,23 @@ class PlaylistController(
     }
 
     /**
+     * Plays [title] on this device, then each of [following] as that track ends.
+     * The room playlist is not changed.
+     */
+    fun playSoloSequence(
+        title: String,
+        fileName: String,
+        relayId: String,
+        sizeBytes: Long,
+        artworkUrl: String?,
+        audioOnly: Boolean,
+        following: List<SoloLibraryTrack>,
+    ) {
+        soloQueue.replace(following)
+        playServerLibraryFile(title, fileName, relayId, sizeBytes, artworkUrl, audioOnly, keepSoloQueue = true)
+    }
+
+    /**
      * Plays a relay file a library request named, on this device only. The room playlist is not changed;
      * a room request is placed by the server itself.
      *
@@ -727,48 +757,116 @@ class PlaylistController(
         sizeBytes: Long,
         artworkUrl: String? = null,
         audioOnly: Boolean = false,
+        keepSoloQueue: Boolean = false,
     ) {
         val manager = relay
         if (manager == null) {
+            soloQueue.clear()
             sync.postLocal("Can't play $title", isError = true)
             return
         }
         scope.launch {
-            val listed = relayFile(relayId)
-            val opened = if (listed?.media != null) {
-                runCatching { manager.open(listed) }.map { url ->
-                    NowPlaying(
-                        title = title.ifBlank { fileName },
-                        fileName = fileName,
-                        sizeBytes = listed.size,
-                        durationHint = listed.duration,
-                        url = url,
-                        episode = episodeFromFile(fileName),
-                        growing = true,
-                        artworkUrl = artworkUrl,
-                        audioOnly = audioOnly,
-                    )
-                }
-            } else {
-                runCatching { manager.openDirect(relayId, fileName, sizeBytes) }.map { url ->
-                    NowPlaying(
-                        title = title.ifBlank { fileName },
-                        fileName = fileName,
-                        sizeBytes = sizeBytes,
-                        durationHint = 0.0,
-                        url = url,
-                        episode = episodeFromFile(fileName),
-                        artworkUrl = artworkUrl,
-                        audioOnly = audioOnly,
-                    )
-                }
-            }
-            val playing = opened.getOrElse {
+            val playing = openLibraryPlayback(manager, title, fileName, relayId, sizeBytes, artworkUrl, audioOnly)
+            if (playing == null) {
                 sync.postLocal("Can't play $title", isError = true)
+                if (keepSoloQueue) advanceSoloQueue() else soloQueue.clear()
                 return@launch
             }
             _openPlayerRequests.value++
-            load(playing, resetPosition = true, fromRoom = false)
+            load(playing, resetPosition = true, fromRoom = false, keepSoloQueue = keepSoloQueue)
+        }
+    }
+
+    /** Opens the relay file a library request named. Null when the relay cannot hand it over. */
+    private suspend fun openLibraryPlayback(
+        manager: RelayManager,
+        title: String,
+        fileName: String,
+        relayId: String,
+        sizeBytes: Long,
+        artworkUrl: String?,
+        audioOnly: Boolean,
+    ): NowPlaying? {
+        val listed = relayFile(relayId)
+        val opened = if (listed?.media != null) {
+            runCatching { manager.open(listed) }.map { url ->
+                NowPlaying(
+                    title = title.ifBlank { fileName },
+                    fileName = fileName,
+                    sizeBytes = listed.size,
+                    durationHint = listed.duration,
+                    url = url,
+                    episode = episodeFromFile(fileName),
+                    growing = true,
+                    artworkUrl = artworkUrl,
+                    audioOnly = audioOnly,
+                )
+            }
+        } else {
+            runCatching { manager.openDirect(relayId, fileName, sizeBytes) }.map { url ->
+                NowPlaying(
+                    title = title.ifBlank { fileName },
+                    fileName = fileName,
+                    sizeBytes = sizeBytes,
+                    durationHint = 0.0,
+                    url = url,
+                    episode = episodeFromFile(fileName),
+                    artworkUrl = artworkUrl,
+                    audioOnly = audioOnly,
+                )
+            }
+        }
+        return opened.getOrNull()
+    }
+
+    /** Plays the next track queued on this device. One failure skips to the track after it. */
+    private fun advanceSoloQueue() {
+        if (advancingSolo || soloQueue.isEmpty()) return
+        val actions = serverLibraryActions
+        if (actions == null) {
+            soloQueue.clear()
+            return
+        }
+        advancingSolo = true
+        scope.launch {
+            try {
+                while (!soloQueue.isEmpty()) {
+                    val next = soloQueue.poll() ?: return@launch
+                    when (val result = actions.play(next.libraryId, next.itemId)) {
+                        is LibraryActionResult.Ready -> {
+                            val manager = relay
+                            if (manager == null) {
+                                sync.postLocal("Can't play ${next.title}", isError = true)
+                                continue
+                            }
+                            serverEpisodes?.remember(
+                                result.name,
+                                ServerLibraryOrigin(next.libraryId, next.parentId, next.itemId),
+                            )
+                            val playing = openLibraryPlayback(
+                                manager,
+                                next.title,
+                                result.name,
+                                result.relayId,
+                                result.sizeBytes,
+                                next.artworkUrl,
+                                next.audioOnly,
+                            )
+                            if (playing == null) {
+                                sync.postLocal("Can't play ${next.title}", isError = true)
+                                continue
+                            }
+                            _openPlayerRequests.value++
+                            load(playing, resetPosition = true, fromRoom = false, keepSoloQueue = true)
+                            return@launch
+                        }
+                        is LibraryActionResult.Failed -> sync.postLocal(result.message, isError = true)
+                        LibraryActionResult.Added -> Unit
+                    }
+                }
+            } finally {
+                advancingSolo = false
+            }
         }
     }
 

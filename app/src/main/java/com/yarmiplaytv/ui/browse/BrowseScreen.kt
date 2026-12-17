@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -76,8 +78,14 @@ import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.shared.AnimeListIcons
 import com.yarmiplaytv.ui.shared.malInfo
+import com.yarmiplaytv.libraries.ServerLibraryClient
+import com.yarmiplaytv.search.SEARCH_MIN_QUERY
+import com.yarmiplaytv.search.SearchSection
+import com.yarmiplaytv.search.gatherSearch
+import com.yarmiplaytv.ui.search.openSearchHit
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -399,30 +407,37 @@ fun BrowseScreen(container: AppContainer, nav: Navigator, parent: MediaItem) {
 @Composable
 fun SearchScreen(container: AppContainer, nav: Navigator, initialQuery: String, pickFor: String?) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
+    val serverLibraries by container.ghostLibraries.serverLibraries.collectAsStateWithLifecycle()
+    val deviceFiles by container.local.files.collectAsStateWithLifecycle()
+    val openedFiles by container.local.opened.collectAsStateWithLifecycle()
+    val shareCount by container.shares.locations.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf(initialQuery.ifEmpty { pickFor?.let { FileNames.parse(it).title } ?: "" }) }
-    var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var sections by remember { mutableStateOf<List<SearchSection>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val fieldFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val api = remember(container) { ServerLibraryClient({ container.sync.session.value }) }
 
     val searches = remember { LoadEpoch() }
-    LaunchedEffect(query, source) {
+    LaunchedEffect(query, source, serverLibraries, deviceFiles, openedFiles, shareCount) {
         val ticket = searches.open()
-        val s = source ?: return@LaunchedEffect
-        if (query.length < 2) {
-            if (searches.isCurrent(ticket)) results = emptyList()
+        if (query.length < SEARCH_MIN_QUERY) {
+            if (searches.isCurrent(ticket)) sections = emptyList()
             return@LaunchedEffect
         }
         delay(400)
         if (searches.isCurrent(ticket)) searching = true
-        val found = catchingLoad { s.search(query) }
+        val files = (deviceFiles + openedFiles).distinctBy { it.uri }
+        val found = catchingLoad {
+            gatherSearch(query, source, serverLibraries, container.ghostLibraries::browsedItems, api, files, container.shares)
+        }
         if (!searches.isCurrent(ticket)) return@LaunchedEffect
-        results = found.getOrElse { emptyList() }
+        sections = found.getOrElse { emptyList() }
         searching = false
     }
     LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag("search")) {
         Column(Modifier.padding(start = GridPadH, top = 28.dp, end = GridPadH)) {
             if (pickFor != null) {
                 Text("Pick the item to play for", color = AppColors.TextDim)
@@ -433,26 +448,32 @@ fun SearchScreen(container: AppContainer, nav: Navigator, initialQuery: String, 
             TvTextField(query, { query = it }, "Title", Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(fieldFocus), placeholder = "Type to search")
         }
         when {
-            source == null -> EmptyState("Connect Jellyfin or Plex first")
-            searching && results.isEmpty() -> EmptyState("Searching…")
-            query.length >= 2 && results.isEmpty() -> EmptyState("No results")
-            else -> ItemGrid(
-                container, results,
-                onClick = { item ->
-                    focusedKey = item.uniqueKey
-                    when {
-                        pickFor != null && item.isPlayable -> {
-                            container.playlist.resolveManually(item)
-                            nav.back()
-                        }
-                        else -> openItem(container, nav, item)
+            searching && sections.isEmpty() -> EmptyState("Searching…")
+            query.length >= SEARCH_MIN_QUERY && sections.isEmpty() -> EmptyState("No results")
+            else -> LazyColumn(
+                Modifier.fillMaxSize().padding(horizontal = GridPadH).testTag("search_results"),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
+                sections.forEachIndexed { index, section ->
+                    item(key = "section:$index:${section.title}") {
+                        Text(
+                            section.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AppColors.TextDim,
+                            modifier = Modifier.padding(top = 18.dp, bottom = 8.dp).testTag("search_section"),
+                        )
                     }
-                },
-                Modifier.fillMaxSize(),
-                restoreKey = focusedKey,
-                onFocusedKeyChange = { focusedKey = it },
-                showServer = true,
-            )
+                    items(section.hits, key = { it.key }) { hit ->
+                        val label = listOfNotNull(hit.title, hit.subtitle).joinToString(" · ")
+                        ActionButton(
+                            label,
+                            { openSearchHit(scope, container, nav, hit, pickFor) },
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("search_hit"),
+                            singleLine = true,
+                        )
+                    }
+                }
+            }
         }
     }
 }

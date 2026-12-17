@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.libraries.LibraryActionResult
+import com.yarmiplaytv.libraries.collectAudioTracks
+import com.yarmiplaytv.libraries.toSoloTrack
 import com.yarmiplaytv.libraries.LibraryProgress
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ADDED
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
@@ -426,5 +428,105 @@ fun rememberLibraryActionRunner(
             if (item.kind == ServerLibraryKind.VIDEO) prep.warm(libraryId, item.id)
         },
         cancel = cancel,
+    )
+}
+
+class AudioFolderActions(
+    val busy: Boolean,
+    val playAll: () -> Unit,
+    val addAll: () -> Unit,
+)
+
+/**
+ * Play all and Add all for one audio-only folder.
+ * Play starts the first track on this device and queues the rest locally. Add sends each track to the room, in order.
+ */
+@Composable
+fun rememberAudioFolderActions(
+    container: AppContainer,
+    actions: ServerLibraryActions,
+    libraryId: String?,
+    parentId: String?,
+    audioOnly: Boolean,
+): AudioFolderActions {
+    val scope = rememberCoroutineScope()
+    val client = remember(container) { ServerLibraryClient({ container.sync.session.value }) }
+    var busy by remember { mutableStateOf(false) }
+    fun launchFolder(block: suspend () -> Unit) {
+        if (libraryId.isNullOrBlank() || busy) return
+        busy = true
+        scope.launch {
+            try {
+                block()
+            } finally {
+                busy = false
+            }
+        }
+    }
+    suspend fun tracksOf(id: String): List<ServerLibraryItem>? = try {
+        collectAudioTracks(client, id, parentId)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        container.sync.postLocal(SERVER_LIBRARY_ERROR, isError = true)
+        null
+    }
+    return AudioFolderActions(
+        busy = busy,
+        playAll = {
+            launchFolder {
+                val id = libraryId ?: return@launchFolder
+                val tracks = tracksOf(id) ?: return@launchFolder
+                val first = tracks.firstOrNull()
+                if (first == null) {
+                    container.sync.postLocal("Nothing to play")
+                    return@launchFolder
+                }
+                val rest = tracks.drop(1).map { it.toSoloTrack(id, parentId, audioOnly) }
+                when (val result = actions.play(id, first.id)) {
+                    is LibraryActionResult.Ready -> {
+                        container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(id, parentId, first.id))
+                        container.playlist.playSoloSequence(
+                            first.title,
+                            result.name,
+                            result.relayId,
+                            result.sizeBytes,
+                            first.imageUrl ?: first.liveImageUrl,
+                            first.audioOnly || audioOnly,
+                            rest,
+                        )
+                        if (rest.isNotEmpty()) container.sync.postLocal("Queued ${rest.size} more")
+                    }
+                    is LibraryActionResult.Failed -> container.sync.postLocal(result.message, isError = true)
+                    LibraryActionResult.Added -> Unit
+                }
+            }
+        },
+        addAll = {
+            launchFolder {
+                val id = libraryId ?: return@launchFolder
+                val tracks = tracksOf(id) ?: return@launchFolder
+                if (tracks.isEmpty()) {
+                    container.sync.postLocal("Nothing to add")
+                    return@launchFolder
+                }
+                container.sync.postLocal(if (tracks.size == 1) "Adding 1 item to the playlist…" else "Adding ${tracks.size} items to the playlist…")
+                var added = 0
+                for (track in tracks) {
+                    when (val result = actions.addToPlaylist(id, track.id)) {
+                        is LibraryActionResult.Failed -> {
+                            container.sync.postLocal(result.message, isError = true)
+                            break
+                        }
+                        else -> added++
+                    }
+                }
+                if (added > 0) {
+                    container.sync.postLocal(
+                        if (added == 1) "The server is adding 1 item to the playlist" else "The server is adding $added items to the playlist",
+                    )
+                }
+            }
+        },
     )
 }

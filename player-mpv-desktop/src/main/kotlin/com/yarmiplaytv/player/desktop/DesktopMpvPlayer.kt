@@ -1,5 +1,6 @@
 package com.yarmiplaytv.player.desktop
 
+import com.yarmiplaytv.player.aidAfterLavfiClear
 import com.yarmiplaytv.player.AudioOnly
 import com.yarmiplaytv.player.AudioVisualizerController
 import com.yarmiplaytv.player.PlaybackSignals
@@ -133,6 +134,8 @@ class DesktopMpvPlayer(
     private val tls = TlsCheck()
     /** The last [load]'s arguments, to open the file again unchecked when the trust store itself failed. */
     @Volatile private var lastLoad: LoadRequest? = null
+    /** The audio track chosen with [selectTrack]. Null until one is, so a cleared graph falls back to `auto`. */
+    @Volatile private var explicitAid: String? = null
 
     private data class LoadRequest(val url: String, val mediaTitle: String?, val startPaused: Boolean, val startPosition: Double)
 
@@ -168,6 +171,7 @@ class DesktopMpvPlayer(
     override fun load(url: String, mediaTitle: String?, startPaused: Boolean, startPosition: Double) {
         val now = System.nanoTime()
         currentUrl = url
+        explicitAid = null
         cachedPaused = startPaused
         cachedPosition = startPosition
         cachedPositionAt = now
@@ -213,6 +217,7 @@ class DesktopMpvPlayer(
 
     override fun stop() {
         currentUrl = null
+        explicitAid = null
         latestLoad = -1
         userSeekedFlag = false
         resetPresentation()
@@ -307,6 +312,7 @@ class DesktopMpvPlayer(
     }
 
     override fun selectTrack(type: TrackType, id: Int?) {
+        if (type == TrackType.AUDIO) explicitAid = id?.toString() ?: "no"
         core.setString(type.property, id?.toString() ?: "no")
         loadTracks()
     }
@@ -531,20 +537,48 @@ class DesktopMpvPlayer(
     private fun giveUpOnVisualizer() {
         synchronized(vizLock) {
             visualizer.giveUp()
-            core.setString("lavfi-complex", "")
+            clearLavfi()
         }
         renderer.setVisualizerEdge(null)
         _state.update { it.copy(audioVisualizer = false) }
     }
 
     private fun commitVisualizer(command: VisualizerCommand) {
-        val showing = visualizer.commit(command) { graph -> core.setString("lavfi-complex", graph) >= 0 }
+        val showing = visualizer.commit(command) { graph -> assignGraph(graph) }
         if (showing != null) {
             _state.update { it.copy(audioVisualizer = showing) }
             // The spectrum picture is only profile.longEdge pixels. Reading back the whole window
             // would upscale it on the GPU and copy that larger frame every tick.
             renderer.setVisualizerEdge(if (showing) visualizer.profile.longEdge else null)
         }
+    }
+
+    /**
+     * Puts a spectrum graph on, or takes it off. An empty graph is the teardown: the audio track
+     * the graph owned is selected again, or `auto` when none was chosen.
+     */
+    private fun assignGraph(graph: String): Boolean {
+        if (graph.isEmpty()) {
+            clearLavfi()
+            return true
+        }
+        return core.setString("lavfi-complex", graph) >= 0
+    }
+
+    private fun clearLavfi() {
+        if (!core.getString("lavfi-complex").isNullOrEmpty()) core.setString("lavfi-complex", "")
+        restoreAudioTrack()
+    }
+
+    /** Re-selects the audio track the graph had taken. Setting the same id again can be a no-op. */
+    private fun restoreAudioTrack() {
+        val value = aidAfterLavfiClear(explicitAid)
+        if (value == "no") {
+            core.setString("aid", "no")
+            return
+        }
+        core.setString("aid", "no")
+        core.setString("aid", value)
     }
 
     private fun refreshVisualizer() {
@@ -689,6 +723,10 @@ class DesktopMpvPlayer(
             }
             put("user-agent", "YarmiplayTV")
             put("audio-client-name", "YarmiplayTV")
+            // libmpv 0.42 paints uncovered pixels as a checkerboard (`background=tiles`). The
+            // spectrum filter's frames are transparent, so the window behind them is solid black.
+            put("background", "color")
+            put("background-color", "#000000")
             if (options.audioLanguages.isNotBlank()) put("alang", options.audioLanguages)
             if (options.subtitleLanguages.isNotBlank()) put("slang", options.subtitleLanguages)
             if (options.lowEnd) {

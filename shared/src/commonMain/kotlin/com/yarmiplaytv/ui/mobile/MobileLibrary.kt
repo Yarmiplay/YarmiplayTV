@@ -1,9 +1,11 @@
 package com.yarmiplaytv.ui.mobile
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SortByAlpha
@@ -18,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,10 +47,12 @@ import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.media.applyLoad
 import com.yarmiplaytv.media.catchingLoad
+import com.yarmiplaytv.libraries.ServerLibrary
 import com.yarmiplaytv.ui.browse.openItem
 import com.yarmiplaytv.ui.browse.serverNameOf
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.openListedLibrary
 import com.yarmiplaytv.ui.theme.AppColors
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -96,6 +103,35 @@ internal fun libraryFilterTag(library: MediaItem) = "library_filter_${libraryTag
 
 private fun libraryTag(library: MediaItem) = library.uniqueKey.replace(Regex("[^A-Za-z0-9_]"), "_")
 
+/** One way into the library tab besides a connected media server. */
+sealed interface LibraryHubEntry {
+    val key: String
+    val title: String
+    val detail: String
+
+    data class Server(val library: ServerLibrary) : LibraryHubEntry {
+        override val key: String = "server:${library.id}"
+        override val title: String = library.name.ifBlank { "Library" }
+        override val detail: String = "Server library"
+    }
+
+    data object Device : LibraryHubEntry {
+        override val key: String = "device"
+        override val title: String = "On this device"
+        override val detail: String = "Files on this device"
+    }
+
+    data object Network : LibraryHubEntry {
+        override val key: String = "network"
+        override val title: String = "Network shares"
+        override val detail: String = "SMB and FTP"
+    }
+}
+
+/** Server libraries in the server's order, then files on this device and network shares. */
+fun libraryHubEntries(libraries: List<ServerLibrary>): List<LibraryHubEntry> =
+    libraries.map { LibraryHubEntry.Server(it) } + listOf(LibraryHubEntry.Device, LibraryHubEntry.Network)
+
 /**
  * The full libraries: every title from the connected servers, narrowed to one library and reordered
  * when there's more than one way to look at them.
@@ -103,6 +139,9 @@ private fun libraryTag(library: MediaItem) = library.uniqueKey.replace(Regex("[^
 @Composable
 fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: String?, kind: DeviceKind) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
+    val serverLibraries by container.ghostLibraries.serverLibraries.collectAsStateWithLifecycle()
+    val hub = libraryHubEntries(serverLibraries)
+    LaunchedEffect(Unit) { container.ghostLibraries.refresh() }
     var sections by remember { mutableStateOf<List<LibrarySection>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -140,9 +179,10 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
         MobileTopBar("Library", nav, showBack = false) {
             TopSearchButton(onClick = { nav.push(Screen.Search()) })
         }
+        if (source != null) LibraryHubStrip(hub) { openLibraryHub(container, nav, it) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                source == null -> EmptyMessage("Connect Jellyfin or Plex first")
+                source == null -> LibraryHubList(hub) { openLibraryHub(container, nav, it) }
                 loading && sections.isEmpty() -> EmptyMessage("Loading…")
                 error != null && sections.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     EmptyMessage(error ?: "Couldn't load libraries")
@@ -156,6 +196,12 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
                 else -> {
                     val current = source
                     Column(Modifier.fillMaxSize()) {
+                        Text(
+                            "Media servers",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = AppColors.TextDim,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("library_media_servers"),
+                        )
                         if (current != null) {
                             LibraryControls(sections, current, selectedKey, { selectedKey = it }, sort) { sortName = it.name }
                         }
@@ -172,6 +218,53 @@ fun MobileLibraryScreen(container: AppContainer, nav: Navigator, focusKey: Strin
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun openLibraryHub(container: AppContainer, nav: Navigator, entry: LibraryHubEntry) {
+    when (entry) {
+        LibraryHubEntry.Device -> nav.push(Screen.LocalFiles)
+        LibraryHubEntry.Network -> nav.push(Screen.NetworkShares)
+        is LibraryHubEntry.Server -> openListedLibrary(container.ghostLibraries, nav, entry.library)
+    }
+}
+
+@Composable
+private fun LibraryHubStrip(entries: List<LibraryHubEntry>, onOpen: (LibraryHubEntry) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp).testTag("library_hub"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        entries.forEach { entry ->
+            FilterChip(
+                selected = false,
+                onClick = { onOpen(entry) },
+                label = { Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("library_hub_${entry.key}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryHubList(entries: List<LibraryHubEntry>, onOpen: (LibraryHubEntry) -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag("library_hub"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        items(entries, key = { it.key }) { entry ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { onOpen(entry) }
+                    .padding(vertical = 14.dp)
+                    .testTag("library_hub_${entry.key}"),
+            ) {
+                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.detail, color = AppColors.TextDim, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

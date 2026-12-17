@@ -97,6 +97,7 @@ import com.yarmiplaytv.libraries.channelCategoryRows
 import com.yarmiplaytv.libraries.libraryDetail
 import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
+import com.yarmiplaytv.libraries.showAudioFolderActions
 import com.yarmiplaytv.libraries.libraryPoster
 import com.yarmiplaytv.libraries.liveNowPoster
 import com.yarmiplaytv.libraries.nextQueueEpisode
@@ -123,7 +124,10 @@ fun ServerLibrariesScreen(
 ) {
     val state = rememberServerLibraryBrowser(container, screen, api)
     val runner = rememberLibraryActionRunner(container, state.actions, screen.parentId, screen.audioOnly)
+    val folderActions = rememberAudioFolderActions(container, state.actions, screen.libraryId, screen.parentId, screen.audioOnly)
     val style = screen.resolvedStyle(state.items)
+    val room by container.sync.roomView.collectAsStateWithLifecycle()
+    val inRoom = room.status == ConnectionStatus.CONNECTED
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }
     LaunchedEffect(screen.libraryId, style, state.items) {
@@ -177,6 +181,31 @@ fun ServerLibrariesScreen(
             // Desktop keeps search in the bar, so the posters start right under it.
             if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery, screen.searchPlaceholder)
         })
+        if (showAudioFolderActions(screen.audioOnly, screen.parentId, style, state.items)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    folderActions.playAll,
+                    enabled = !folderActions.busy,
+                    modifier = Modifier.testTag("library_play_all"),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Text("Play all")
+                }
+                if (inRoom) {
+                    FilledTonalButton(
+                        folderActions.addAll,
+                        enabled = !folderActions.busy,
+                        modifier = Modifier.testTag("library_add_all"),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                        Text("Add all to playlist")
+                    }
+                }
+            }
+        }
         if (searchable && !desktop) {
             val hint = librarySearchHint(screen.searchPlaceholder, "Search")
             OutlinedTextField(
