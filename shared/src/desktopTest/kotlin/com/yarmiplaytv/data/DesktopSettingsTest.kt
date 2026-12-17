@@ -269,6 +269,21 @@ class DesktopSettingsTest {
     }
 
     @Test
+    fun `show player tab is off until it is saved`() = runBlocking {
+        val folder = tmp.newFolder("player_tab")
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = desktopSettingsStore(folder, first)
+        assertFalse(store.current().showPlayerTab)
+        store.saveShowPlayerTab(true)
+        assertTrue(store.current().showPlayerTab)
+        first.coroutineContext.job.cancelAndJoin()
+
+        val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        assertTrue(desktopSettingsStore(folder, second).current().showPlayerTab)
+        second.cancel()
+    }
+
+    @Test
     fun `saved playlists keep entry paths and support rename`() = runBlocking {
         val folder = tmp.newFolder("saved_playlists")
         val store = desktopSettingsStore(folder)

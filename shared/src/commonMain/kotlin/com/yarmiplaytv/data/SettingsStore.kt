@@ -388,6 +388,11 @@ data class AppSettings(
     val iconLabels: Boolean = true,
     /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
     val compactPlaylist: Boolean = true,
+    /**
+     * Phone, tablet and desktop navigation. Off (the default) leaves Home, Library, Room and Settings.
+     * On puts the Player tab back. Playback still opens the player, and the now-playing bar does too.
+     */
+    val showPlayerTab: Boolean = false,
     /** The user agreed to the community rules, asked once before the first room join. */
     val acceptedRoomRules: Boolean = false,
     /** The name YarmiplayServerTV hosts see when approving this device; empty uses the platform's. */
@@ -552,6 +557,7 @@ class SettingsStore(
         val theme = stringPreferencesKey("app_theme")
         val iconLabels = booleanPreferencesKey("icon_labels")
         val compactPlaylist = booleanPreferencesKey("compact_playlist")
+        val showPlayerTab = booleanPreferencesKey("show_player_tab")
         val acceptedRoomRules = booleanPreferencesKey("room_rules_accepted")
         /** Followed by "host:port/room"; the value is the playlist, one entry per line. */
         const val ROOM_PLAYLIST_PREFIX = "room_playlist:"
@@ -785,6 +791,7 @@ class SettingsStore(
             theme = p[Keys.theme] ?: defaults.theme,
             iconLabels = p[Keys.iconLabels] ?: true,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
+            showPlayerTab = p[Keys.showPlayerTab] ?: false,
             acceptedRoomRules = p[Keys.acceptedRoomRules] ?: false,
             deviceName = p[Keys.deviceName] ?: "",
             addSharedServers = p[Keys.addSharedServers] ?: true,
@@ -1185,6 +1192,8 @@ class SettingsStore(
     suspend fun saveIconLabels(on: Boolean) = dataStore.edit { it[Keys.iconLabels] = on }
 
     suspend fun saveCompactPlaylist(on: Boolean) = dataStore.edit { it[Keys.compactPlaylist] = on }
+
+    suspend fun saveShowPlayerTab(on: Boolean) = dataStore.edit { it[Keys.showPlayerTab] = on }
 
     suspend fun saveAcceptedRoomRules(accepted: Boolean) = dataStore.edit { it[Keys.acceptedRoomRules] = accepted }
 

@@ -18,6 +18,7 @@ import com.yarmiplaytv.update.Update
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +36,11 @@ class MobileUiTest {
     @Before
     fun setUp() {
         restoreRoom = TestSupport.isolateFromRoom()
+        runBlocking { container.settingsStore.saveShowPlayerTab(false) }
         compose.waitUntilExactlyOneExists(hasTestTag("home"), 10_000)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasTestTag("tab_Player")).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @After
@@ -47,7 +52,8 @@ class MobileUiTest {
     @Test
     fun phoneGetsTouchUiWithBottomNavigation() {
         assertNotEquals(DeviceKind.TV, compose.activity.deviceKind)
-        listOf("Home", "Player", "Library", "Room", "Settings").forEach { compose.onNodeWithTag("tab_$it").assertIsDisplayed() }
+        listOf("Home", "Library", "Room", "Settings").forEach { compose.onNodeWithTag("tab_$it").assertIsDisplayed() }
+        assertTrue(compose.onAllNodes(hasTestTag("tab_Player")).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("card_room").assertIsDisplayed()
         compose.onNodeWithTag("card_local").assertIsDisplayed()
     }
@@ -70,6 +76,8 @@ class MobileUiTest {
 
     @Test
     fun playerTabOpensThePlayerAndBackReturnsToTheScreenBefore() {
+        runBlocking { container.settingsStore.saveShowPlayerTab(true) }
+        compose.waitUntilExactlyOneExists(hasTestTag("tab_Player"), 5_000)
         compose.onNodeWithTag("tab_Settings").performClick()
         compose.waitUntilExactlyOneExists(hasTestTag("settings"), 5_000)
         compose.onNodeWithTag("tab_Player").performClick()

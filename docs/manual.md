@@ -80,8 +80,10 @@ Home has a card for each way to watch:
 - **Files on this device** (phones, tablets and desktop): open a video or add media folders.
 - **Anime lists**: MyAnimeList and AniList side by side, to sign in to either or open its list.
 
-Below them are your libraries, "Continue watching" for each server, and recently added videos. The Player tab
-(phones, tablets and desktop) brings back the player from any screen.
+Below them are your libraries, "Continue watching" for each server, and recently added videos. On a phone or
+tablet the bar is Home, Library, Room and Settings; on a computer those sit in the side list. While something
+is playing, a bar above the tabs (along the bottom of the page on a computer) shows the title and a play and
+pause button. Tap it to open the player. Settings > Appearance > Show Player tab puts a Player tab back on the bar.
 
 ## Joining a Syncplay room
 

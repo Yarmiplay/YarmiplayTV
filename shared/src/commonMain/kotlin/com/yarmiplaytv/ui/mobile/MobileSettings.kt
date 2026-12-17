@@ -107,6 +107,8 @@ import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_NOTE
 import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_TITLE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
+import com.yarmiplaytv.ui.theme.SHOW_PLAYER_TAB_NOTE
+import com.yarmiplaytv.ui.theme.SHOW_PLAYER_TAB_TITLE
 import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
 import com.yarmiplaytv.ui.theme.DEBUG_MODE_TITLE
 import com.yarmiplaytv.ui.theme.DEBUG_SAVE_NOTE
@@ -128,7 +130,7 @@ internal enum class SettingsCategory(val title: String, val icon: ImageVector, v
     SYNCING("Syncing", Icons.Filled.Sync, "Unpausing, catching up, readiness, playlists, chat, your device's name"),
     VOICE("Voice", Icons.Filled.Mic, "Room voice, auto-join, auto-mute, devices, volume, mic test, join/leave sounds"),
     PLAYBACK("Playback", Icons.Filled.PlayCircle, "Decoding, picture-in-picture, openings and endings, seeking, languages"),
-    APPEARANCE("Appearance", Icons.Filled.Palette, "Theme and colours, labels under icons"),
+    APPEARANCE("Appearance", Icons.Filled.Palette, "Theme and colours, labels under icons, the Player tab"),
     UPDATES("Updates", Icons.Filled.SystemUpdate, "Checking for and installing new versions"),
     ABOUT("About", Icons.Filled.Info, "Version, what's new, the manual, privacy, licenses"),
 }
@@ -826,6 +828,12 @@ private fun AppearanceSettings(container: AppContainer) {
         settings.compactPlaylist,
         Modifier.padding(top = 8.dp).testTag("toggle_compact_playlist"),
     ) { on -> container.scope.launch { container.settingsStore.saveCompactPlaylist(on) } }
+    SettingsToggle(
+        SHOW_PLAYER_TAB_TITLE,
+        SHOW_PLAYER_TAB_NOTE,
+        settings.showPlayerTab,
+        Modifier.padding(top = 8.dp).testTag("toggle_show_player_tab"),
+    ) { on -> container.scope.launch { container.settingsStore.saveShowPlayerTab(on) } }
     if (container.deviceKind == DeviceKind.DESKTOP) {
         SettingsDropdownPicker(
             WINDOW_LAYOUT_TITLE,
