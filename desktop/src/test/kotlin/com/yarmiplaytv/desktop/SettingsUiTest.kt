@@ -54,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -166,6 +167,29 @@ class SettingsUiTest {
         onNodeWithTag("voice_mic_test_level", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag("voice_mic_test").performClick()
         waitUntil(timeoutMillis = 5_000) { !app.voice.micTestActive.value }
+    }
+
+    @Test
+    fun `instant playlist toggles default off and save on their own`() = runComposeUiTest {
+        show(1280, 900)
+        onNodeWithTag("settings_category_syncing").performClick()
+        onNodeWithTag("toggle_instant_add").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Instantly add to playlist").assertIsDisplayed()
+        onNodeWithTag("toggle_instant_play").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Instantly start playing after adding to playlist").assertIsDisplayed()
+        assertFalse(app.settings.value.instantAddToPlaylist)
+        assertFalse(app.settings.value.instantPlayAfterAdd)
+
+        onNodeWithTag("toggle_instant_add").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.instantAddToPlaylist }
+        assertFalse(app.settings.value.instantPlayAfterAdd)
+
+        onNodeWithTag("toggle_instant_play").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.instantPlayAfterAdd }
+        assertTrue(app.settings.value.instantAddToPlaylist)
+        val saved = runBlocking { app.settingsStore.current() }
+        assertTrue(saved.instantAddToPlaylist)
+        assertTrue(saved.instantPlayAfterAdd)
     }
 
     @Test

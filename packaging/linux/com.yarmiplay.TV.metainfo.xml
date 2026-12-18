@@ -88,7 +88,7 @@
   <releases>
     <release version="3.7.12" date="2026-12-18">
       <description>
-        <p>Large server libraries keep the pages already loaded, so going back returns to the same place. Folders ask for more items before the end of the list, and a search inside a folder can stay in that folder or cover the whole library. A server that does not send a page size or a folder search works as before.</p>
+        <p>Large server libraries keep the pages already loaded, so going back returns to the same place. Folders ask for more items before the end of the list, and a search inside a folder can stay in that folder or cover the whole library. A server that does not send a page size or a folder search works as before. Under Syncing, Instantly add to playlist adds a chosen video to the room playlist instead of asking, and folders still open. Instantly start playing after adding to playlist starts that item as soon as it is added. Both stay off until you turn them on.</p>
       </description>
     </release>
     <release version="3.7.11" date="2026-12-18">

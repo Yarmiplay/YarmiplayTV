@@ -256,7 +256,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
     }
     fun addCurrent() {
         val name = nowPlaying?.fileName?.takeIf { it.isNotBlank() } ?: return
-        shared.add(listOf(name))
+        container.playlist.addFilenameToRoomPlaylist(name)
     }
 
     var dropAt by remember { mutableStateOf<Int?>(null) }

@@ -23,6 +23,8 @@ import com.yarmiplaytv.libraries.toSoloTrack
 import com.yarmiplaytv.libraries.LibraryProgress
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ADDED
 import com.yarmiplaytv.libraries.SERVER_LIBRARY_ERROR
+import com.yarmiplaytv.libraries.SERVER_LIBRARY_FINDING
+import com.yarmiplaytv.sync.skipsItemChoices
 import com.yarmiplaytv.libraries.ServerLibrary
 import com.yarmiplaytv.libraries.ServerLibraryActions
 import com.yarmiplaytv.libraries.ServerLibraryOrigin
@@ -59,6 +61,20 @@ fun Screen.ServerLibraries.resolvedStyle(items: List<ServerLibraryItem> = emptyL
     if (!inferStyle || style != ServerLibraryStyle.LIST) return style
     if (libraryId == null || items.isEmpty()) return ServerLibraryStyle.LIST
     return inferLibraryStyle(items)
+}
+
+/**
+ * A video row in a server library. Folders are not passed here: they still open their listing.
+ * With instant add on, and a room to add to, the choices sheet is skipped.
+ */
+fun chooseServerLibraryVideo(
+    inRoom: Boolean,
+    instantAdd: Boolean,
+    libraryId: String?,
+    add: () -> Unit,
+    openChoices: () -> Unit,
+) {
+    if (!libraryId.isNullOrEmpty() && skipsItemChoices(inRoom, instantAdd)) add() else openChoices()
 }
 
 class ServerLibraryBrowserState(
@@ -591,54 +607,62 @@ fun rememberLibraryActionRunner(
         holder[0] = launched
         job = launched
     }
+    // The library's Play: a solo file on this device. Add uses the room request, which does not name a file
+    // the client can select, so "start after adding" runs this same Play once the add is accepted.
+    suspend fun startSolo(libraryId: String, item: ServerLibraryItem, announceFailure: Boolean) {
+        when (val result = prep.play(libraryId, item.id) { progress = it }) {
+            is LibraryActionResult.Ready -> {
+                container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(libraryId, parentId, item.id))
+                container.playlist.playServerLibraryFile(
+                    item.title,
+                    result.name,
+                    result.relayId,
+                    result.sizeBytes,
+                    artworkUrl = item.imageUrl ?: item.liveImageUrl,
+                    audioOnly = item.audioOnly || audioOnly,
+                )
+                prep.forget(libraryId, item.id)
+                busy = false
+                progress = null
+                note = null
+                playedToken++
+            }
+            is LibraryActionResult.Failed -> {
+                busy = false
+                progress = null
+                error = result.message
+                if (announceFailure) container.sync.postLocal(result.message, isError = true)
+            }
+            LibraryActionResult.Added -> {
+                busy = false
+                progress = null
+            }
+        }
+    }
     return LibraryActionRunner(
         busy = busy,
         error = error,
         note = note,
         progress = progress,
         playedToken = playedToken,
-        play = { libraryId, item ->
-            run {
-                when (val result = prep.play(libraryId, item.id) { progress = it }) {
-                    is LibraryActionResult.Ready -> {
-                        container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(libraryId, parentId, item.id))
-                        container.playlist.playServerLibraryFile(
-                            item.title,
-                            result.name,
-                            result.relayId,
-                            result.sizeBytes,
-                            artworkUrl = item.imageUrl ?: item.liveImageUrl,
-                            audioOnly = item.audioOnly || audioOnly,
-                        )
-                        prep.forget(libraryId, item.id)
-                        busy = false
-                        progress = null
-                        note = null
-                        playedToken++
-                    }
-                    is LibraryActionResult.Failed -> {
-                        busy = false
-                        progress = null
-                        error = result.message
-                    }
-                    LibraryActionResult.Added -> {
-                        busy = false
-                        progress = null
-                    }
-                }
-            }
-        },
+        play = { libraryId, item -> run { startSolo(libraryId, item, announceFailure = false) } },
         add = { libraryId, item ->
             run {
                 when (val result = actions.addToPlaylist(libraryId, item.id)) {
                     LibraryActionResult.Added -> {
-                        busy = false
-                        note = SERVER_LIBRARY_ADDED
                         container.sync.postLocal(SERVER_LIBRARY_ADDED)
+                        if (container.settings.value.instantPlayAfterAdd) {
+                            container.sync.postLocal(SERVER_LIBRARY_FINDING)
+                            startSolo(libraryId, item, announceFailure = true)
+                        } else {
+                            note = SERVER_LIBRARY_ADDED
+                            busy = false
+                        }
                     }
                     is LibraryActionResult.Failed -> {
                         busy = false
                         error = result.message
+                        container.sync.postLocal(result.message, isError = true)
                     }
                     is LibraryActionResult.Ready -> busy = false
                 }

@@ -55,6 +55,10 @@ import com.yarmiplaytv.data.PlaybackPrefs
 import com.yarmiplaytv.data.VoiceNoiseMode
 import com.yarmiplaytv.media.subtitles.SubtitleLanguages
 import com.yarmiplaytv.player.SubtitleStyleOverride
+import com.yarmiplaytv.sync.INSTANT_ADD_NOTE
+import com.yarmiplaytv.sync.INSTANT_ADD_TITLE
+import com.yarmiplaytv.sync.INSTANT_PLAY_NOTE
+import com.yarmiplaytv.sync.INSTANT_PLAY_TITLE
 import com.yarmiplaytv.syncplay.SyncSettings
 import com.yarmiplaytv.syncplay.UnpauseMode
 import com.yarmiplaytv.ui.components.ActionButton
@@ -180,6 +184,20 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     settings.autosavePlaylists,
                     { container.scope.launch { container.settingsStore.saveAutosavePlaylists(!settings.autosavePlaylists) } },
                     subtitle = "Put a room's playlist back when you rejoin and it's empty",
+                )
+                ToggleRow(
+                    INSTANT_ADD_TITLE,
+                    settings.instantAddToPlaylist,
+                    { container.scope.launch { container.settingsStore.saveInstantAddToPlaylist(!settings.instantAddToPlaylist) } },
+                    Modifier.testTag("toggle_instant_add"),
+                    INSTANT_ADD_NOTE,
+                )
+                ToggleRow(
+                    INSTANT_PLAY_TITLE,
+                    settings.instantPlayAfterAdd,
+                    { container.scope.launch { container.settingsStore.saveInstantPlayAfterAdd(!settings.instantPlayAfterAdd) } },
+                    Modifier.testTag("toggle_instant_play"),
+                    INSTANT_PLAY_NOTE,
                 )
                 ToggleRow(
                     "Show room chat",

@@ -89,6 +89,7 @@ import com.yarmiplaytv.ui.components.PosterCard
 import com.yarmiplaytv.ui.components.SectionTitle
 import com.yarmiplaytv.ui.components.TvTextField
 import com.yarmiplaytv.ui.mobile.LibraryWait
+import com.yarmiplaytv.ui.mobile.chooseServerLibraryVideo
 import com.yarmiplaytv.ui.mobile.rememberLibraryActionRunner
 import com.yarmiplaytv.ui.mobile.LibraryViewport
 import com.yarmiplaytv.ui.mobile.LoadLibraryPageNearEnd
@@ -119,6 +120,15 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var refocusToken by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
+    val onVideo: (ServerLibraryItem) -> Unit = { item ->
+        chooseServerLibraryVideo(
+            inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED,
+            instantAdd = container.settings.value.instantAddToPlaylist,
+            libraryId = screen.libraryId,
+            add = { screen.libraryId?.let { runner.add(it, item) } },
+            openChoices = { selected = item },
+        )
+    }
     var sheetOpen by remember { mutableStateOf(false) }
     LaunchedEffect(selected) {
         val open = selected != null
@@ -233,12 +243,12 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
         }
         if (watching.isNotEmpty()) {
             TvPosterStrip("Continue watching", "library_continue", watching.map { libraryPoster(it, style) }) { id ->
-                openItem(state.watching + state.items, id, screen, style, nav, state.openFolder) { selected = it }
+                openItem(state.watching + state.items, id, screen, style, nav, state.openFolder, onVideo)
             }
         }
         if (live.isNotEmpty()) {
             TvPosterStrip("Live now", "library_live", live.map { liveNowPoster(it) }, wide = true) { id ->
-                openItem(live, id, screen, style, nav, state.openFolder) { selected = it }
+                openItem(live, id, screen, style, nav, state.openFolder, onVideo)
             }
         }
         when {
@@ -257,14 +267,14 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                     { focusedKey = it },
                     refocusToken,
                 ) { id ->
-                    openItem(state.items, id, screen, style, nav, state.openFolder) { selected = it }
+                    openItem(state.items, id, screen, style, nav, state.openFolder, onVideo)
                 }
             }
             else -> ItemGrid(
                 posters = state.items.map { item -> item.toTvPoster(style) },
                 onClick = { poster ->
                     focusedKey = poster.key
-                    openItem(state.items, poster.key, screen, style, nav, state.openFolder) { selected = it }
+                    openItem(state.items, poster.key, screen, style, nav, state.openFolder, onVideo)
                 },
                 modifier = Modifier.fillMaxSize(),
                 restoreKey = focusedKey,
