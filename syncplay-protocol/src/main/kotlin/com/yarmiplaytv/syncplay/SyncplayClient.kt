@@ -402,6 +402,22 @@ class SyncplayClient(
         scope.launch { changePlaylist(files) }
     }
 
+    /**
+     * Sends [files] and selects [select] in one turn. [setPlaylist] first keeps the entry that was playing;
+     * this switches straight to [select], which is how "add, then play that item" stays one edit.
+     */
+    fun replacePlaylist(files: List<String>, select: Int) {
+        scope.launch {
+            val old = state.value.playlist
+            if (old != files) _state.update { it.copy(playlist = files) }
+            if (!logged) return@launch
+            if (old != files) {
+                sendSet { putJsonObject("playlistChange") { putJsonArray("files") { files.forEach { add(JsonPrimitive(it)) } } } }
+            }
+            if (select in files.indices) sendPlaylistIndex(select)
+        }
+    }
+
     fun addToPlaylist(filename: String) {
         scope.launch { changePlaylist(state.value.playlist + filename) }
     }

@@ -58,6 +58,7 @@ import coil3.compose.AsyncImage
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.local.LocalBrowse
 import com.yarmiplaytv.local.LocalFile
+import com.yarmiplaytv.sync.skipsItemChoices
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.nav.Navigator
@@ -74,11 +75,10 @@ fun MobileLocalFilesScreen(container: AppContainer, nav: Navigator) {
     val files by container.local.files.collectAsStateWithLifecycle()
     val indexing by container.local.indexing.collectAsStateWithLifecycle()
     val room by container.sync.roomView.collectAsStateWithLifecycle()
-    val inRoom = room.status == ConnectionStatus.CONNECTED
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<String?>(null) }
     val pickFolder = rememberFolderPicker(container)
-    val pickVideo = rememberVideoPicker { uri -> if (inRoom) picked = uri else container.playlist.playLocal(uri, inRoom = false) }
+    val pickVideo = rememberVideoPicker { uri -> openLocalVideo(container, uri) { picked = it } }
     var storageNote by remember { mutableStateOf<String?>(null) }
     val scanStorage = rememberStorageScan(container) { storageNote = it }
     // The media folder being browsed and the path inside it; none shows the media folders themselves.
@@ -167,7 +167,7 @@ fun MobileLocalFilesScreen(container: AppContainer, nav: Navigator) {
                 items(listing.files, key = { "v:" + it.uri }) { file ->
                     Row(
                         Modifier.fillMaxWidth().clickable {
-                            if (inRoom) picked = file.uri else container.playlist.playLocal(file.uri, inRoom = false)
+                            openLocalVideo(container, file.uri) { picked = it }
                         }.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -233,6 +233,23 @@ private fun VideoThumbnail(container: AppContainer, file: LocalFile, modifier: M
         image?.let {
             AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("local_thumbnail"))
         }
+    }
+}
+
+/**
+ * A video in the media folders or on a network share. In a room it opens the choices, unless instant add
+ * is on, in which case it goes straight to the playlist. Outside a room it plays here, as before.
+ */
+internal fun openLocalVideo(container: AppContainer, uri: String, openChoices: (String) -> Unit) {
+    val inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED
+    if (!inRoom) {
+        container.playlist.playLocal(uri, inRoom = false)
+        return
+    }
+    if (skipsItemChoices(inRoom, container.settings.value.instantAddToPlaylist)) {
+        container.playlist.addLocalToRoomPlaylist(uri)
+    } else {
+        openChoices(uri)
     }
 }
 

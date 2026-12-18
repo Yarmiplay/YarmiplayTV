@@ -148,6 +148,30 @@ class SharedPlaylist(scope: CoroutineScope, private val sync: SyncController) {
         return added.size
     }
 
+    /**
+     * Adds [file] when it is not already there. When [select] is set, the room switches to it in the same
+     * edit (or on its own, when it was already listed). Returns whether the playlist gained the entry.
+     * Quick repeats build on the list last sent, the same way [add] does, so one click cannot drop another.
+     */
+    fun addOrSelect(file: String, select: Boolean): Boolean {
+        val client = sync.client ?: return false
+        val current = playlist
+        val fresh = PlaylistEdits.newEntries(current, listOf(file))
+        val next = if (fresh.isEmpty()) current else PlaylistEdits.insert(current, fresh, null)
+        val index = next.indexOfFirst { Filenames.same(it, file) }
+        if (index < 0) return false
+        if (fresh.isNotEmpty()) {
+            record(current)
+            sent = next
+            if (select) client.replacePlaylist(next, index) else client.setPlaylist(next)
+        } else if (select) {
+            // Index into the list this device last sent, not only the one the server has echoed:
+            // a select alone would point at the wrong row while an edit is still in flight.
+            client.replacePlaylist(next, index)
+        }
+        return fresh.isNotEmpty()
+    }
+
     fun remove(indices: Set<Int>) = apply(PlaylistEdits.remove(playlist, indices))
 
     /** Moves the selected entries up or down one place; returns their new indices. */

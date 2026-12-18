@@ -83,7 +83,6 @@ import com.yarmiplaytv.network.NetworkEntry
 import com.yarmiplaytv.network.NetworkLocation
 import com.yarmiplaytv.network.NetworkLocations
 import com.yarmiplaytv.network.NetworkUris
-import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.theme.AppColors
@@ -121,7 +120,6 @@ private fun Modifier.focusRing(shape: Shape = PillShape): Modifier {
 fun NetworkSharesScreen(container: AppContainer, nav: Navigator) {
     val places by container.shares.locations.collectAsStateWithLifecycle()
     val room by container.sync.roomView.collectAsStateWithLifecycle()
-    val inRoom = room.status == ConnectionStatus.CONNECTED
     val scope = rememberCoroutineScope()
     // What is shown: the form (adding, or the id being edited), a share being browsed at a path, or the list.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -141,7 +139,7 @@ fun NetworkSharesScreen(container: AppContainer, nav: Navigator) {
         }
     }
     fun play(uri: String) {
-        if (inRoom) picked = uri else container.playlist.playLocal(uri, inRoom = false)
+        openLocalVideo(container, uri) { picked = it }
     }
     PlatformBackHandler(enabled = editing != null || open != null) { back() }
 

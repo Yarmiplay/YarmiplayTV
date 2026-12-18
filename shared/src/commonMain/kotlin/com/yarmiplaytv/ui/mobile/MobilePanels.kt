@@ -180,7 +180,7 @@ fun PlaylistContent(container: AppContainer, onBrowse: () -> Unit, modifier: Mod
             }
             if (np != null && room.playlist.none { Filenames.same(it, np.fileName) }) {
                 androidx.compose.material3.OutlinedButton(
-                    onClick = { container.sync.client?.addToPlaylist(np.fileName) },
+                    onClick = { container.playlist.addFilenameToRoomPlaylist(np.fileName) },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)

@@ -76,6 +76,10 @@ import com.yarmiplaytv.data.PlaybackPrefs
 import com.yarmiplaytv.data.VoiceNoiseMode
 import com.yarmiplaytv.media.subtitles.SubtitleLanguages
 import com.yarmiplaytv.player.SubtitleStyleOverride
+import com.yarmiplaytv.sync.INSTANT_ADD_NOTE
+import com.yarmiplaytv.sync.INSTANT_ADD_TITLE
+import com.yarmiplaytv.sync.INSTANT_PLAY_NOTE
+import com.yarmiplaytv.sync.INSTANT_PLAY_TITLE
 import com.yarmiplaytv.syncplay.SyncSettings
 import com.yarmiplaytv.syncplay.UnpauseMode
 import com.yarmiplaytv.ui.nav.Navigator
@@ -459,6 +463,18 @@ private fun SyncingSettings(container: AppContainer) {
         settings.autosavePlaylists,
         Modifier.testTag("toggle_autosave_playlists"),
     ) { container.scope.launch { container.settingsStore.saveAutosavePlaylists(it) } }
+    SettingsToggle(
+        INSTANT_ADD_TITLE,
+        INSTANT_ADD_NOTE,
+        settings.instantAddToPlaylist,
+        Modifier.testTag("toggle_instant_add"),
+    ) { container.scope.launch { container.settingsStore.saveInstantAddToPlaylist(it) } }
+    SettingsToggle(
+        INSTANT_PLAY_TITLE,
+        INSTANT_PLAY_NOTE,
+        settings.instantPlayAfterAdd,
+        Modifier.testTag("toggle_instant_play"),
+    ) { container.scope.launch { container.settingsStore.saveInstantPlayAfterAdd(it) } }
     SettingsToggle(
         "Show room chat",
         "Off hides everyone's chat messages in rooms, whatever name they use",
