@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class MpvBackgroundLoadTest {
     @Test
@@ -22,23 +24,28 @@ class MpvBackgroundLoadTest {
     @Test
     fun runExclusiveSerializes() {
         val order = mutableListOf<Int>()
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
         val first = Thread {
             MpvBackgroundLoad.runExclusive {
                 order += 1
-                Thread.sleep(40)
+                holding.countDown()
+                assertTrue(release.await(5, TimeUnit.SECONDS))
                 order += 2
             }
         }
         val second = Thread {
-            Thread.sleep(10)
+            assertTrue(holding.await(5, TimeUnit.SECONDS))
             MpvBackgroundLoad.runExclusive {
                 order += 3
             }
         }
         first.start()
+        assertTrue(holding.await(5, TimeUnit.SECONDS))
         second.start()
-        first.join()
-        second.join()
+        release.countDown()
+        first.join(5_000)
+        second.join(5_000)
         assertEquals(listOf(1, 2, 3), order)
     }
 
