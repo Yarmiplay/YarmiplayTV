@@ -64,14 +64,17 @@ modules:
         url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
         sha256: 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
 
-  # mpv 0.42 requires libplacebo 7.387.0 or newer.
+  # mpv 0.42 requires libplacebo 7.387.0 (commit 275f7dea). A git checkout also pulls the
+  # Nuklear submodule, which only the demos use. The tag archive has no submodules, and
+  # demos stay off so that header is not required.
   - name: libplacebo
     buildsystem: meson
+    config-opts:
+      - -Ddemos=false
     sources:
-      - type: git
-        url: https://github.com/haasn/libplacebo.git
-        tag: v7.387.0
-        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+      - type: archive
+        url: https://github.com/haasn/libplacebo/archive/refs/tags/v7.387.0.tar.gz
+        sha256: f9e62d3774a9c4cfd198ec3abaa88294aaade2e31c04d5ab02bcf4abc98b1df5
 
   - name: libmpv
     buildsystem: meson
