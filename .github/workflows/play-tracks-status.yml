@@ -1,6 +1,13 @@
 # Read-only snapshot of every Google Play track (internal, alpha, beta, production, …).
 # Uses the same PLAY_SERVICE_ACCOUNT_JSON secret as the Release play upload job.
 # API calls: edits.insert → edits.tracks.list → edits.delete. Never commits an edit.
+#
+# Play keeps a single open edit per app, and edits.insert deletes whatever edit is already open.
+# That deleted the Release upload's edit on v3.7.10 (the upload then failed with "This Edit has
+# been deleted" and its fallback committed a draft). This job shares google-play-com.yarmiplaytv
+# with the Release play job so a snapshot waits its turn. cancel-in-progress is false so a
+# snapshot never cancels an upload, and queue: max so a later snapshot does not cancel an upload
+# that is already waiting on the group.
 name: Play tracks status
 
 on:
@@ -20,6 +27,10 @@ jobs:
   tracks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: google-play-com.yarmiplaytv
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Install Google API client
         run: pip install --quiet google-auth google-api-python-client
