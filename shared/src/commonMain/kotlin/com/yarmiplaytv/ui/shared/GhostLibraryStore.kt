@@ -25,7 +25,74 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
+
+/** Where a library grid was last left: the first visible row, its pixel offset, and that row's id when it has one. */
+data class LibraryScroll(val index: Int = 0, val offset: Int = 0, val anchorId: String? = null)
+
+/**
+ * Every page of one library folder already loaded, plus where the grid was scrolled.
+ * [parentId] null is the library root. Keyed with the server so a different server does not reuse it.
+ */
+data class LibraryBrowse(
+    val items: List<ServerLibraryItem>,
+    val nextCursor: String?,
+    val total: Int?,
+    val scroll: LibraryScroll = LibraryScroll(),
+) {
+    fun toPage(): ServerLibraryPage = ServerLibraryPage(items, nextCursor, total)
+}
+
+/**
+ * How many folder listings to keep. Each one can be a long list the user already paged through; the least recently
+ * opened folder is dropped first.
+ */
+internal const val LIBRARY_BROWSE_CACHE_CAP = 24
+
+/**
+ * The list to refresh. A screen full of search hits is not the folder, so the folder already kept wins.
+ * A screen that has paged further than the cache wins the other way, and its scroll is the newer one.
+ */
+fun libraryBrowseBase(cached: LibraryBrowse?, onScreen: LibraryBrowse): LibraryBrowse {
+    if (cached == null || onScreen.items.isEmpty()) return cached ?: onScreen
+    val screenIsPrefix = cached.items.size >= onScreen.items.size && cached.items.take(onScreen.items.size) == onScreen.items
+    val cacheIsPrefix = onScreen.items.size >= cached.items.size && onScreen.items.take(cached.items.size) == cached.items
+    return when {
+        screenIsPrefix -> cached.copy(scroll = onScreen.scroll)
+        cacheIsPrefix -> onScreen
+        else -> cached
+    }
+}
+
+/**
+ * A fresh first page against pages already loaded.
+ * When that page is still the head of the list, the pages after it and the scroll position stay.
+ * When the head changed, the viewport follows the same row if it is still there, instead of jumping to the top.
+ */
+fun mergeLibraryBrowse(current: LibraryBrowse, fresh: ServerLibraryPage): LibraryBrowse {
+    val sameHead = fresh.items.isNotEmpty() &&
+        fresh.items.size <= current.items.size &&
+        current.items.take(fresh.items.size) == fresh.items
+    if (sameHead) {
+        val cursor = if (current.items.size > fresh.items.size) current.nextCursor else fresh.nextCursor
+        return current.copy(nextCursor = cursor, total = fresh.total ?: current.total)
+    }
+    val anchor = current.scroll.anchorId
+    val found = anchor?.let { id -> fresh.items.indexOfFirst { it.id == id }.takeIf { it >= 0 } }
+    val index = found ?: current.scroll.index.coerceIn(0, (fresh.items.size - 1).coerceAtLeast(0))
+    val sameSpot = index == current.scroll.index && (anchor == null || fresh.items.getOrNull(index)?.id == anchor)
+    return LibraryBrowse(
+        items = fresh.items,
+        nextCursor = fresh.nextCursor,
+        total = fresh.total,
+        scroll = LibraryScroll(
+            index = index,
+            offset = if (sameSpot) current.scroll.offset else 0,
+            anchorId = fresh.items.getOrNull(index)?.id,
+        ),
+    )
+}
 
 /**
  * The server's poster libraries for the whole app, not one screen: loaded as soon as the server advertises them and
@@ -33,7 +100,8 @@ import java.util.concurrent.ConcurrentHashMap
  * background without taking the cards off screen. Each library's first page (and its live channels) are kept too, so
  * opening a library shows its posters at once while the screen refreshes them.
  *
- * Everything is keyed by the server: a different server (or protocol) starts empty. A dropped connection only hides
+ * Pages the user has already loaded, in a library or in a folder, are kept as well, with the scroll position, so
+ * Back returns to the same row. A different server (or protocol) starts empty. A dropped connection only hides
  * the cards; the same server coming back shows them again before the refresh lands.
  *
  * A card uses the picture the server sends on the library. When that field is missing, it uses the first
@@ -55,6 +123,11 @@ class GhostLibraryStore(
     private val target = MutableStateFlow(Target(false, null))
     private val pages = ConcurrentHashMap<String, ServerLibraryPage>()
     private val lives = ConcurrentHashMap<String, List<ServerLibraryItem>>()
+    /** Access order: reading or writing a folder moves it to the newest end. Least recently used is dropped past the cap. */
+    private val browses = object : LinkedHashMap<String, LibraryBrowse>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LibraryBrowse>?) = size > LIBRARY_BROWSE_CACHE_CAP
+    }
+    private val browseLock = Any()
     private var job: Job? = null
     private var loadedAt = 0L
 
@@ -89,8 +162,27 @@ class GhostLibraryStore(
     /** The first page of [libraryId] (root, no search) last loaded from the current server. */
     fun cachedPage(libraryId: String): ServerLibraryPage? = target.value.server?.let { pages[keyOf(it, libraryId)] }
 
+    /**
+     * Every page already loaded for [libraryId] under [parentId] (null is the root), with the scroll position.
+     * Null when this server has not opened that folder yet.
+     */
+    fun cachedBrowse(libraryId: String, parentId: String?): LibraryBrowse? {
+        val server = target.value.server ?: return null
+        synchronized(browseLock) { return browses[browseKey(server, libraryId, parentId)] }
+    }
+
+    /**
+     * Remember [browse] for this server. Replaces any pages already kept for the same library and folder.
+     * An empty confirmed listing is kept too, so a folder that is now empty does not show the old rows.
+     */
+    fun storeBrowse(libraryId: String, parentId: String?, browse: LibraryBrowse) {
+        val server = target.value.server ?: return
+        synchronized(browseLock) { browses[browseKey(server, libraryId, parentId)] = browse }
+    }
+
     /** Items already loaded for [libraryId] on the current server, for a search that the server itself does not offer. */
-    fun browsedItems(libraryId: String): List<ServerLibraryItem> = cachedPage(libraryId)?.items.orEmpty()
+    fun browsedItems(libraryId: String): List<ServerLibraryItem> =
+        cachedBrowse(libraryId, null)?.items?.takeIf { it.isNotEmpty() } ?: cachedPage(libraryId)?.items.orEmpty()
 
     /** The live channels of [libraryId] last loaded from the current server. */
     fun cachedLive(libraryId: String): List<ServerLibraryItem>? = target.value.server?.let { lives[keyOf(it, libraryId)] }
@@ -115,6 +207,7 @@ class GhostLibraryStore(
             job = null
             pages.clear()
             lives.clear()
+            synchronized(browseLock) { browses.clear() }
             cache.value = null
             loadedAt = 0L
         }
@@ -194,6 +287,9 @@ class GhostLibraryStore(
         const val REFRESH_AFTER_MS = 30_000L
 
         fun keyOf(server: String, libraryId: String) = "$server|$libraryId"
+
+        fun browseKey(server: String, libraryId: String, parentId: String?) =
+            "$server|$libraryId|${parentId?.trim().orEmpty()}"
 
         fun homeFor(t: Target, c: Cache?): GhostLibraryHome {
             if (!t.visible) return GhostLibraryHome(emptyList(), librariesFallbackTile(false, emptyList()))

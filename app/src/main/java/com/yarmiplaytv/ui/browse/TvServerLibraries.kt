@@ -36,10 +36,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -74,6 +72,8 @@ import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
 import com.yarmiplaytv.libraries.libraryDetail
+import com.yarmiplaytv.libraries.LIBRARY_PREFETCH_LARGE
+import com.yarmiplaytv.libraries.libraryCountLabel
 import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.showAudioFolderActions
@@ -90,6 +90,9 @@ import com.yarmiplaytv.ui.components.SectionTitle
 import com.yarmiplaytv.ui.components.TvTextField
 import com.yarmiplaytv.ui.mobile.LibraryWait
 import com.yarmiplaytv.ui.mobile.rememberLibraryActionRunner
+import com.yarmiplaytv.ui.mobile.LibraryViewport
+import com.yarmiplaytv.ui.mobile.LoadLibraryPageNearEnd
+import com.yarmiplaytv.ui.mobile.TrackLibraryViewport
 import com.yarmiplaytv.ui.mobile.rememberServerLibraryBrowser
 import com.yarmiplaytv.ui.mobile.resolvedStyle
 import com.yarmiplaytv.ui.nav.Navigator
@@ -166,6 +169,9 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
     Column(Modifier.fillMaxSize().testTag("server_libraries")) {
         Column(Modifier.padding(start = GridPad, top = 28.dp, end = GridPad)) {
             Text(screen.libraryName, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            libraryCountLabel(state.total, state.items.size)?.let {
+                Text(it, color = AppColors.TextDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp).testTag("library_count"))
+            }
             screen.year?.let { Text(it.toString(), color = AppColors.TextDim, modifier = Modifier.padding(top = 4.dp)) }
             screen.overview?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = AppColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).width(1100.dp).testTag("library_series"))
@@ -202,6 +208,27 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                     Modifier.fillMaxWidth().padding(top = 12.dp).testTag("library_search"),
                     placeholder = librarySearchHint(screen.searchPlaceholder, "Type to search"),
                 )
+                if (screen.parentId != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("library_search_scope"),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ActionButton(
+                            "This folder",
+                            { state.setSearchInFolder(true) },
+                            Modifier.testTag("library_search_scope_folder"),
+                            primary = state.searchInFolder,
+                            singleLine = true,
+                        )
+                        ActionButton(
+                            "Whole library",
+                            { state.setSearchInFolder(false) },
+                            Modifier.testTag("library_search_scope_library"),
+                            primary = !state.searchInFolder,
+                            singleLine = true,
+                        )
+                    }
+                }
             }
         }
         if (watching.isNotEmpty()) {
@@ -225,6 +252,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                     categories,
                     style,
                     state.loadMore,
+                    state.viewport,
                     focusedKey,
                     { focusedKey = it },
                     refocusToken,
@@ -244,6 +272,7 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                 refocusToken = refocusToken,
                 onNearEnd = state.loadMore,
                 minCellWidth = libraryCellWidth(state.items.firstOrNull()?.let { libraryPoster(it, style) }),
+                viewport = state.viewport,
             )
         }
     }
@@ -306,6 +335,7 @@ private fun TvCategoryGrid(
     rows: List<ChannelCategoryRow>,
     style: ServerLibraryStyle,
     onNearEnd: () -> Unit,
+    viewport: LibraryViewport,
     restoreKey: String?,
     onFocusedKeyChange: (String) -> Unit,
     refocusToken: Int,
@@ -315,10 +345,14 @@ private fun TvCategoryGrid(
     val sections = rows.map { it.items.size }
     val keys = posters.map { it.key }
     val cellWidth = libraryCellWidth(rows.firstOrNull()?.items?.firstOrNull()?.let { libraryPoster(it, style) })
-    val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp))
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex = viewport.initialIndex,
+        initialFirstVisibleItemScrollOffset = viewport.initialOffset,
+        cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp),
+    )
+    TrackLibraryViewport(viewport, gridState)
     val scope = rememberCoroutineScope()
     val focus = remember(keys) { CategoryGridFocus(posters.size) }
-    val nearEnd by rememberUpdatedState(onNearEnd)
     LaunchedEffect(keys, restoreKey, refocusToken) {
         if (posters.isEmpty()) return@LaunchedEffect
         val index = restoreFocusIndex(keys, restoreKey)
@@ -332,13 +366,13 @@ private fun TvCategoryGrid(
             delay(32)
         }
     }
-    LaunchedEffect(gridState, posters.size) {
-        snapshotFlow {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val total = gridState.layoutInfo.totalItemsCount
-            total > 0 && last >= total - 6
-        }.collect { if (it) nearEnd() }
-    }
+    LoadLibraryPageNearEnd(
+        distance = LIBRARY_PREFETCH_LARGE,
+        onNearEnd = onNearEnd,
+        lastVisibleIndex = { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+        itemCount = { gridState.layoutInfo.totalItemsCount },
+        canScrollForward = { gridState.canScrollForward },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(cellWidth),
         state = gridState,

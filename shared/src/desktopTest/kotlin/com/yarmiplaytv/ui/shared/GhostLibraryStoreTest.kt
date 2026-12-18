@@ -230,4 +230,109 @@ class GhostLibraryStoreTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `loaded pages stay by server library and folder and a refresh keeps the tail`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val room = MutableStateFlow(connected)
+            val session = MutableStateFlow<YarmiplaySession?>(session("http://a"))
+            val api = Api()
+            val store = GhostLibraryStore(scope, room, session, api)
+            withTimeout(5_000) { store.home.first { it.posters.isNotEmpty() } }
+
+            val folder = (1..120).map { item("row-$it", null) }
+            val saved = LibraryBrowse(
+                items = folder,
+                nextCursor = "page-4",
+                total = 773,
+                scroll = LibraryScroll(index = 90, offset = 12, anchorId = "row-91"),
+            )
+            store.storeBrowse("files", "season", saved)
+            store.storeBrowse("files", null, saved.copy(items = folder.take(10), nextCursor = "root-2", scroll = LibraryScroll(4, 0, "row-5")))
+            val other = saved.copy(items = folder.take(3), nextCursor = null, total = 3)
+            store.storeBrowse("files", "other", other)
+
+            assertEquals(120, store.cachedBrowse("files", "season")?.items?.size)
+            assertEquals("page-4", store.cachedBrowse("files", "season")?.nextCursor)
+            assertEquals(773, store.cachedBrowse("files", "season")?.total)
+            assertEquals(90, store.cachedBrowse("files", "season")?.scroll?.index)
+            assertEquals(10, store.cachedBrowse("files", null)?.items?.size)
+            assertEquals(3, store.cachedBrowse("files", "other")?.items?.size)
+            assertEquals(10, store.browsedItems("files").size)
+
+            val fresh = ServerLibraryPage(folder.take(48), "page-2", 773)
+            val merged = mergeLibraryBrowse(store.cachedBrowse("files", "season")!!, fresh)
+            assertEquals(folder, merged.items)
+            assertEquals("page-4", merged.nextCursor)
+            assertEquals(90, merged.scroll.index)
+            assertEquals(12, merged.scroll.offset)
+            store.storeBrowse("files", "season", merged)
+
+            reload(store, api)
+            assertEquals("a home refresh does not drop pages already loaded", 120, store.cachedBrowse("files", "season")?.items?.size)
+            assertEquals(90, store.cachedBrowse("files", "season")?.scroll?.index)
+            assertEquals(1, store.cachedPage("files")?.items?.size)
+
+            val moved = mergeLibraryBrowse(
+                merged,
+                ServerLibraryPage(listOf(item("new", null)) + folder.drop(80).take(20) + folder.take(27), "page-2", 800),
+            )
+            assertEquals(48, moved.items.size)
+            assertEquals("row-91", moved.items[moved.scroll.index].id)
+            assertEquals(0, moved.scroll.offset)
+            assertEquals(800, moved.total)
+
+            session.value = session("http://b")
+            withTimeout(5_000) {
+                while (store.cachedBrowse("files", "season") != null || store.cachedBrowse("files", null) != null) {
+                    kotlinx.coroutines.delay(10)
+                }
+            }
+            assertNull(store.cachedBrowse("files", "season"))
+            assertNull(store.cachedBrowse("files", null))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `the oldest folder listing is dropped once the cap is full`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val room = MutableStateFlow(connected)
+            val session = MutableStateFlow<YarmiplaySession?>(session("http://a"))
+            val store = GhostLibraryStore(scope, room, session, Api())
+            withTimeout(5_000) { store.home.first { it.posters.isNotEmpty() } }
+            val page = LibraryBrowse(listOf(item("only", null)), null, 1)
+            repeat(LIBRARY_BROWSE_CACHE_CAP) { index ->
+                store.storeBrowse("files", "folder-$index", page.copy(items = listOf(item("row-$index", null))))
+            }
+            store.storeBrowse("files", "folder-extra", page)
+            assertNull(store.cachedBrowse("files", "folder-0"))
+            assertEquals("only", store.cachedBrowse("files", "folder-extra")?.items?.single()?.id)
+            assertEquals("row-1", store.cachedBrowse("files", "folder-1")?.items?.single()?.id)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a search result does not replace the folder already loaded`() {
+        val folder = (1..80).map { item("row-$it", null) }
+        val cached = LibraryBrowse(folder, "more", 200, LibraryScroll(40, 8, "row-41"))
+        val searchHits = LibraryBrowse(listOf(item("hit", null)), null, 1, LibraryScroll())
+        val base = libraryBrowseBase(cached, searchHits)
+        assertEquals(folder, base.items)
+        assertEquals(40, base.scroll.index)
+
+        val longer = cached.copy(items = folder + item("row-81", null), nextCursor = "more-2", scroll = LibraryScroll(70, 0, "row-71"))
+        assertEquals(81, libraryBrowseBase(cached, longer).items.size)
+        assertEquals(70, libraryBrowseBase(cached, longer).scroll.index)
+
+        val head = libraryBrowseBase(cached, LibraryBrowse(folder.take(48), "page-2", 200, LibraryScroll(10, 4, "row-11")))
+        assertEquals(80, head.items.size)
+        assertEquals(10, head.scroll.index)
+        assertEquals(4, head.scroll.offset)
+    }
 }

@@ -38,9 +38,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -67,9 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,7 +93,9 @@ import com.yarmiplaytv.libraries.ServerLibraryStyle
 import com.yarmiplaytv.libraries.ChannelCategoryRow
 import com.yarmiplaytv.libraries.categoryRowTag
 import com.yarmiplaytv.libraries.channelCategoryRows
+import com.yarmiplaytv.libraries.libraryCountLabel
 import com.yarmiplaytv.libraries.libraryDetail
+import com.yarmiplaytv.libraries.libraryPrefetchDistance
 import com.yarmiplaytv.libraries.librarySearchHint
 import com.yarmiplaytv.libraries.libraryMenuActions
 import com.yarmiplaytv.libraries.showAudioFolderActions
@@ -221,7 +219,22 @@ fun ServerLibrariesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("library_search"),
             )
         }
+        if (searchable && screen.parentId != null) {
+            LibrarySearchScope(
+                state.searchInFolder,
+                state.setSearchInFolder,
+                Modifier.padding(horizontal = if (desktop) DesktopSide else 16.dp, vertical = 2.dp),
+            )
+        }
         SeriesHeading(screen.year, screen.overview, desktop)
+        libraryCountLabel(state.total, state.items.size)?.let { label ->
+            Text(
+                label,
+                color = AppColors.TextDim,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = if (desktop) DesktopSide else 16.dp, vertical = 2.dp).testTag("library_count"),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 screen.libraryId == null && state.loading -> EmptyMessage("Loading…")
@@ -234,7 +247,7 @@ fun ServerLibrariesScreen(
                 screen.libraryId == null -> LibraryList(state.libraries) { library ->
                     openListedLibrary(container.ghostLibraries, nav, library)
                 }
-                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, if (desktop) DesktopSide else 16.dp) { selected = it }
+                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, kind, if (desktop) DesktopSide else 16.dp) { selected = it }
                 desktop -> DesktopPosterLibrary(state, screen, style, kind, nav) { selected = it }
                 else -> PosterLibrary(state, screen, style, kind, nav) { selected = it }
             }
@@ -244,6 +257,34 @@ fun ServerLibrariesScreen(
 
 /** Desktop side margin, lined up with the top bar title. */
 private val DesktopSide = 16.dp
+
+/** This folder or the whole library, beside the search field while a folder is open. */
+@Composable
+private fun LibrarySearchScope(inFolder: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.testTag("library_search_scope"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SearchScopeChoice("This folder", inFolder, "library_search_scope_folder") { onChange(true) }
+        SearchScopeChoice("Whole library", !inFolder, "library_search_scope_library") { onChange(false) }
+    }
+}
+
+@Composable
+private fun SearchScopeChoice(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    Text(
+        text,
+        color = if (selected) AppColors.Accent else AppColors.TextDim,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .testTag(tag),
+    )
+}
 
 /** Desktop library search. A short field in the top bar, the same 8 dp corners and 1 dp edge as the other controls. */
 @Composable
@@ -378,14 +419,14 @@ private fun DesktopPosterLibrary(
     val skeleton = state.loading && state.items.isEmpty()
     val aspect = posters.firstOrNull()?.aspect ?: if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f
     val min = libraryGridMin(aspect, kind)
-    val gridState = rememberLazyGridState()
-    val loadMore by rememberUpdatedState(state.loadMore)
-    LaunchedEffect(gridState, posters.size) {
-        snapshotFlow {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            posters.isNotEmpty() && last >= gridState.layoutInfo.totalItemsCount - 6
-        }.collect { if (it) loadMore() }
-    }
+    val gridState = rememberLibraryLazyGridState(state.viewport)
+    LoadLibraryPageNearEnd(
+        distance = libraryPrefetchDistance(kind),
+        onNearEnd = state.loadMore,
+        lastVisibleIndex = { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+        itemCount = { gridState.layoutInfo.totalItemsCount },
+        canScrollForward = { gridState.canScrollForward },
+    )
     val hand = Modifier.pointerHoverIcon(PointerIcon.Hand)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(min),
@@ -504,19 +545,19 @@ private fun CategorySections(
     rows: List<ChannelCategoryRow>,
     style: ServerLibraryStyle,
     kind: DeviceKind,
+    viewport: LibraryViewport,
     onNearEnd: () -> Unit,
     onClick: (String) -> Unit,
 ) {
     val min = libraryGridMin(1f, kind)
-    val gridState = rememberLazyGridState()
-    val loadMore by rememberUpdatedState(onNearEnd)
-    LaunchedEffect(gridState, rows.size) {
-        snapshotFlow {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val total = gridState.layoutInfo.totalItemsCount
-            total > 0 && last >= total - 6
-        }.collect { if (it) loadMore() }
-    }
+    val gridState = rememberLibraryLazyGridState(viewport)
+    LoadLibraryPageNearEnd(
+        distance = libraryPrefetchDistance(kind),
+        onNearEnd = onNearEnd,
+        lastVisibleIndex = { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+        itemCount = { gridState.layoutInfo.totalItemsCount },
+        canScrollForward = { gridState.canScrollForward },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(min),
         state = gridState,
@@ -582,13 +623,14 @@ private fun PosterLibrary(
                 state.loading && state.items.isEmpty() -> LibraryPosterSkeleton(kind, if (style == ServerLibraryStyle.CHANNELS) 1f else 2f / 3f, style == ServerLibraryStyle.CHANNELS)
                 state.error != null && state.items.isEmpty() -> LibraryError(state.error, state.retry)
                 state.items.isEmpty() -> EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results")
-                categories != null -> CategorySections(categories, style, kind, state.loadMore) { id ->
+                categories != null -> CategorySections(categories, style, kind, state.viewport, state.loadMore) { id ->
                     openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo)
                 }
                 else -> LibraryPosterGrid(
                     state.items.map { libraryPoster(it, style) },
                     kind,
                     state.loadMore,
+                    state.viewport,
                 ) { id -> openLibraryItem(state.items, id, screen, style, nav, state.openFolder, onVideo) }
             }
         }
@@ -649,7 +691,13 @@ private fun PosterStrip(
 }
 
 @Composable
-internal fun LibraryPosterGrid(posters: List<LibraryPoster>, kind: DeviceKind, onNearEnd: () -> Unit, onClick: (String) -> Unit) {
+internal fun LibraryPosterGrid(
+    posters: List<LibraryPoster>,
+    kind: DeviceKind,
+    onNearEnd: () -> Unit,
+    viewport: LibraryViewport? = null,
+    onClick: (String) -> Unit,
+) {
     val aspect = posters.firstOrNull()?.aspect ?: (2f / 3f)
     val min = when {
         aspect < 1f && kind.isLarge -> 150.dp
@@ -659,14 +707,14 @@ internal fun LibraryPosterGrid(posters: List<LibraryPoster>, kind: DeviceKind, o
         kind.isLarge -> 240.dp
         else -> 170.dp
     }
-    val gridState = rememberLazyGridState()
-    val loadMore by rememberUpdatedState(onNearEnd)
-    LaunchedEffect(gridState, posters.size) {
-        snapshotFlow {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            posters.isNotEmpty() && last >= posters.size - 6
-        }.collect { if (it) loadMore() }
-    }
+    val gridState = rememberLibraryLazyGridState(viewport)
+    LoadLibraryPageNearEnd(
+        distance = libraryPrefetchDistance(kind),
+        onNearEnd = onNearEnd,
+        lastVisibleIndex = { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+        itemCount = { gridState.layoutInfo.totalItemsCount.coerceAtLeast(posters.size) },
+        canScrollForward = { gridState.canScrollForward },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(min),
         state = gridState,
@@ -727,6 +775,7 @@ private fun TextItemList(
     state: ServerLibraryBrowserState,
     screen: Screen.ServerLibraries,
     nav: Navigator,
+    kind: DeviceKind,
     side: androidx.compose.ui.unit.Dp,
     onVideo: (ServerLibraryItem) -> Unit,
 ) {
@@ -735,7 +784,14 @@ private fun TextItemList(
         state.error != null && state.items.isEmpty() -> LibraryError(state.error, state.retry)
         state.items.isEmpty() -> EmptyMessage(if (state.query.isBlank()) "Nothing here" else "No results")
         else -> {
-            val listState = rememberLazyListState()
+            val listState = rememberLibraryLazyListState(state.viewport)
+            LoadLibraryPageNearEnd(
+                distance = libraryPrefetchDistance(kind),
+                onNearEnd = state.loadMore,
+                lastVisibleIndex = { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+                itemCount = { listState.layoutInfo.totalItemsCount.coerceAtLeast(state.items.size) },
+                canScrollForward = { listState.canScrollForward },
+            )
             LazyColumn(Modifier.fillMaxSize().testTag("library_items"), state = listState) {
                 items(state.items, key = { it.id }) { item ->
                     Row(

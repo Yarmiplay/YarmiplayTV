@@ -1,5 +1,6 @@
 package com.yarmiplaytv.libraries
 
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.Logger
 import com.yarmiplaytv.media.SharedHttp
 import com.yarmiplaytv.relay.SessionDns
@@ -214,7 +215,15 @@ data class ServerLibraryItem(
     val liveDeclared: Boolean = false,
 )
 
-data class ServerLibraryPage(val items: List<ServerLibraryItem>, val nextCursor: String?)
+/**
+ * One page from the server, or several pages the client has already followed.
+ * [total] is the server's count of the whole list when it sends one. Older servers omit it.
+ */
+data class ServerLibraryPage(
+    val items: List<ServerLibraryItem>,
+    val nextCursor: String?,
+    val total: Int? = null,
+)
 
 enum class ServerLibraryMode(val wire: String) {
     /** The server places the item on the room playlist itself. */
@@ -259,6 +268,14 @@ class ServerLibraryException(message: String, val httpCode: Int? = null) : Excep
 interface ServerLibraryApi {
     suspend fun libraries(): List<ServerLibrary>
     suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage
+
+    /**
+     * [limit] asks the server for a page of that size (`limit` on the query). A server that does not know the
+     * parameter keeps its own page size; the extra field is ignored.
+     */
+    suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?, limit: Int?): ServerLibraryPage =
+        items(libraryId, parentId, query, cursor)
+
     suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode): ServerLibraryAccepted
     suspend fun status(libraryId: String, ticket: String): ServerLibraryStatus
 
@@ -277,7 +294,19 @@ interface ServerLibraryApi {
      * without this route already did.
      */
     suspend fun search(libraryId: String, query: String): ServerLibraryPage =
-        items(libraryId, null, query, null)
+        search(libraryId, query, null, null, null)
+
+    /**
+     * [parentId] limits the search to that folder. A server that does not understand it searches the whole library.
+     * [cursor] asks for the next page of the same search. [limit] is the same optional page size as [items].
+     */
+    suspend fun search(
+        libraryId: String,
+        query: String,
+        parentId: String?,
+        cursor: String?,
+        limit: Int?,
+    ): ServerLibraryPage = items(libraryId, parentId, query, cursor, limit)
 }
 
 /**
@@ -318,7 +347,10 @@ class ServerLibraryClient(
         return parseLibraries(text, baseUrl)
     }
 
-    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage {
+    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage =
+        items(libraryId, parentId, query, cursor, null)
+
+    override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?, limit: Int?): ServerLibraryPage {
         val text = get(sessionUrl {
             addPathSegments("yarmiplay/libraries")
             addPathSegment(pathId(libraryId))
@@ -326,11 +358,18 @@ class ServerLibraryClient(
             queryValue(parentId)?.let { parent -> addQueryParameter("parent", parent) }
             queryValue(query)?.let { q -> addQueryParameter("q", q) }
             queryValue(cursor)?.let { c -> addQueryParameter("cursor", c) }
+            limitValue(limit)?.let { addQueryParameter("limit", it) }
         })
         return parseLibraryListing(text, currentSession().baseUrl)
     }
 
-    override suspend fun search(libraryId: String, query: String): ServerLibraryPage {
+    override suspend fun search(
+        libraryId: String,
+        query: String,
+        parentId: String?,
+        cursor: String?,
+        limit: Int?,
+    ): ServerLibraryPage {
         val q = queryValue(query) ?: return ServerLibraryPage(emptyList(), null)
         return try {
             val text = get(sessionUrl {
@@ -338,12 +377,16 @@ class ServerLibraryClient(
                 addPathSegment(pathId(libraryId))
                 addPathSegment("search")
                 addQueryParameter("q", q)
+                queryValue(parentId)?.let { parent -> addQueryParameter("parent", parent) }
+                queryValue(cursor)?.let { c -> addQueryParameter("cursor", c) }
+                limitValue(limit)?.let { addQueryParameter("limit", it) }
             })
             parseLibraryListing(text, currentSession().baseUrl)
         } catch (e: ServerLibraryException) {
             // A server older than the search route answers 404. It still searches through items?q=.
+            // Parent, cursor and limit go along, so a folder search stays in that folder when the items route understands them.
             // A library that is actually off 404s there too, and that error is shown.
-            if (e.httpCode == 404) items(libraryId, null, q, null) else throw e
+            if (e.httpCode == 404) items(libraryId, parentId, q, cursor, limit) else throw e
         }
     }
 
@@ -884,7 +927,7 @@ fun parseLibraryListing(text: String, baseUrl: String): ServerLibraryPage {
             val items = (root["items"] as? JsonArray).orEmpty().mapNotNull { element ->
                 (element as? JsonObject)?.let { parseLibraryItem(it, baseUrl) }
             }
-            ServerLibraryPage(items, root.text("next_cursor"))
+            ServerLibraryPage(items, root.text("next_cursor"), root.int("total")?.takeIf { it >= 0 })
         }
         else -> throw ServerLibraryException(SERVER_LIBRARY_ERROR)
     }
@@ -1020,9 +1063,11 @@ fun librarySearchHint(placeholder: String?, fallback: String): String =
 
 /**
  * One page of a library.
- * A typed search uses [ServerLibraryApi.search]. A blank query, and any later page, uses [ServerLibraryApi.items]:
- * a blank query is the server's own list (not an empty search), and the search route has no page cursor.
- * A library that is not searchable ignores [query] and keeps listing [parentId].
+ * A typed search uses [ServerLibraryApi.search], including the next page ([cursor]). Inside a folder the search
+ * keeps [parentId] so it stays in that folder, unless [searchInFolder] is false, which searches the whole library.
+ * A server that ignores `parent` on search still returns a result. A blank query is the server's own list, not an
+ * empty search. A library that is not searchable ignores [query] and keeps listing [parentId].
+ * [limit] is optional. A server that does not know it uses its own page size.
  */
 suspend fun ServerLibraryApi.libraryPage(
     libraryId: String,
@@ -1030,14 +1075,49 @@ suspend fun ServerLibraryApi.libraryPage(
     query: String,
     searchable: Boolean,
     cursor: String?,
+    limit: Int? = null,
+    searchInFolder: Boolean = parentId != null,
 ): ServerLibraryPage {
     val typed = query.trim().takeIf { searchable && it.isNotEmpty() }
-    return if (typed != null && cursor == null) {
-        search(libraryId, typed)
+    val parent = if (typed == null || searchInFolder) parentId else null
+    return if (typed != null) {
+        search(libraryId, typed, parent, cursor, limit)
     } else {
-        items(libraryId, if (typed == null) parentId else null, typed, cursor)
+        items(libraryId, parent, null, cursor, limit)
     }
 }
+
+/** Phone pages stay a bit shorter. Desktop, tablet and TV ask for a larger page; the server may still send less. */
+const val LIBRARY_PAGE_LIMIT_PHONE = 60
+const val LIBRARY_PAGE_LIMIT_LARGE = 100
+
+/** How close to the last loaded row the next page is requested. A short page that already fits still requests more. */
+const val LIBRARY_PREFETCH_PHONE = 18
+const val LIBRARY_PREFETCH_LARGE = 24
+
+fun libraryPageLimit(kind: DeviceKind): Int =
+    if (kind == DeviceKind.PHONE) LIBRARY_PAGE_LIMIT_PHONE else LIBRARY_PAGE_LIMIT_LARGE
+
+fun libraryPrefetchDistance(kind: DeviceKind): Int =
+    if (kind == DeviceKind.PHONE) LIBRARY_PREFETCH_PHONE else LIBRARY_PREFETCH_LARGE
+
+/**
+ * True when another page should be requested: the last visible row is within [distance] of the end, or every
+ * loaded row already fits, so a short first page on a large screen still continues.
+ */
+fun shouldPrefetchNextPage(lastVisibleIndex: Int, itemCount: Int, canScrollForward: Boolean, distance: Int): Boolean {
+    if (itemCount <= 0 || lastVisibleIndex < 0) return false
+    if (lastVisibleIndex >= itemCount - distance.coerceAtLeast(1)) return true
+    return !canScrollForward
+}
+
+/** A quiet count for a folder header. Null when the server did not send a total. */
+fun libraryCountLabel(total: Int?, shown: Int): String? {
+    val count = total?.takeIf { it > 0 } ?: return null
+    return if (shown in 1 until count) "$shown of $count" else "$count items"
+}
+
+private fun limitValue(limit: Int?): String? = limit?.takeIf { it > 0 }?.toString()
 
 private fun queryValue(value: String?): String? {
     val v = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null

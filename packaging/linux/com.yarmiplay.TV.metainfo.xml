@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.12" date="2026-12-18">
+      <description>
+        <p>Large server libraries keep the pages already loaded, so going back returns to the same place. Folders ask for more items before the end of the list, and a search inside a folder can stay in that folder or cover the whole library. A server that does not send a page size or a folder search works as before.</p>
+      </description>
+    </release>
     <release version="3.7.11" date="2026-12-18">
       <description>
         <p>Syncplay stays connected while a file is opening, buffering, or seeking. Room messages go out ahead of voice, so voice cannot hold up the connection. At home the app reaches the server on the local network, including this computer, before the public address. On a computer, server libraries scroll up and down with the rest of the page.</p>

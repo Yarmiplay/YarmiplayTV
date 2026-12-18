@@ -1,14 +1,21 @@
 package com.yarmiplaytv.ui.mobile
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.yarmiplaytv.AppContainer
 import com.yarmiplaytv.libraries.LibraryActionResult
 import com.yarmiplaytv.libraries.collectAudioTracks
@@ -33,7 +40,13 @@ import com.yarmiplaytv.libraries.continueWatchingPlan
 import com.yarmiplaytv.libraries.ContinueWatchingSource
 import com.yarmiplaytv.libraries.inferLibraryStyle
 import com.yarmiplaytv.libraries.libraryPage
+import com.yarmiplaytv.libraries.libraryPageLimit
+import com.yarmiplaytv.libraries.shouldPrefetchNextPage
 import com.yarmiplaytv.ui.nav.Screen
+import com.yarmiplaytv.ui.shared.LibraryBrowse
+import com.yarmiplaytv.ui.shared.LibraryScroll
+import com.yarmiplaytv.ui.shared.libraryBrowseBase
+import com.yarmiplaytv.ui.shared.mergeLibraryBrowse
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -64,12 +77,48 @@ class ServerLibraryBrowserState(
     val actions: ServerLibraryActions,
     /** Continue watching at the library root. Empty when this page is not that root. */
     val watching: List<ServerLibraryItem>,
+    /** The server's count of this list, when it sent one. */
+    val total: Int?,
+    /**
+     * True while a search inside a folder should stay in that folder. False searches the whole library.
+     * Hidden, and ignored, when this screen is not inside a folder.
+     */
+    val searchInFolder: Boolean,
+    val setSearchInFolder: (Boolean) -> Unit,
+    /** Scroll memory for the grids on this screen. Null is not used; every browser has one. */
+    val viewport: LibraryViewport,
     /**
      * Open a folder: [push] shows its page, or, for a channel holding a single video, [onVideo] goes straight to that
      * video's actions instead of a page with one card on it.
      */
     val openFolder: (folder: ServerLibraryItem, push: () -> Unit, onVideo: (ServerLibraryItem) -> Unit) -> Unit,
 )
+
+/**
+ * Where a library grid should open, and where to put it again after a refresh moves the same row.
+ * [resetKey] changes when a typed search should go back to the top. [searching] is that search.
+ */
+class LibraryViewport(
+    val initialIndex: Int,
+    val initialOffset: Int,
+    val revision: Int,
+    val targetIndex: Int,
+    val targetOffset: Int,
+    val resetKey: Any,
+    val searching: Boolean,
+    val note: (index: Int, offset: Int, anchorId: String?) -> Unit,
+    val place: () -> LibraryScroll,
+)
+
+/** Pages and scroll for one folder, held beside Compose state so leaving the screen can still save them. */
+private class BrowseMemory(initial: LibraryScroll) {
+    var scroll: LibraryScroll = initial
+    val initialIndex: Int = initial.index
+    val initialOffset: Int = initial.offset
+    var armed: Boolean = false
+    var query: String = ""
+    var page: ServerLibraryPage = ServerLibraryPage(emptyList(), null)
+}
 
 /** The one video a folder holds, or null when it holds anything else (several items, a folder, more pages). */
 fun onlyVideo(page: ServerLibraryPage): ServerLibraryItem? =
@@ -121,14 +170,28 @@ fun rememberServerLibraryBrowser(
     val client = remember(container, api) { api ?: ServerLibraryClient({ container.sync.session.value }) }
     val actions = remember(client) { ServerLibraryActions(client) }
     val scope = rememberCoroutineScope()
-    // The app keeps each poster library's first page: a library opened again (or from home) shows it at once while
-    // this screen refreshes it. A screen given its own api (tests) starts empty.
+    // The app keeps each poster library's first page, and every page of a folder the user has already opened, so
+    // coming back shows them at once while this screen refreshes. A screen given its own api (tests) starts empty.
     val kept = container.ghostLibraries.takeIf { api == null }
     val rootId = screen.libraryId?.takeIf { screen.parentId == null }
+    val pageLimit = remember(container.deviceKind) { libraryPageLimit(container.deviceKind) }
     var libraries by remember { mutableStateOf<List<ServerLibrary>>(emptyList()) }
-    var page by remember {
-        mutableStateOf(rootId?.let { kept?.cachedPage(it) } ?: ServerLibraryPage(emptyList(), null))
+    var query by rememberSaveable { mutableStateOf("") }
+    // Inside a folder, search starts on that folder. The whole library is the other choice.
+    var searchInFolder by rememberSaveable { mutableStateOf(true) }
+    val memory = remember {
+        val id = screen.libraryId
+        val restored = if (id != null) kept?.cachedBrowse(id, screen.parentId) else null
+        val visible = if (query.isBlank()) restored else null
+        BrowseMemory(restored?.scroll ?: LibraryScroll()).also { slot ->
+            slot.page = visible?.toPage()
+                ?: if (query.isBlank()) rootId?.let { kept?.cachedPage(it) } ?: ServerLibraryPage(emptyList(), null)
+                else ServerLibraryPage(emptyList(), null)
+        }
     }
+    var page by remember { mutableStateOf(memory.page) }
+    var scrollTarget by remember { mutableStateOf(memory.scroll) }
+    var scrollRevision by remember { mutableIntStateOf(0) }
     val style = screen.resolvedStyle(page.items)
     var live by remember {
         mutableStateOf(rootId?.takeIf { screen.resolvedStyle(page.items) == ServerLibraryStyle.CHANNELS }?.let { kept?.cachedLive(it) }.orEmpty())
@@ -140,9 +203,10 @@ fun rememberServerLibraryBrowser(
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshError by remember { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
     var moreTick by remember { mutableIntStateOf(0) }
+    memory.query = query
+    memory.page = page
     val tickets = remember { intArrayOf(0) }
     val folderTickets = remember { intArrayOf(0) }
     // Channels known to hold more than one video open their page at once. A single video is asked again each time:
@@ -156,9 +220,30 @@ fun rememberServerLibraryBrowser(
         refreshError = null
     }
 
-    LaunchedEffect(screen.libraryId, screen.parentId, query, reload) {
+    fun publish(next: ServerLibraryPage, scroll: LibraryScroll, move: Boolean) {
+        page = next
+        memory.page = next
+        memory.scroll = scroll
+        if (move) {
+            scrollTarget = scroll
+            scrollRevision++
+        }
+        val id = screen.libraryId ?: return
+        if (query.isNotBlank()) return
+        kept?.storeBrowse(id, screen.parentId, LibraryBrowse(next.items, next.nextCursor, next.total, scroll))
+    }
+
+    LaunchedEffect(screen.libraryId, screen.parentId, query, searchInFolder, reload) {
         if (query.isNotBlank()) delay(400)
         val ticket = ++tickets[0]
+        if (query.isBlank()) {
+            val cached = screen.libraryId?.let { kept?.cachedBrowse(it, screen.parentId) }
+            val base = libraryBrowseBase(cached, LibraryBrowse(page.items, page.nextCursor, page.total, memory.scroll))
+            if (base.items != page.items || base.nextCursor != page.nextCursor || base.total != page.total) {
+                publish(base.toPage(), base.scroll, base.scroll != memory.scroll || base.items != page.items)
+            }
+        }
+        val before = LibraryBrowse(page.items, page.nextCursor, page.total, memory.scroll)
         val hadRows = page.items.isNotEmpty() || libraries.isNotEmpty()
         if (hadRows) refreshing = true else loading = true
         error = null
@@ -167,7 +252,7 @@ fun rememberServerLibraryBrowser(
             if (id == null) {
                 client.libraries() to null
             } else {
-                null to client.libraryPage(id, screen.parentId, query, screen.searchable, null)
+                null to client.libraryPage(id, screen.parentId, query, screen.searchable, null, pageLimit, searchInFolder)
             }
         }
         if (ticket != tickets[0]) return@LaunchedEffect
@@ -176,15 +261,25 @@ fun rememberServerLibraryBrowser(
         result.onSuccess { (libs, next) ->
             if (libs != null) libraries = libs
             if (next != null) {
-                page = next
                 val id = screen.libraryId
-                if (id != null && screen.parentId == null && query.isBlank()) kept?.storePage(id, next)
+                if (query.isBlank()) {
+                    val merged = mergeLibraryBrowse(before, next)
+                    publish(merged.toPage(), merged.scroll, merged.scroll != before.scroll)
+                    if (id != null && screen.parentId == null) kept?.storePage(id, next)
+                } else {
+                    page = next
+                    memory.page = next
+                }
             }
         }.onFailure { failure ->
             val message = (failure as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR
             val missing = (failure as? ServerLibraryException)?.httpCode == 404
             if (missing || (page.items.isEmpty() && libraries.isEmpty())) {
-                if (missing) page = ServerLibraryPage(emptyList(), null)
+                if (missing) {
+                    page = ServerLibraryPage(emptyList(), null)
+                    memory.page = page
+                    if (query.isBlank()) screen.libraryId?.let { kept?.storeBrowse(it, screen.parentId, LibraryBrowse(emptyList(), null, 0, memory.scroll)) }
+                }
                 error = message
             } else {
                 refreshError = message
@@ -245,10 +340,17 @@ fun rememberServerLibraryBrowser(
         }
         val ticket = tickets[0]
         try {
-            val result = catchingLoad { client.libraryPage(id, screen.parentId, query, screen.searchable, cursor) }
+            val result = catchingLoad {
+                client.libraryPage(id, screen.parentId, query, screen.searchable, cursor, pageLimit, searchInFolder)
+            }
             if (ticket != tickets[0]) return@LaunchedEffect
-            result.onSuccess { next -> page = ServerLibraryPage(page.items + next.items, next.nextCursor) }
-                .onFailure { refreshError = (it as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR }
+            result.onSuccess { next ->
+                val combined = ServerLibraryPage(page.items + next.items, next.nextCursor, next.total ?: page.total)
+                if (query.isBlank()) publish(combined, memory.scroll, false) else {
+                    page = combined
+                    memory.page = combined
+                }
+            }.onFailure { refreshError = (it as? ServerLibraryException)?.message ?: SERVER_LIBRARY_ERROR }
         } finally {
             if (ticket == tickets[0]) loadingMore = false
         }
@@ -260,6 +362,41 @@ fun rememberServerLibraryBrowser(
             moreTick++
         }
     }
+    val noteScroll: (Int, Int, String?) -> Unit = note@{ index, offset, anchor ->
+        val id = screen.libraryId ?: return@note
+        if (query.isNotBlank()) return@note
+        if (!memory.armed) {
+            memory.armed = true
+            // The grid reports the top once before a restored index is applied. Keep the saved place.
+            if (index == 0 && offset == 0 && memory.scroll.index > 0) return@note
+        }
+        val next = LibraryScroll(index, offset, anchor)
+        if (next == memory.scroll) return@note
+        memory.scroll = next
+        val current = page
+        if (current.items.isEmpty() && current.nextCursor == null) return@note
+        kept?.storeBrowse(id, screen.parentId, LibraryBrowse(current.items, current.nextCursor, current.total, next))
+    }
+    DisposableEffect(screen.libraryId, screen.parentId) {
+        onDispose {
+            val id = screen.libraryId ?: return@onDispose
+            if (memory.query.isNotBlank()) return@onDispose
+            val current = memory.page
+            if (current.items.isEmpty() && current.nextCursor == null) return@onDispose
+            kept?.storeBrowse(id, screen.parentId, LibraryBrowse(current.items, current.nextCursor, current.total, memory.scroll))
+        }
+    }
+    val viewport = LibraryViewport(
+        initialIndex = memory.initialIndex,
+        initialOffset = memory.initialOffset,
+        revision = scrollRevision,
+        targetIndex = scrollTarget.index,
+        targetOffset = scrollTarget.offset,
+        resetKey = query to searchInFolder,
+        searching = query.isNotBlank(),
+        note = noteScroll,
+        place = { memory.scroll },
+    )
     val openFolder: (ServerLibraryItem, () -> Unit, (ServerLibraryItem) -> Unit) -> Unit = open@{ folder, push, onVideo ->
         val id = screen.libraryId
         if (id == null || style != ServerLibraryStyle.CHANNELS) return@open push()
@@ -292,8 +429,107 @@ fun rememberServerLibraryBrowser(
         retry = { reload++ },
         actions = actions,
         watching = watching,
+        total = page.total,
+        searchInFolder = searchInFolder,
+        setSearchInFolder = { searchInFolder = it },
+        viewport = viewport,
         openFolder = openFolder,
     )
+}
+
+@Composable
+fun rememberLibraryLazyGridState(viewport: LibraryViewport?): LazyGridState {
+    val gridState = rememberLazyGridState(viewport?.initialIndex ?: 0, viewport?.initialOffset ?: 0)
+    TrackLibraryViewport(viewport, gridState)
+    return gridState
+}
+
+/** Keeps [gridState] in step with [viewport]. A grid that sets its own cache window calls this itself. */
+@Composable
+fun TrackLibraryViewport(viewport: LibraryViewport?, gridState: LazyGridState) {
+    BindLibraryViewport(
+        viewport,
+        index = { gridState.firstVisibleItemIndex },
+        offset = { gridState.firstVisibleItemScrollOffset },
+        anchor = {
+            val at = gridState.firstVisibleItemIndex
+            gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.key as? String
+        },
+        scrollTo = { index, offset -> gridState.scrollToItem(index, offset) },
+    )
+}
+
+@Composable
+fun rememberLibraryLazyListState(viewport: LibraryViewport?): LazyListState {
+    val listState = rememberLazyListState(viewport?.initialIndex ?: 0, viewport?.initialOffset ?: 0)
+    BindLibraryViewport(
+        viewport,
+        index = { listState.firstVisibleItemIndex },
+        offset = { listState.firstVisibleItemScrollOffset },
+        anchor = {
+            val at = listState.firstVisibleItemIndex
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.key as? String
+        },
+        scrollTo = { index, offset -> listState.scrollToItem(index, offset) },
+    )
+    return listState
+}
+
+@Composable
+private fun BindLibraryViewport(
+    viewport: LibraryViewport?,
+    index: () -> Int,
+    offset: () -> Int,
+    anchor: () -> String?,
+    scrollTo: suspend (Int, Int) -> Unit,
+) {
+    val note by rememberUpdatedState(viewport?.note)
+    val readIndex by rememberUpdatedState(index)
+    val readOffset by rememberUpdatedState(offset)
+    val readAnchor by rememberUpdatedState(anchor)
+    LaunchedEffect(viewport != null) {
+        val report = note ?: return@LaunchedEffect
+        snapshotFlow { Triple(readIndex(), readOffset(), readAnchor()) }
+            .collect { (at, pixels, id) -> report(at, pixels, id) }
+    }
+    val revision = viewport?.revision ?: 0
+    val targetIndex = viewport?.targetIndex ?: 0
+    val targetOffset = viewport?.targetOffset ?: 0
+    LaunchedEffect(revision) {
+        if (viewport == null || revision == 0) return@LaunchedEffect
+        scrollTo(targetIndex, targetOffset)
+    }
+    val resetKey = viewport?.resetKey
+    val searching = viewport?.searching == true
+    var seen by remember { mutableStateOf(false) }
+    LaunchedEffect(resetKey) {
+        if (viewport == null) return@LaunchedEffect
+        if (!seen) {
+            seen = true
+            return@LaunchedEffect
+        }
+        // A typed search starts at the top. Clearing it is handled by the restored pages, which scroll themselves.
+        if (searching) scrollTo(0, 0)
+    }
+}
+
+/** Asks for the next page once the last visible row is close to the end, or the loaded rows already fit. */
+@Composable
+fun LoadLibraryPageNearEnd(
+    distance: Int,
+    onNearEnd: () -> Unit,
+    lastVisibleIndex: () -> Int,
+    itemCount: () -> Int,
+    canScrollForward: () -> Boolean,
+) {
+    val load by rememberUpdatedState(onNearEnd)
+    val last by rememberUpdatedState(lastVisibleIndex)
+    val count by rememberUpdatedState(itemCount)
+    val more by rememberUpdatedState(canScrollForward)
+    LaunchedEffect(distance) {
+        snapshotFlow { shouldPrefetchNextPage(last(), count(), more(), distance) }
+            .collect { if (it) load() }
+    }
 }
 
 class LibraryActionRunner(

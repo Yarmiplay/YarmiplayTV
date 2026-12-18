@@ -226,7 +226,7 @@ class LibraryPostersUiTest {
             override suspend fun libraries() = emptyList<ServerLibrary>()
             override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?) =
                 ServerLibraryPage(listOf(song), null)
-            override suspend fun search(libraryId: String, query: String) = when (query) {
+            override suspend fun search(libraryId: String, query: String, parentId: String?, cursor: String?, limit: Int?) = when (query) {
                 "zzz" -> ServerLibraryPage(emptyList(), null)
                 "off" -> throw ServerLibraryException(SERVER_LIBRARY_NOT_FOUND, 404)
                 else -> ServerLibraryPage(listOf(song.copy(id = "found", title = "Found")), null)

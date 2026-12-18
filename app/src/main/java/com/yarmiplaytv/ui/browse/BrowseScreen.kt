@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.yarmiplaytv.libraries.LIBRARY_PREFETCH_LARGE
+import com.yarmiplaytv.ui.mobile.LibraryViewport
+import com.yarmiplaytv.ui.mobile.LoadLibraryPageNearEnd
+import com.yarmiplaytv.ui.mobile.TrackLibraryViewport
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,8 +41,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -163,13 +165,20 @@ internal fun ItemGrid(
     onNearEnd: (() -> Unit)? = null,
     /** The least width of a card; null is the media library's (by the posters' shape). */
     minCellWidth: Dp? = null,
+    /** Pages and scroll kept for a server library. Other grids leave this unset. */
+    viewport: LibraryViewport? = null,
+    prefetchDistance: Int = LIBRARY_PREFETCH_LARGE,
 ) {
     val aspect = posters.firstOrNull()?.aspectRatio ?: (2f / 3f)
     val itemKeys = remember(posters) { posters.map { it.key } }
-    val nearEnd by rememberUpdatedState(onNearEnd)
     // Keep the next and previous row composed. A row that is not on screen yet is brought in
     // one cell at a time, and that cell is column 0, so Down would land there.
-    val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp))
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex = viewport?.initialIndex ?: 0,
+        initialFirstVisibleItemScrollOffset = viewport?.initialOffset ?: 0,
+        cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 400.dp),
+    )
+    TrackLibraryViewport(viewport, gridState)
     val scope = rememberCoroutineScope()
     val focus = remember(itemKeys) { ShowGridFocus(posters.size) }
     // After Back (or closing the play sheet), put focus on the poster that was opened — not an empty
@@ -254,12 +263,13 @@ internal fun ItemGrid(
         }
     }
     if (onNearEnd != null) {
-        LaunchedEffect(gridState, posters.size) {
-            snapshotFlow {
-                val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                posters.isNotEmpty() && last >= posters.size - 6
-            }.collect { if (it) nearEnd?.invoke() }
-        }
+        LoadLibraryPageNearEnd(
+            distance = prefetchDistance,
+            onNearEnd = onNearEnd,
+            lastVisibleIndex = { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 },
+            itemCount = { gridState.layoutInfo.totalItemsCount.coerceAtLeast(posters.size) },
+            canScrollForward = { gridState.canScrollForward },
+        )
     }
 }
 
