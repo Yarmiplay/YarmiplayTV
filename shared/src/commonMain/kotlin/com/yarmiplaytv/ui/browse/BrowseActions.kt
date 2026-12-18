@@ -5,11 +5,22 @@ import com.yarmiplaytv.media.CompositeMediaSource
 import com.yarmiplaytv.media.MediaItem
 import com.yarmiplaytv.media.MediaItemType
 import com.yarmiplaytv.media.MediaSource
+import com.yarmiplaytv.sync.skipsItemChoices
+import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 
 fun openItem(container: AppContainer, nav: Navigator, item: MediaItem) {
-    if (item.isPlayable) nav.actionItem = item else nav.push(Screen.Browse(item))
+    if (!item.isPlayable) {
+        nav.push(Screen.Browse(item))
+        return
+    }
+    val inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED
+    if (skipsItemChoices(inRoom, container.settings.value.instantAddToPlaylist)) {
+        container.playlist.addToRoomPlaylist(item)
+    } else {
+        nav.actionItem = item
+    }
 }
 
 fun aspectFor(items: List<MediaItem>): Float {

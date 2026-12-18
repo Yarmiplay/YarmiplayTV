@@ -263,6 +263,17 @@ data class AppSettings(
     val onlySwitchToTrustedDomains: Boolean = true,
     /** Remember each room's playlist and put it back when rejoining the room finds it empty. */
     val autosavePlaylists: Boolean = true,
+    /**
+     * In a room, choosing a playable item adds it to the shared playlist instead of opening the choices.
+     * Folders still open. Outside a room the choices stay. See [com.yarmiplaytv.sync.skipsItemChoices].
+     */
+    val instantAddToPlaylist: Boolean = false,
+    /**
+     * After one item is added to the room playlist, start it. Independent of [instantAddToPlaylist]:
+     * on its own, Add in the choices dialog plays the new entry. Bulk adds are unchanged.
+     * See [com.yarmiplaytv.sync.singlePlaylistAdd].
+     */
+    val instantPlayAfterAdd: Boolean = false,
     /** Look for a newer version on the download page when the app starts (not in Play builds). */
     val checkForUpdates: Boolean = true,
     /** Automatic updates, on the installed Windows app: install a new version before the window opens. */
@@ -520,6 +531,8 @@ class SettingsStore(
         val trustedDomains = stringPreferencesKey("trusted_domains")
         val onlyTrusted = booleanPreferencesKey("only_trusted_domains")
         val autosavePlaylists = booleanPreferencesKey("autosave_playlists")
+        val instantAddToPlaylist = booleanPreferencesKey("instant_add_to_playlist")
+        val instantPlayAfterAdd = booleanPreferencesKey("instant_play_after_add")
         val checkForUpdates = booleanPreferencesKey("update_check")
         val installUpdatesOnLaunch = booleanPreferencesKey("update_install_on_launch")
         val dismissedUpdate = stringPreferencesKey("update_dismissed")
@@ -726,6 +739,8 @@ class SettingsStore(
             trustedDomains = p[Keys.trustedDomains]?.split('\n')?.filter { it.isNotBlank() } ?: defaults.trustedDomains,
             onlySwitchToTrustedDomains = p[Keys.onlyTrusted] ?: true,
             autosavePlaylists = p[Keys.autosavePlaylists] ?: true,
+            instantAddToPlaylist = p[Keys.instantAddToPlaylist] ?: false,
+            instantPlayAfterAdd = p[Keys.instantPlayAfterAdd] ?: false,
             checkForUpdates = p[Keys.checkForUpdates] ?: true,
             installUpdatesOnLaunch = p[Keys.installUpdatesOnLaunch] ?: false,
             dismissedUpdate = p[Keys.dismissedUpdate] ?: "",
@@ -1032,6 +1047,10 @@ class SettingsStore(
     }
 
     suspend fun saveAutosavePlaylists(on: Boolean) = dataStore.edit { it[Keys.autosavePlaylists] = on }
+
+    suspend fun saveInstantAddToPlaylist(on: Boolean) = dataStore.edit { it[Keys.instantAddToPlaylist] = on }
+
+    suspend fun saveInstantPlayAfterAdd(on: Boolean) = dataStore.edit { it[Keys.instantPlayAfterAdd] = on }
 
     val savedPlaylists: Flow<List<SavedPlaylist>> = dataStore.data.map { p ->
         val raw = p[Keys.savedPlaylists] ?: return@map emptyList()

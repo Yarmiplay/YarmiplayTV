@@ -132,6 +132,15 @@ fun ServerLibrariesScreen(
     val room by container.sync.roomView.collectAsStateWithLifecycle()
     val inRoom = room.status == ConnectionStatus.CONNECTED
     var selected by remember { mutableStateOf<ServerLibraryItem?>(null) }
+    val onVideo: (ServerLibraryItem) -> Unit = { item ->
+        chooseServerLibraryVideo(
+            inRoom = container.sync.room.value.status == ConnectionStatus.CONNECTED,
+            instantAdd = container.settings.value.instantAddToPlaylist,
+            libraryId = screen.libraryId,
+            add = { screen.libraryId?.let { runner.add(it, item) } },
+            openChoices = { selected = item },
+        )
+    }
     LaunchedEffect(runner.playedToken) { if (runner.playedToken > 0) selected = null }
     LaunchedEffect(screen.libraryId, style, state.items) {
         val libraryId = screen.libraryId ?: return@LaunchedEffect
@@ -234,9 +243,9 @@ fun ServerLibrariesScreen(
                 screen.libraryId == null -> LibraryList(state.libraries) { library ->
                     openListedLibrary(container.ghostLibraries, nav, library)
                 }
-                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, if (desktop) DesktopSide else 16.dp) { selected = it }
-                desktop -> DesktopPosterLibrary(state, screen, style, kind, nav) { selected = it }
-                else -> PosterLibrary(state, screen, style, kind, nav) { selected = it }
+                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, if (desktop) DesktopSide else 16.dp, onVideo)
+                desktop -> DesktopPosterLibrary(state, screen, style, kind, nav, onVideo)
+                else -> PosterLibrary(state, screen, style, kind, nav, onVideo)
             }
         }
     }

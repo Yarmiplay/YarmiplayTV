@@ -143,7 +143,7 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
             ActionButton("Add from your libraries", { nav.popTo(Screen.Home) }, if (room.playlist.isEmpty()) Modifier.focusRequester(focus) else Modifier, icon = Icons.Filled.Home)
             if (canAddCurrent && np != null) {
-                ActionButton("Add current", { container.sync.client?.addToPlaylist(np.fileName) }, icon = Icons.Filled.Add)
+                ActionButton("Add current", { container.playlist.addFilenameToRoomPlaylist(np.fileName) }, icon = Icons.Filled.Add)
             }
             if (np?.episode != null && !room.followsOperators) {
                 ActionButton("Queue next episode", { container.playlist.queueNextEpisodeForCurrent() }, Modifier.testTag("playlist_queue_next"), icon = Icons.Filled.Add)

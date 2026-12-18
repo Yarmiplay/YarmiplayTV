@@ -1314,15 +1314,26 @@ class PlaylistController(
         return local.describe(uri).also(local::rememberOpened).toPlayable()
     }
 
-    private fun addFileNameToPlaylist(fileName: String) {
+    /** Adds one filename already known to the room. "Add current" and the classic room menu use this. */
+    fun addFilenameToRoomPlaylist(fileName: String) {
+        scope.launch { addFileNameToPlaylist(fileName) }
+    }
+
+    /**
+     * Adds [fileName] to the room playlist. When "Instantly start playing after adding to playlist" is on,
+     * the room switches to that entry in the same edit and whatever was playing gives way to it.
+     * Off, playback is left alone. One file at a time: a season or a dropped list does not come through here.
+     */
+    private suspend fun addFileNameToPlaylist(fileName: String) {
         if (sync.client == null) {
             sync.postLocal("Join a Syncplay room to use the shared playlist", isError = true)
             return
         }
-        if (shared.add(listOf(fileName)) == 0) {
-            sync.postLocal("$fileName is already in the playlist")
-        } else {
-            sync.postLocal("Added $fileName to the room playlist")
+        val instantPlay = settingsStore?.current()?.instantPlayAfterAdd == true
+        val added = shared.addOrSelect(fileName, select = instantPlay)
+        when (singlePlaylistAdd(added, instantPlay)) {
+            SinglePlaylistAdd.ALREADY -> sync.postLocal("$fileName is already in the playlist")
+            SinglePlaylistAdd.ADD, SinglePlaylistAdd.PLAY -> if (added) sync.postLocal("Added $fileName to the room playlist")
         }
     }
 

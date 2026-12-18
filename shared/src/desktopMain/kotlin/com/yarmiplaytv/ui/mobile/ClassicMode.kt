@@ -864,7 +864,7 @@ private fun PersonRow(
                 }
                 MenuItem(label, silk = if (url) "world_add" else "film_add") {
                     menu = false
-                    container.playlist.shared.add(listOf(name))
+                    container.playlist.addFilenameToRoomPlaylist(name)
                 }
             }
             if (!isMe && voiceMuted != null) {
