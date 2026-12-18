@@ -10,21 +10,22 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 
 class StartTlsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val transports = Collections.synchronizedList(mutableListOf<ScriptedTransport>())
-    private val events = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
+    // CopyOnWrite: the client appends while the test walks these lists.
+    private val transports = CopyOnWriteArrayList<ScriptedTransport>()
+    private val events = CopyOnWriteArrayList<SyncplayEvent>()
 
     @After
     fun tearDown() {
         scope.cancel()
     }
 
-    private val asked = Collections.synchronizedList(mutableListOf<String>())
+    private val asked = CopyOnWriteArrayList<String>()
 
     private fun client(
         tlsError: Exception = IllegalStateException("no TLS"),

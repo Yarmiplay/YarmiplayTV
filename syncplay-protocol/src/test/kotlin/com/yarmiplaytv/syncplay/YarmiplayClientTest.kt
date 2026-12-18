@@ -27,15 +27,16 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class YarmiplayClientTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val clock = FakeClock()
-    private val transports = Collections.synchronizedList(mutableListOf<ScriptedTransport>())
-    private val events = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
-    private val logs = Collections.synchronizedList(mutableListOf<String>())
+    // Copied on write so a test can scan them while the client appends. A synchronized list still throws if it is walked during an add.
+    private val transports = CopyOnWriteArrayList<ScriptedTransport>()
+    private val events = CopyOnWriteArrayList<SyncplayEvent>()
+    private val logs = CopyOnWriteArrayList<String>()
     private val keys = TestDeviceAuth()
     private val serverId = "9b1f0c2e4d6a8b0c1e3f5a7b9c0d2e4f"
     private val token = "9f2c" + "ab".repeat(22)
@@ -495,7 +496,8 @@ class YarmiplayClientTest {
 /** A connection whose server lines come from the test; everything the client writes is recorded. */
 class ScriptedTransport(private val tlsError: Exception = IllegalStateException("no TLS")) : Transport {
     private val incoming = Channel<String?>(Channel.UNLIMITED)
-    val sent: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** Written by the client thread and scanned by the test. A synchronized list throws if it is walked during an add. */
+    val sent: MutableList<String> = CopyOnWriteArrayList()
     @Volatile var closed = false
         private set
 

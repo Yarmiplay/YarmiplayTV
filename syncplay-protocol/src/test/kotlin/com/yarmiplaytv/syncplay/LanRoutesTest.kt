@@ -16,14 +16,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ssl.SSLHandshakeException
 
 /** Reaching a YarmiplayServerTV at home: its `tls` field, LAN discovery, and the race between typed and LAN addresses. */
 class LanRoutesTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val transports: MutableList<RouteTransport> = Collections.synchronizedList(mutableListOf())
-    private val events: MutableList<SyncplayEvent> = Collections.synchronizedList(mutableListOf())
+    // CopyOnWrite: the client appends while the test walks these lists.
+    private val transports = CopyOnWriteArrayList<RouteTransport>()
+    private val events = CopyOnWriteArrayList<SyncplayEvent>()
 
     @After
     fun tearDown() = scope.cancel()

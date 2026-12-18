@@ -14,14 +14,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Syncplay's managed rooms, against a scripted server speaking the official protocol. */
 class ManagedRoomsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val clock = FakeClock()
-    private val transports = Collections.synchronizedList(mutableListOf<ScriptedTransport>())
-    private val events = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
+    // CopyOnWrite: the client appends while the test walks these lists.
+    private val transports = CopyOnWriteArrayList<ScriptedTransport>()
+    private val events = CopyOnWriteArrayList<SyncplayEvent>()
 
     private val managed = "+movie night:D6A85289CDB5"
 
@@ -72,7 +73,7 @@ class ManagedRoomsTest {
     @Test
     fun `creating a managed room asks the server, joins the room it names and identifies there`() {
         val c = client()
-        val remembered = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+        val remembered = CopyOnWriteArrayList<Pair<String, String>>()
         c.rememberOperatorPassword = { room, saved ->
             assertFalse(c.state.value.isOperator)
             remembered += room to saved
