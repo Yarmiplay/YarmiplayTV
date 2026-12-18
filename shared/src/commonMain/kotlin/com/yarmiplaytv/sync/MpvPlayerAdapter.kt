@@ -10,6 +10,7 @@ class MpvPlayerAdapter(private val player: Player) : PlayerAdapter {
     override val position: Double get() = player.currentPosition()
     override val isPaused: Boolean get() = player.isPaused
     override val userSeeked: Boolean get() = player.userSeeked
+    override val controlRevision: Long get() = player.controlRevision
 
     override fun setPaused(paused: Boolean) = player.setPaused(paused)
     override fun seek(position: Double) = player.seekFromSync(position)

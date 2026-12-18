@@ -11,6 +11,10 @@ import java.util.concurrent.RejectedExecutionException
  * Those calls used to run on the client's single thread, so it stopped reading the socket and stopped
  * answering State. Commands return as soon as they are queued. A newer pause, seek or speed replaces one
  * that has not started, and reads report the latest command immediately.
+ *
+ * The UI and tests change the underlying player directly. A command that is still queued when that
+ * happens is dropped: applying it afterwards would put the room's old pause or seek back and the shadow
+ * would hide the local change, so the engine would never send it.
  */
 internal class LatestPlayerControl(
     private val player: PlayerAdapter,
@@ -24,6 +28,8 @@ internal class LatestPlayerControl(
     private var pendingSeekAsUser = false
     private var pendingSpeed: Double? = null
     private var scheduled = false
+    /** [PlayerAdapter.controlRevision] when the newest queued command was recorded. */
+    private var queuedAtRevision = 0L
 
     @Volatile private var closed = false
     @Volatile private var shadowPaused: Boolean? = null
@@ -89,6 +95,7 @@ internal class LatestPlayerControl(
         if (closed) return
         val start = synchronized(lock) {
             update()
+            queuedAtRevision = player.controlRevision
             if (scheduled) {
                 false
             } else {
@@ -110,7 +117,13 @@ internal class LatestPlayerControl(
             val seek: Double?
             val asUser: Boolean
             val speed: Double?
+            val baseline: Long
             synchronized(lock) {
+                baseline = queuedAtRevision
+                if (player.controlRevision != baseline) {
+                    dropLocked()
+                    return
+                }
                 pause = pendingPause
                 pendingPause = null
                 seek = pendingSeek
@@ -124,18 +137,34 @@ internal class LatestPlayerControl(
                 }
             }
             if (closed) return
+            var calls = 0
             try {
-                if (speed != null) player.setSpeed(speed)
+                if (speed != null) {
+                    player.setSpeed(speed)
+                    calls++
+                }
                 if (seek != null) {
                     if (asUser) player.seekAsUser(seek) else player.seek(seek)
+                    calls++
                 }
-                if (pause != null) player.setPaused(pause)
+                if (pause != null) {
+                    player.setPaused(pause)
+                    calls++
+                }
             } catch (e: Exception) {
                 // A failed player call must not retire this thread: scheduled would stay set and
                 // later pause, seek, and speed commands would never run.
                 if (e is InterruptedException) Thread.currentThread().interrupt()
             } finally {
+                val appliedRevision = player.controlRevision
                 synchronized(lock) {
+                    // Each of our calls bumps a tracking player by one. Advance the mark by just
+                    // that, so a command queued during the call is not treated as stale. A bump
+                    // we did not make is a local change; leave the mark behind and the next pass
+                    // drops whatever was queued before it.
+                    if (calls > 0 && appliedRevision == baseline + calls && queuedAtRevision < appliedRevision) {
+                        queuedAtRevision = appliedRevision
+                    }
                     if (pendingSpeed == null) shadowSpeed = null
                     if (pendingSeek == null) {
                         shadowPosition = null
@@ -145,5 +174,17 @@ internal class LatestPlayerControl(
                 }
             }
         }
+    }
+
+    private fun dropLocked() {
+        pendingPause = null
+        pendingSeek = null
+        pendingSpeed = null
+        scheduled = false
+        shadowPaused = null
+        shadowPosition = null
+        shadowPositionAt = 0L
+        shadowUserSeeked = null
+        shadowSpeed = null
     }
 }

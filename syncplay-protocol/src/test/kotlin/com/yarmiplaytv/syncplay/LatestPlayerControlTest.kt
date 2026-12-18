@@ -10,9 +10,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Collections
+import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class LatestPlayerControlTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -64,6 +68,46 @@ class LatestPlayerControlTest {
         client.close()
     }
 
+    @Test
+    fun `a direct player change discards a command that was queued earlier`() {
+        val player = RevisingPlayer()
+        val exec = HoldingExecutor()
+        val control = LatestPlayerControl(player, exec)
+        control.setPaused(true)
+        assertTrue("the queued pause is visible before it runs", control.isPaused)
+        player.setPaused(false)
+        exec.hold.countDown()
+        eventually { !player.isPaused && !control.isPaused && player.pauses == listOf(false) }
+        control.close()
+        exec.shutdownNow()
+    }
+
+    @Test
+    fun `a command queued after the player changed still applies`() {
+        val player = RevisingPlayer()
+        val exec = HoldingExecutor()
+        val control = LatestPlayerControl(player, exec)
+        control.setPaused(true)
+        player.setPaused(false)
+        control.setPaused(true)
+        exec.hold.countDown()
+        eventually { player.isPaused && player.pauses == listOf(false, true) }
+        control.close()
+        exec.shutdownNow()
+    }
+
+    @Test
+    fun `applying a command does not make the next one look stale`() {
+        val player = RevisingPlayer()
+        val control = LatestPlayerControl(player)
+        control.setPaused(false)
+        control.seek(4.0)
+        eventually { !player.isPaused && player.position == 4.0 }
+        control.setSpeed(1.5)
+        eventually { player.playbackSpeed == 1.5 && player.position == 4.0 }
+        control.close()
+    }
+
     private fun eventually(timeoutMs: Long = 3_000, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!condition()) {
@@ -98,5 +142,55 @@ class LatestPlayerControlTest {
         }
 
         override fun setSpeed(speed: Double) = Unit
+    }
+
+    /** Holds queued player commands until [hold] is released, so a test can change the player first. */
+    private class HoldingExecutor : AbstractExecutorService() {
+        private val delegate: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "test-player").apply { isDaemon = true }
+        }
+        val hold = CountDownLatch(1)
+
+        override fun execute(command: Runnable) {
+            delegate.execute {
+                hold.await()
+                command.run()
+            }
+        }
+
+        override fun shutdown() = delegate.shutdown()
+        override fun shutdownNow(): MutableList<Runnable> = delegate.shutdownNow()
+        override fun isShutdown(): Boolean = delegate.isShutdown
+        override fun isTerminated(): Boolean = delegate.isTerminated
+        override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean =
+            delegate.awaitTermination(timeout, unit)
+    }
+
+    private class RevisingPlayer : PlayerAdapter {
+        private val revision = AtomicLong()
+        override val controlRevision: Long get() = revision.get()
+        override var isFileLoaded: Boolean = true
+        override var duration: Double = 100.0
+        @Volatile override var position: Double = 0.0
+        @Volatile private var paused = true
+        override val isPaused: Boolean get() = paused
+        @Volatile var playbackSpeed: Double = 1.0
+        val pauses: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
+
+        override fun setPaused(paused: Boolean) {
+            revision.incrementAndGet()
+            this.paused = paused
+            pauses += paused
+        }
+
+        override fun seek(position: Double) {
+            revision.incrementAndGet()
+            this.position = position
+        }
+
+        override fun setSpeed(speed: Double) {
+            revision.incrementAndGet()
+            playbackSpeed = speed
+        }
     }
 }

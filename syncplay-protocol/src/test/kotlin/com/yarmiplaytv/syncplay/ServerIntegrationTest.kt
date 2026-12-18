@@ -176,6 +176,8 @@ class RealtimePlayer(override var duration: Double = 1420.0) : PlayerAdapter {
     private var baseTime = now()
     private var paused = true
     private var speed = 1.0
+    private val revision = java.util.concurrent.atomic.AtomicLong()
+    override val controlRevision: Long get() = revision.get()
 
     private fun now() = System.currentTimeMillis() / 1000.0
 
@@ -188,16 +190,19 @@ class RealtimePlayer(override var duration: Double = 1420.0) : PlayerAdapter {
         basePosition = position
         baseTime = now()
         this.paused = paused
+        revision.incrementAndGet()
     }
 
     @Synchronized override fun seek(position: Double) {
         basePosition = position
         baseTime = now()
+        revision.incrementAndGet()
     }
 
     @Synchronized override fun setSpeed(speed: Double) {
         basePosition = position
         baseTime = now()
         this.speed = speed
+        revision.incrementAndGet()
     }
 }

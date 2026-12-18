@@ -19,6 +19,12 @@ interface Player {
 
     fun setPaused(paused: Boolean)
     fun seek(position: Double)
+
+    /**
+     * Increments when pause, seek, or speed is requested. Syncplay drops a room command that was
+     * queued before a newer local change. Players that leave this at 0 do not track it.
+     */
+    val controlRevision: Long get() = 0L
     /** Seek triggered by Syncplay room synchronization rather than the local user or skip button. */
     fun seekFromSync(position: Double) = seek(position)
     fun seekRelative(offset: Double)
