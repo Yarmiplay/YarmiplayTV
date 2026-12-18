@@ -76,10 +76,43 @@ class LatestPlayerControlTest {
         control.setPaused(true)
         assertTrue("the queued pause is visible before it runs", control.isPaused)
         player.setPaused(false)
+        assertEquals(player.controlRevision, control.controlRevision)
+        assertFalse("a local play is not hidden by a pause that has not run", control.isPaused)
         exec.hold.countDown()
         eventually { !player.isPaused && !control.isPaused && player.pauses == listOf(false) }
         control.close()
         exec.shutdownNow()
+    }
+
+    @Test
+    fun `a pause decided before a local play does not apply or hide it`() {
+        val player = RevisingPlayer()
+        val exec = HoldingExecutor()
+        val control = LatestPlayerControl(player, exec)
+        val observed = player.controlRevision
+        player.setPaused(false)
+        control.setPausedWhen(true, observed)
+        control.seekWhen(0.0, observed)
+        assertFalse(control.isPaused)
+        exec.hold.countDown()
+        eventually("stale pause and seek dropped") {
+            !player.isPaused && !control.isPaused && player.pauses == listOf(false) && player.position == 0.0
+        }
+        control.close()
+        exec.shutdownNow()
+    }
+
+    @Test
+    fun `a command this wrapper applies is not a local press`() {
+        val player = RevisingPlayer()
+        val control = LatestPlayerControl(player)
+        val before = control.externalRevision
+        control.setPaused(false)
+        eventually { !player.isPaused }
+        assertEquals("room commands must not move the external revision", before, control.externalRevision)
+        player.setPaused(true)
+        assertEquals(before + 1, control.externalRevision)
+        control.close()
     }
 
     @Test
@@ -108,10 +141,31 @@ class LatestPlayerControlTest {
         control.close()
     }
 
-    private fun eventually(timeoutMs: Long = 3_000, condition: () -> Boolean) {
+    @Test
+    fun `a play that lands while a queued pause is inside the player is not overwritten`() {
+        val player = GatedRevisingPlayer()
+        val control = LatestPlayerControl(player)
+        control.setPaused(true)
+        assertTrue(player.entered.await(2, TimeUnit.SECONDS))
+        val local = Thread {
+            player.setPaused(false)
+        }
+        local.start()
+        // The local play is waiting on the player's lock, which the queued pause holds
+        // until it leaves the player. Releasing it must not end with the old pause.
+        Thread.sleep(50)
+        player.release.countDown()
+        local.join(2_000)
+        eventually("local play kept and visible through the wrapper") {
+            !player.isPaused && !control.isPaused && player.pauses == listOf(true, false)
+        }
+        control.close()
+    }
+
+    private fun eventually(what: String = "condition", timeoutMs: Long = 3_000, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!condition()) {
-            if (System.currentTimeMillis() > deadline) throw AssertionError("Timed out")
+            if (System.currentTimeMillis() > deadline) throw AssertionError("Timed out waiting for: $what")
             Thread.sleep(15)
         }
     }
@@ -166,8 +220,9 @@ class LatestPlayerControlTest {
             delegate.awaitTermination(timeout, unit)
     }
 
-    private class RevisingPlayer : PlayerAdapter {
+    private open class RevisingPlayer : PlayerAdapter {
         private val revision = AtomicLong()
+        private val mutation = Any()
         override val controlRevision: Long get() = revision.get()
         override var isFileLoaded: Boolean = true
         override var duration: Double = 100.0
@@ -177,20 +232,47 @@ class LatestPlayerControlTest {
         @Volatile var playbackSpeed: Double = 1.0
         val pauses: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
 
-        override fun setPaused(paused: Boolean) {
+        override fun applyIfRevision(expected: Long, block: () -> Unit): Boolean = synchronized(mutation) {
+            if (revision.get() != expected) false
+            else {
+                block()
+                true
+            }
+        }
+
+        override fun setPaused(paused: Boolean) = synchronized(mutation) {
             revision.incrementAndGet()
             this.paused = paused
             pauses += paused
         }
 
-        override fun seek(position: Double) {
+        override fun seek(position: Double) = synchronized(mutation) {
             revision.incrementAndGet()
             this.position = position
         }
 
-        override fun setSpeed(speed: Double) {
+        override fun setSpeed(speed: Double) = synchronized(mutation) {
             revision.incrementAndGet()
             playbackSpeed = speed
+        }
+    }
+
+    /**
+     * The first pause waits inside the player, after [LatestPlayerControl] has already decided to
+     * apply it. A local play during that wait is what CI hits when the player thread is late.
+     */
+    private class GatedRevisingPlayer : RevisingPlayer() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        private var gate = true
+
+        override fun setPaused(paused: Boolean) {
+            if (paused && gate) {
+                gate = false
+                entered.countDown()
+                if (!release.await(5, TimeUnit.SECONDS)) error("player was not released")
+            }
+            super.setPaused(paused)
         }
     }
 }

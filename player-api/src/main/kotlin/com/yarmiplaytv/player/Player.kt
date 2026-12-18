@@ -25,6 +25,16 @@ interface Player {
      * queued before a newer local change. Players that leave this at 0 do not track it.
      */
     val controlRevision: Long get() = 0L
+
+    /**
+     * Runs [block] only when [controlRevision] is still [expected], under the same lock as [setPaused],
+     * [seek], and [setSpeed]. Players that bump [controlRevision] must override this so a local play or
+     * seek cannot land between the check and a room command. The default always runs [block].
+     */
+    fun applyIfRevision(expected: Long, block: () -> Unit): Boolean {
+        block()
+        return true
+    }
     /** Seek triggered by Syncplay room synchronization rather than the local user or skip button. */
     fun seekFromSync(position: Double) = seek(position)
     fun seekRelative(offset: Double)

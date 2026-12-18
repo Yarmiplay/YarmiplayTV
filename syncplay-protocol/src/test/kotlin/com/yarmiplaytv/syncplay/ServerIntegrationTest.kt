@@ -159,7 +159,15 @@ class ServerIntegrationTest {
             if (condition()) return
             Thread.sleep(50)
         }
-        throw AssertionError("Timed out waiting for: $what\n tv=${tv.state.value}\n desktop=${desktop.state.value}\n tvPlayer=${tvPlayer.position}/${tvPlayer.isPaused} desktopPlayer=${desktopPlayer.position}/${desktopPlayer.isPaused}")
+        throw AssertionError(
+            "Timed out waiting for: $what " +
+                "(tvPlayer=${tvPlayer.position}/${tvPlayer.isPaused}, desktopPlayer=${desktopPlayer.position}/${desktopPlayer.isPaused}, " +
+                "globalPaused tv=${tv.state.value.globalPaused} desktop=${desktop.state.value.globalPaused}, " +
+                "lastSetBy tv=${tv.state.value.lastSetBy} desktop=${desktop.state.value.lastSetBy})\n" +
+                "tvCommands=${tvPlayer.commands}\n desktopCommands=${desktopPlayer.commands}\n" +
+                "tvNotes=${tvEvents.filterIsInstance<SyncplayEvent.Notification>().map { it.message }}\n" +
+                "desktopNotes=${desktopEvents.filterIsInstance<SyncplayEvent.Notification>().map { it.message }}",
+        )
     }
 
     private fun <T : Any> eventuallyValue(what: String, timeoutMs: Long = 8_000, value: () -> T?): T {
@@ -178,6 +186,13 @@ class RealtimePlayer(override var duration: Double = 1420.0) : PlayerAdapter {
     private var speed = 1.0
     private val revision = java.util.concurrent.atomic.AtomicLong()
     override val controlRevision: Long get() = revision.get()
+    val commands = CopyOnWriteArrayList<String>()
+
+    @Synchronized override fun applyIfRevision(expected: Long, block: () -> Unit): Boolean {
+        if (revision.get() != expected) return false
+        block()
+        return true
+    }
 
     private fun now() = System.currentTimeMillis() / 1000.0
 
@@ -187,6 +202,7 @@ class RealtimePlayer(override var duration: Double = 1420.0) : PlayerAdapter {
         @Synchronized get() = paused
 
     @Synchronized override fun setPaused(paused: Boolean) {
+        commands += "pause=$paused"
         basePosition = position
         baseTime = now()
         this.paused = paused
@@ -194,6 +210,7 @@ class RealtimePlayer(override var duration: Double = 1420.0) : PlayerAdapter {
     }
 
     @Synchronized override fun seek(position: Double) {
+        commands += "seek=$position"
         basePosition = position
         baseTime = now()
         revision.incrementAndGet()

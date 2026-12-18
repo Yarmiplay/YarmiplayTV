@@ -32,6 +32,27 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `a play pressed before the first state starts the paused room instead of being undone`() {
+        host.othersReady = true
+        player.setPaused(false)
+        clock.advance(0.05)
+        serverState(0.0, paused = true, setBy = null)
+        assertFalse("the press must survive the room's default pause", player.isPaused)
+        assertTrue(host.sent.any { it.paused == false && it.stateChange })
+    }
+
+    @Test
+    fun `a play pressed before the first state only marks ready when others are not`() {
+        host.othersReady = false
+        host.isReady = false
+        player.setPaused(false)
+        serverState(0.0, paused = true, setBy = null)
+        assertTrue(player.isPaused)
+        assertEquals(true to true, host.readyChanges.last())
+        assertTrue(host.sent.none { it.paused == false && it.stateChange })
+    }
+
+    @Test
     fun `remote pause pauses the player without echoing a state change`() {
         serverState(10.0, paused = false)
         step(2.0)
@@ -361,6 +382,8 @@ class SyncEngineTest {
 
         // Player position must NOT be reset to 0
         assertEquals(122.0, player.position, 0.2)
+        // The empty room is paused, and a play carried across the disconnect is not a new press.
+        assertTrue(player.isPaused)
         // Global position should report our current position
         assertEquals(122.0, engine.getGlobalPosition(), 0.2)
     }

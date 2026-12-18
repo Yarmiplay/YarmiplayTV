@@ -118,10 +118,19 @@ class DesktopMpvPlayer(
     @Volatile private var cachedPositionAt = 0L
     @Volatile private var cachedPaused = true
     private val controlGeneration = AtomicLong()
+    private val controlLock = Any()
     override val controlRevision: Long get() = controlGeneration.get()
 
     private fun bumpControl() {
         controlGeneration.incrementAndGet()
+    }
+
+    override fun applyIfRevision(expected: Long, block: () -> Unit): Boolean = synchronized(controlLock) {
+        if (controlGeneration.get() != expected) false
+        else {
+            block()
+            true
+        }
     }
     @Volatile private var cachedSpeed = 1.0
     @Volatile private var userSeekedFlag = false
@@ -180,7 +189,7 @@ class DesktopMpvPlayer(
         currentUrl = url
         explicitAid = null
         cachedPaused = startPaused
-        bumpControl()
+        synchronized(controlLock) { bumpControl() }
         cachedPosition = startPosition
         cachedPositionAt = now
         userSeekedFlag = false
@@ -228,14 +237,14 @@ class DesktopMpvPlayer(
         explicitAid = null
         latestLoad = -1
         userSeekedFlag = false
-        bumpControl()
+        synchronized(controlLock) { bumpControl() }
         resetPresentation()
         core.command("stop")
         _state.value = PlaybackState()
         _tracks.value = emptyList()
     }
 
-    override fun setPaused(paused: Boolean) {
+    override fun setPaused(paused: Boolean) = synchronized(controlLock) {
         snapshotPosition()
         cachedPaused = paused
         _state.update { it.copy(paused = paused) }
@@ -248,7 +257,7 @@ class DesktopMpvPlayer(
 
     override fun seekFromSync(position: Double) = performSeek(position, userInitiated = false)
 
-    private fun performSeek(position: Double, userInitiated: Boolean) {
+    private fun performSeek(position: Double, userInitiated: Boolean) = synchronized(controlLock) {
         val target = position.coerceAtLeast(0.0)
         val now = System.nanoTime()
         if (userInitiated) undoPosition = currentPosition()
@@ -269,7 +278,7 @@ class DesktopMpvPlayer(
         seek(target)
     }
 
-    override fun setSpeed(speed: Double) {
+    override fun setSpeed(speed: Double) = synchronized(controlLock) {
         snapshotPosition()
         cachedSpeed = speed
         core.setDoubleAsync("speed", speed)
