@@ -60,6 +60,13 @@ class MpvCore(options: Map<String, String> = emptyMap(), logLevel: String = "war
     fun setFlag(name: String, value: Boolean): Int = lib.mpv_set_property(handle, name, LibMpv.FORMAT_FLAG, IntByReference(if (value) 1 else 0))
     fun setDouble(name: String, value: Double): Int = lib.mpv_set_property(handle, name, LibMpv.FORMAT_DOUBLE, DoubleByReference(value))
 
+    /** Queues the change and returns. The caller keeps its own cache so a read does not wait on libmpv. */
+    fun setFlagAsync(name: String, value: Boolean): Int =
+        lib.mpv_set_property_async(handle, 0, name, LibMpv.FORMAT_FLAG, IntByReference(if (value) 1 else 0))
+
+    fun setDoubleAsync(name: String, value: Double): Int =
+        lib.mpv_set_property_async(handle, 0, name, LibMpv.FORMAT_DOUBLE, DoubleByReference(value))
+
     fun getString(name: String): String? {
         val pointer = lib.mpv_get_property_string(handle, name) ?: return null
         return try { pointer.getString(0, "UTF-8") } finally { lib.mpv_free(pointer) }

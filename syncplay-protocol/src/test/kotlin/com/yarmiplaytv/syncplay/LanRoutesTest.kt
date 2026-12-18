@@ -104,20 +104,75 @@ class LanRoutesTest {
         assertTrue("every attempt verifies the typed name", transports.all { it.tlsName == "myname.duckdns.org" })
         assertFalse("never plain text on the address that failed", transport("10.0.0.9").hello)
         assertTrue(transport("10.0.0.9").closed)
-        eventually("the typed attempt dropped") { transport("myname.duckdns.org").closed }
-        assertFalse(transport("myname.duckdns.org").hello)
+        eventually("the typed attempt dropped") { opened("myname.duckdns.org")?.closed != false }
+        assertFalse(opened("myname.duckdns.org")?.hello == true)
     }
 
     @Test
-    fun `the typed host wins when it answers within its head start`() {
+    fun `a reachable LAN address connects ahead of the public hostname`() {
         val c = client(
             SyncplayConfig("myname.duckdns.org", 8999, "ana", "room", lanAddresses = listOf("192.168.1.20:8999")),
             mapOf("myname.duckdns.org" to Behaviour(), "192.168.1.20" to Behaviour()),
         )
-        eventually("connected") { c.state.value.route != null }
+        eventually("the LAN route") { c.state.value.route?.dialed == "192.168.1.20" }
+        assertEquals(ConnectionRoute("192.168.1.20", "myname.duckdns.org", atHome = true), c.state.value.route)
+        Thread.sleep(SyncplayClient.LAN_HEAD_START_MS + 200)
+        assertFalse("the public name does not win the race at home", opened("myname.duckdns.org")?.hello == true)
+    }
+
+    @Test
+    fun `the public hostname is used when the LAN address does not connect`() {
+        val c = client(
+            SyncplayConfig("myname.duckdns.org", 8999, "ana", "room", lanAddresses = listOf("192.168.1.20:8999")),
+            mapOf("myname.duckdns.org" to Behaviour(), "192.168.1.20" to Behaviour(connect = Connect.FAIL)),
+        )
+        eventually("the public name") { c.state.value.route?.dialed == "myname.duckdns.org" }
         assertEquals(ConnectionRoute("myname.duckdns.org", "myname.duckdns.org", atHome = false), c.state.value.route)
-        Thread.sleep(SyncplayClient.LAN_HEAD_START_MS + 300)
-        assertTrue("the LAN address never got going", transports.none { it.dial == "192.168.1.20" && it.hello })
+    }
+
+    @Test
+    fun `a LAN address that hangs does not hold up the public hostname`() {
+        val started = System.nanoTime()
+        val c = client(
+            SyncplayConfig("myname.duckdns.org", 8999, "ana", "room", lanAddresses = listOf("192.168.1.20:8999")),
+            mapOf("myname.duckdns.org" to Behaviour(), "192.168.1.20" to Behaviour(connect = Connect.HANG)),
+        )
+        eventually("the public name") { c.state.value.route?.dialed == "myname.duckdns.org" }
+        assertTrue(
+            "public name waited on the hung LAN route",
+            System.nanoTime() - started < 3_000_000_000L,
+        )
+        assertFalse(c.state.value.route!!.atHome)
+    }
+
+    @Test
+    fun `loopback is tried first when a known LAN address is on this machine`() {
+        val c = client(
+            SyncplayConfig("myname.duckdns.org", 8999, "ana", "room", lanAddresses = listOf("192.168.1.20:8999")),
+            mapOf(
+                "myname.duckdns.org" to Behaviour(connect = Connect.HANG),
+                "192.168.1.20" to Behaviour(connect = Connect.HANG),
+                "127.0.0.1" to Behaviour(),
+            ),
+            localAddresses = { setOf("192.168.1.20") },
+        )
+        eventually("loopback") { c.state.value.route?.dialed == "127.0.0.1" }
+        assertEquals(ConnectionRoute("127.0.0.1", "myname.duckdns.org", atHome = true), c.state.value.route)
+        assertFalse(opened("myname.duckdns.org")?.hello == true)
+    }
+
+    @Test
+    fun `loopback is not tried for a LAN address on another machine`() {
+        val c = client(
+            SyncplayConfig("myname.duckdns.org", 8999, "ana", "room", lanAddresses = listOf("192.168.1.20:8999")),
+            mapOf(
+                "myname.duckdns.org" to Behaviour(connect = Connect.HANG),
+                "192.168.1.20" to Behaviour(),
+            ),
+            localAddresses = { setOf("10.1.1.5") },
+        )
+        eventually("the LAN route") { c.state.value.route?.dialed == "192.168.1.20" }
+        assertTrue(transports.none { it.dial == "127.0.0.1" })
     }
 
     @Test
@@ -190,13 +245,17 @@ class LanRoutesTest {
         eventually("remembered") { c.config.lanAddresses == listOf("192.168.1.20:8999") }
     }
 
-    private fun transport(dial: String) = synchronized(transports) { transports.first { it.dial == dial } }
+    private fun transport(dial: String) = opened(dial) ?: error("no attempt to $dial")
+
+    /** Null when that address was cancelled before it dialed. A missing attempt did not connect. */
+    private fun opened(dial: String) = synchronized(transports) { transports.firstOrNull { it.dial == dial } }
 
     private fun client(
         config: SyncplayConfig,
         behaviours: Map<String, Behaviour>,
         discovery: (suspend (Int) -> List<LanServer>)? = null,
         info: suspend (String, Int) -> ServerTls? = { _, _ -> null },
+        localAddresses: () -> Set<String> = { emptySet() },
     ): SyncplayClient {
         val clock = FakeClock()
         val c = SyncplayClient(
@@ -206,6 +265,7 @@ class LanRoutesTest {
             clock = clock,
             transportFactory = { host, _, name -> RouteTransport(host, name, behaviours[host] ?: Behaviour(connect = Connect.FAIL)).also { transports += it } },
             serverInfo = info,
+            localAddresses = localAddresses,
         )
         c.lanDiscovery = discovery
         c.events.onEach { events += it }.launchIn(scope)

@@ -39,6 +39,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.util.Collections
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
@@ -63,6 +64,8 @@ class SyncplayClient(
     /** What a server typed as an IP address says its certificate is ([ServerInfo]); tests replace it. */
     private val serverInfo: suspend (host: String, port: Int) -> ServerTls? = { h, p -> ServerInfo.tls(h, p) },
     dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    /** Addresses on this machine. A known LAN address that matches one is also tried at 127.0.0.1. */
+    private val localAddresses: () -> Set<String> = { localInterfaceAddresses() },
     private val log: (String) -> Unit = {},
     /**
      * Asked when TLS is on but the server at [SyncplayConfig.host]:[SyncplayConfig.port] didn't set it up (no or a
@@ -73,6 +76,19 @@ class SyncplayClient(
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]) + dispatcher)
     private val json = Json { ignoreUnknownKeys = true }
+    /** Player commands run here, never on [dispatcher], so a busy libmpv cannot stall the socket. */
+    private val playback = LatestPlayerControl(player)
+    /** Inbound voice packets are decrypted off [dispatcher]. */
+    private val voiceIn = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "syncplay-voice").apply { isDaemon = true }
+    }
+
+    init {
+        scope.coroutineContext[Job]?.invokeOnCompletion {
+            playback.close()
+            voiceIn.shutdownNow()
+        }
+    }
 
     var config: SyncplayConfig = config
         private set
@@ -89,13 +105,14 @@ class SyncplayClient(
     private val _events = MutableSharedFlow<SyncplayEvent>(extraBufferCapacity = 256)
     val events: SharedFlow<SyncplayEvent> = _events.asSharedFlow()
 
-    private val engine = SyncEngine(player, clock, settings, EngineHost())
+    private val engine = SyncEngine(playback, clock, settings, EngineHost())
     private val ping = PingService(clock)
 
     private var connectionJob: Job? = null
     private var pollJob: Job? = null
     private var transport: Transport? = null
     private var outgoing: Channel<String>? = null
+    private var voiceOutgoing: Channel<ByteArray>? = null
     private var stopped = true
     private var fatalError: String? = null
     /** Inbound Syncplay-mux yv1 packets (VOICE_PROTOCOL §6.0.1); set while a voice seat is open. */
@@ -458,20 +475,13 @@ class SyncplayClient(
         val t = openTransport()
         transport = t
         val out = Channel<String>(Channel.UNLIMITED)
+        val voice = newVoiceQueue()
         outgoing = out
+        voiceOutgoing = voice
         lastMessageTime = clock.now()
 
         val writer = launch {
-            try {
-                for (line in out) {
-                    log(">> ${redact(line)}")
-                    t.writeLine(line)
-                }
-            } catch (e: Throwable) {
-                // Unblock readInbound() (blocking InputStream.read) immediately when a write fails.
-                runCatching { t.close() }
-                throw e
-            }
+            writePrioritized(t, out, voice) { line -> log(">> ${redact(line)}") }
         }
         sendHello()
         try {
@@ -480,7 +490,7 @@ class SyncplayClient(
                     null -> throw IOException("Server closed the connection")
                     is SyncplayInbound.VoicePacket -> {
                         lastMessageTime = clock.now()
-                        voiceMuxListener?.invoke(inbound.bytes)
+                        deliverVoice(inbound.bytes)
                     }
                     is SyncplayInbound.Line -> {
                         lastMessageTime = clock.now()
@@ -492,9 +502,28 @@ class SyncplayClient(
                 }
             }
         } finally {
-            writer.cancel()
             voiceMuxListener = null
+            writer.cancel()
+            voiceOutgoing?.close()
+            voiceOutgoing = null
+            outgoing?.close()
+            outgoing = null
             runCatching { t.close() }
+        }
+    }
+
+    /** Voice decrypt and playback must not run on the protocol thread. */
+    private fun deliverVoice(bytes: ByteArray) {
+        val listener = voiceMuxListener ?: return
+        val packet = bytes.copyOf()
+        runCatching {
+            voiceIn.execute {
+                try {
+                    listener(packet)
+                } catch (t: Throwable) {
+                    log("voice packet handler failed: ${t.message}")
+                }
+            }
         }
     }
 
@@ -510,23 +539,30 @@ class SyncplayClient(
     private class CertificateMismatch(val name: String, cause: Throwable) : IOException(cause.message, cause)
 
     /**
-     * Connects (and with TLS on, negotiates it) the best way there is from here. The address the user typed goes
-     * first; the server's own LAN addresses follow after [LAN_HEAD_START_MS] (routers that don't loop their public
-     * address back in make the name unreachable at home). Those count only with a certificate verified as the
-     * server's name, never in plain text. When nothing answers, YarmiplayServerTVs on this network are looked for.
+     * Connects (and with TLS on, negotiates it) the best way there is from here. Known LAN addresses, and
+     * 127.0.0.1 when one of them is an address of this machine, start immediately. The typed public hostname
+     * waits [LAN_HEAD_START_MS], so a connection at home does not hairpin through the router, and away from home
+     * the public name is still tried as soon as that head start has passed. Home routes count only with a
+     * certificate verified as the server's name, never in plain text. When nothing answers, servers on this
+     * network are looked for.
      */
     private suspend fun openTransport(): Transport {
         if (config.useTls && config.tlsName == null && ServerTlsFormat.isIpLiteral(config.host)) learnName()
         val name = config.verifyAs
-        val typed = Route(config.host.trim(), config.port, name, 0, atHome = false)
-        val lan = if (config.useTls) lanRoutes(config.lanAddresses, name, LAN_HEAD_START_MS, exclude = typed) else emptyList()
-        var won = firstOpen(listOf(typed) + lan)
-        if (won == null && config.useTls && !ServerTlsFormat.isIpLiteral(config.host)) {
+        val locals = localAddresses()
+        val typedHost = config.host.trim()
+        val plans = planConnection(typedHost, config.port, config.useTls, config.lanAddresses, locals)
+        val routes = plans.map { Route(it.dial, it.port, name, it.delayMs, it.atHome) }
+        val typed = routes.first()
+        var won = firstOpen(routes)
+        if (won == null && config.useTls && !ServerTlsFormat.isIpLiteral(typedHost)) {
             val found = lanDiscovery?.let { discover -> runCatching { discover(config.port) }.getOrNull() }.orEmpty()
             val addresses = SyncplayDiscovery.matching(found, name, config.knownServerId).flatMap { it.tls?.lan.orEmpty() }.distinct()
             if (addresses.isNotEmpty()) {
                 log("Found ${addresses.joinToString()} on this network")
-                won = firstOpen(lanRoutes(addresses, name, 0, exclude = typed))
+                val discovered = homeDials(addresses, locals, excludeHost = typedHost, excludePort = config.port)
+                    .map { Route(it.dial, it.port, name, it.delayMs, it.atHome) }
+                won = firstOpen(discovered)
                 if (won != null) config = config.copy(lanAddresses = addresses)
             }
         }
@@ -558,12 +594,6 @@ class SyncplayClient(
         config = config.copy(tlsName = tls.name, lanAddresses = tls.lan)
         emit(SyncplayEvent.ServerNamed(config.host.trim(), tls.name))
     }
-
-    private fun lanRoutes(addresses: List<String>, name: String, delayMs: Long, exclude: Route): List<Route> =
-        addresses.mapNotNull(ServerTlsFormat::splitHostPort)
-            .filterNot { (host, port) -> host.equals(exclude.dial.removePrefix("[").removeSuffix("]"), ignoreCase = true) && port == exclude.port }
-            .distinct()
-            .map { (host, port) -> Route(host, port, name, delayMs, atHome = true) }
 
     /**
      * Opens [routes], each after its delay, and returns the first that's ready (TLS verified where it has to be);
@@ -647,6 +677,8 @@ class SyncplayClient(
         transport = null
         outgoing?.close()
         outgoing = null
+        voiceOutgoing?.close()
+        voiceOutgoing = null
         clientIgnoringOnTheFly = 0
         serverIgnoringOnTheFly = 0
         hadFirstPlaylistIndex = false
@@ -1061,10 +1093,8 @@ class SyncplayClient(
      */
     fun voiceMux(): SyncplayVoiceMux = object : SyncplayVoiceMux {
         override fun send(packet: ByteArray) {
-            scope.launch {
-                runCatching { transport?.writeVoicePacket(packet) }
-                    .onFailure { log("voice mux send failed: ${it.message}") }
-            }
+            // trySend drops the oldest frame when the queue is full. It never waits on the socket.
+            voiceOutgoing?.trySend(packet.copyOf())
         }
 
         override fun setOnPacket(handler: ((ByteArray) -> Unit)?) {
@@ -1233,7 +1263,7 @@ class SyncplayClient(
         if (!engine.settings.sharedPlaylists) return
         val current = currentFile
         val queued = queuedFilename
-        if (current != null && player.isFileLoaded && Filenames.same(filename, current.name) && (queued == null || Filenames.same(queued, filename))) {
+        if (current != null && playback.isFileLoaded && Filenames.same(filename, current.name) && (queued == null || Filenames.same(queued, filename))) {
             return
         }
         if (user != null && user != state.value.username) notify("$user selected '$filename'")
@@ -1276,11 +1306,11 @@ class SyncplayClient(
             // Not marked as an advance: the engine then sends the rewind and unpause to the room as a seek and play.
             // Like Syncplay, unpause again shortly after, because the room's echo of the end-of-file pause can
             // re-pause the player.
-            player.seekAsUser(0.0)
-            player.setPaused(false)
+            playback.seekAsUser(0.0)
+            playback.setPaused(false)
             scope.launch {
                 delay(500)
-                player.setPaused(false)
+                playback.setPaused(false)
             }
             return
         }
@@ -1424,7 +1454,10 @@ class SyncplayClient(
     }
 
     companion object {
-        /** How long the address the user typed has to answer before the server's LAN addresses are tried too. */
+        /**
+         * How long a typed public hostname waits so a known LAN address, or loopback on this machine, can connect
+         * first. The public name is still dialed after this, which is the path used away from home.
+         */
         const val LAN_HEAD_START_MS = 300L
 
         /**

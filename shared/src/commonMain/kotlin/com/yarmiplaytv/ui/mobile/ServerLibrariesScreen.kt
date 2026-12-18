@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -459,6 +462,11 @@ private fun DesktopSectionTitle(title: String) {
     Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.Text, modifier = Modifier.padding(top = 4.dp))
 }
 
+/**
+ * Continue watching and Live now on a desktop server library. Cards wrap into the vertical grid
+ * instead of a sideways row, so the mouse wheel and the grid's scrollbar move them with the rest.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DesktopStrip(
     title: String,
@@ -468,15 +476,21 @@ private fun DesktopStrip(
     hand: Modifier,
     onClick: (String) -> Unit,
 ) {
-    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         DesktopSectionTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(posters, key = { it.key }) { poster ->
-                LibraryPosterTile(
-                    poster,
-                    hand.width(if (poster.round) 136.dp else cardWidth).testTag("${tag}_card_${poster.key}"),
-                    onClick,
-                )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            posters.forEach { poster ->
+                key(poster.key) {
+                    LibraryPosterTile(
+                        poster,
+                        hand.width(if (poster.round) 136.dp else cardWidth).testTag("${tag}_card_${poster.key}"),
+                        onClick,
+                    )
+                }
             }
         }
     }

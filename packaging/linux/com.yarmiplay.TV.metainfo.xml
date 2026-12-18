@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.11" date="2026-12-18">
+      <description>
+        <p>Syncplay stays connected while a file is opening, buffering, or seeking. Room messages go out ahead of voice, so voice cannot hold up the connection. At home the app reaches the server on the local network, including this computer, before the public address. On a computer, server libraries scroll up and down with the rest of the page.</p>
+      </description>
+    </release>
     <release version="3.7.10" date="2026-12-17">
       <description>
         <p>The bar is Home, Library, Room and Settings. Show Player tab, in Settings under Appearance, puts the Player tab back. While something is playing, a bar above the tabs (along the bottom on a computer) shows the title and a play and pause button. Tap it to open the player.</p>

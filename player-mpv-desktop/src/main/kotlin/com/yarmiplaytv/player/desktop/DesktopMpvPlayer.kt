@@ -230,7 +230,8 @@ class DesktopMpvPlayer(
         snapshotPosition()
         cachedPaused = paused
         _state.update { it.copy(paused = paused) }
-        core.setFlag("pause", paused)
+        // Async: a busy core (opening, buffering, seeking) must not block the caller.
+        core.setFlagAsync("pause", paused)
     }
 
     override fun seek(position: Double) = performSeek(position, userInitiated = true)
@@ -248,7 +249,7 @@ class DesktopMpvPlayer(
         cachedPositionAt = now
         signals.position(now / 1_000_000, seeking = true)
         _state.update { it.copy(position = target, seeking = true) }
-        core.command("seek", target.toString(), "absolute+exact")
+        core.commandAsync("seek", target.toString(), "absolute+exact")
     }
 
     override fun seekRelative(offset: Double) {
@@ -260,7 +261,7 @@ class DesktopMpvPlayer(
     override fun setSpeed(speed: Double) {
         snapshotPosition()
         cachedSpeed = speed
-        core.setDouble("speed", speed)
+        core.setDoubleAsync("speed", speed)
     }
 
     override fun add(property: String, delta: Double) {
