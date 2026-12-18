@@ -18,6 +18,7 @@ on:
       - scripts/snap-store-route.sh
       - scripts/flatpak_gradle_sources.py
       - scripts/flatpak-prefetch.sh
+      - scripts/flatpak_seed_sources.py
       - scripts/retry.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
@@ -35,6 +36,7 @@ on:
       - scripts/snap-store-route.sh
       - scripts/flatpak_gradle_sources.py
       - scripts/flatpak-prefetch.sh
+      - scripts/flatpak_seed_sources.py
       - scripts/retry.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
@@ -360,13 +362,16 @@ jobs:
           cp -a libplacebo-src/. .flatpak-builder/downloads/
           FLATPAK_PREFETCH_OFFLINE=1 scripts/flatpak-prefetch.sh packaging/flatpak/com.yarmiplay.TV.yml .flatpak-builder
 
-      # flatpak-builder doesn't retry downloads, and ffmpeg.org drops connections from CI runners now and then.
-      # What's fetched here (into the state directory) the build doesn't download again. libplacebo is already
-      # in that directory, so this does not clone it or its Nuklear submodule.
+      # flatpak-builder fetches every file at once and stops the module on HTTP 429. Maven Central
+      # then keeps refusing the one jar that was left, and retrying the builder asks for it again at
+      # once, so the limit never clears. Seed the cache first: one request per host, waiting out
+      # Retry-After. A file already at downloads/<sha256>/<name> is not fetched again, and the cache
+      # step below keeps that directory for the next run. libplacebo is already in it.
       - name: Runtimes and sources
         run: |
           scripts/retry.sh flatpak-builder --install-deps-from=flathub --install-deps-only --disable-rofiles-fuse \
             --state-dir .flatpak-builder build-dir packaging/flatpak/com.yarmiplay.TV.yml
+          python3 scripts/flatpak_seed_sources.py packaging/flatpak/com.yarmiplay.TV.yml .flatpak-builder
           scripts/retry.sh flatpak-builder --download-only --disable-rofiles-fuse \
             --state-dir .flatpak-builder build-dir packaging/flatpak/com.yarmiplay.TV.yml
 
