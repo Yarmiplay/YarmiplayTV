@@ -288,7 +288,8 @@ jobs:
           retention-days: 7
 
       # On the host, where GitHub is reachable. The Flatpak container's git clones die on
-      # connection errors and HTTP 503. The archive is checksummed and copied into the builder cache.
+      # connection errors and HTTP 503. The libplacebo archives are checksummed and copied
+      # into the builder cache.
       - name: libplacebo release archive
         run: scripts/retry.sh scripts/flatpak-prefetch.sh packaging/flatpak/com.yarmiplay.TV.yml "${{ runner.temp }}/libplacebo-prefetch"
 
