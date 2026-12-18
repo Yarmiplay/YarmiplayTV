@@ -16,4 +16,6 @@ class MpvPlayerAdapter(private val player: Player) : PlayerAdapter {
     override fun seek(position: Double) = player.seekFromSync(position)
     override fun seekAsUser(position: Double) = player.seek(position)
     override fun setSpeed(speed: Double) = player.setSpeed(speed)
+    override fun applyIfRevision(expected: Long, block: () -> Unit): Boolean =
+        player.applyIfRevision(expected, block)
 }

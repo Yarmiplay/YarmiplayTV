@@ -53,6 +53,13 @@ class SyncEngine(
     /** After a reset-to-start file switch the player reports position 0 until this time, like Syncplay's mpv wrapper. */
     private var resetIgnoreUntil: Double? = null
     /**
+     * The player was already playing when the link dropped. The next room's default pause is not a play the user
+     * pressed while waiting for this connection's first State, so it must not be published as one.
+     */
+    private var playingAcrossDisconnect = false
+    /** [PlayerAdapter.externalRevision] last time [poll] looked at the player. A newer value is a local play or pause. */
+    private var syncedExternal = 0L
+    /**
      * False between [onFileLoading] and [onFileLoaded]. The player already reports the new file
      * (paused at 0) before the room knows about it, which would otherwise look like a local pause + seek.
      */
@@ -62,6 +69,7 @@ class SyncEngine(
     val hasGlobalState: Boolean get() = lastGlobalUpdate != null
 
     fun onDisconnected() {
+        playingAcrossDisconnect = playerReady && !player.isPaused
         unpauseAt = null
         lastGlobalUpdate = null
         lastPlayerUpdate = null
@@ -92,6 +100,7 @@ class SyncEngine(
             }
         }
         updatePlayerStatus(readPlayerPaused(), readPlayerPosition())
+        syncedExternal = player.externalRevision
     }
 
     private fun determinePlayerStateChange(paused: Boolean, position: Double): Pair<Boolean, Boolean> {
@@ -189,49 +198,85 @@ class SyncEngine(
 
     fun updateGlobalState(position: Double, paused: Boolean, doSeek: Boolean, setBy: String?, messageAge: Double) {
         val adjusted = if (!paused) position + messageAge else position
-        val madeChangeOnPlayer = changePlayerStateAccordingToGlobalState(adjusted, paused, doSeek, setBy)
+        // A play or pause on the player itself, not yet polled, must win over a State that is still
+        // the room as it was. Applying that State here would undo the press before it is sent.
+        val localWins = playerReady && player.externalRevision != syncedExternal && player.isPaused != paused
+        val madeChangeOnPlayer = changePlayerStateAccordingToGlobalState(adjusted, paused, doSeek, setBy, localWins)
         // Re-read the player straight away (Syncplay's askPlayer) so the reply to this State
         // carries the state we just applied instead of the stale one from the last poll.
-        if (madeChangeOnPlayer) poll()
+        if (madeChangeOnPlayer || localWins) poll()
     }
 
-    private fun changePlayerStateAccordingToGlobalState(position: Double, paused: Boolean, doSeek: Boolean, setBy: String?): Boolean {
-        var madeChange = false
-        val pauseChanged = paused != getGlobalPaused() || paused != getPlayerPaused()
-        val diff = getPlayerPosition() - position
+    private fun changePlayerStateAccordingToGlobalState(position: Double, paused: Boolean, doSeek: Boolean, setBy: String?, localWins: Boolean): Boolean {
+        val firstState = lastGlobalUpdate == null
+        val observed = player.externalRevision
+        val localPaused = getPlayerPaused()
         val current = getPlayerPosition()
         val emptyRoomDefault = position == 0.0 && (setBy == null || setBy == host.username)
-        if (lastGlobalUpdate == null) madeChange = initPlayerState(position, paused, setBy)
+        // The server's first State is often still the default pause, and it can arrive after the user has already
+        // pressed play (the other client is visible as soon as Set/List land; State is on a 1 s timer). Applying that
+        // pause drops the press on the floor: nothing was sent yet, because there was no global state to differ from.
+        val keepLocalPlay = firstState && emptyRoomDefault && playerReady && !localPaused && !playingAcrossDisconnect
+        if (firstState) playingAcrossDisconnect = false
+        var madeChange = false
+        val pauseChanged = !keepLocalPlay && !localWins && (paused != getGlobalPaused() || paused != localPaused)
+        val diff = current - position
+        if (firstState) madeChange = initPlayerState(position, paused, observed, setBy, applyPause = !keepLocalPlay && !localWins) || madeChange
         globalPaused = paused
         globalPosition = if (emptyRoomDefault && current > 0.0) current else position
         lastGlobalUpdate = clock.now()
-        if (doSeek) madeChange = serverSeeked(position, setBy) || madeChange
+        if (doSeek) madeChange = serverSeeked(position, setBy, observed) || madeChange
         if (diff > settings.rewindThreshold && !doSeek && settings.rewindOnDesync && !(emptyRoomDefault && current > 0.0)) {
-            madeChange = rewindDueToTimeDifference(position, setBy) || madeChange
+            madeChange = rewindDueToTimeDifference(position, setBy, observed) || madeChange
         }
         if (!doSeek && !paused && settings.slowOnDesync) madeChange = slowDownToCoverTimeDifference(diff, setBy) || madeChange
-        if (!paused && pauseChanged) madeChange = serverUnpaused(setBy) || madeChange
-        else if (paused && pauseChanged) madeChange = serverPaused(setBy) || madeChange
+        if (!paused && pauseChanged) madeChange = serverUnpaused(setBy, observed) || madeChange
+        else if (paused && pauseChanged) madeChange = serverPaused(setBy, observed) || madeChange
+        if (keepLocalPlay) madeChange = publishPlayPressedBeforeFirstState() || madeChange
         return madeChange
     }
 
-    private fun initPlayerState(position: Double, paused: Boolean, setBy: String? = null): Boolean {
+    private fun initPlayerState(position: Double, paused: Boolean, observed: Long, setBy: String? = null, applyPause: Boolean = true): Boolean {
         if (!playerReady) return false
         val current = getPlayerPosition()
         if (position == 0.0 && (setBy == null || setBy == host.username) && current > 0.0) {
             globalPosition = current
-            setPlayerPaused(paused)
-            return true
+            if (applyPause) setPlayerPaused(paused, observed)
+            return applyPause
         }
-        setPosition(position)
-        setPlayerPaused(paused)
+        if (!applyPause) return false
+        setPosition(position, observed)
+        setPlayerPaused(paused, observed)
         return true
     }
 
-    private fun serverSeeked(position: Double, setBy: String?): Boolean {
+    /**
+     * The user pressed play before any server State. The room is still the untouched pause at 0, so the press is the
+     * thing to publish, under the same readiness and rewind rules as a press that lands after the first State.
+     */
+    private fun publishPlayPressedBeforeFirstState(): Boolean {
+        if (recentlyRewound() && globalPaused && !recentlyAdvanced()) {
+            setPlayerPaused(true)
+            playerPaused = true
+            return true
+        }
+        if (!instaplayConditionsMet()) {
+            setPlayerPaused(true)
+            playerPaused = true
+            host.changeReadyState(true, manuallyInitiated = true)
+            host.notify("You are ready. Waiting for the others; press play again to start anyway.")
+            return true
+        }
+        host.changeReadyState(!getPlayerPaused(), manuallyInitiated = false)
+        host.sendState(getPlayerPosition(), false, false, null, true)
+        playerPaused = false
+        return true
+    }
+
+    private fun serverSeeked(position: Double, setBy: String?, observed: Long): Boolean {
         if (host.username == setBy) return false
         val before = getPlayerPosition()
-        setPosition(position)
+        setPosition(position, observed)
         // A new file starting at 0 also arrives as a seek; "jumped from 00:00 to 00:00" would only be noise.
         if (abs(before - position) > Constants.SEEK_THRESHOLD) {
             host.notify("${setBy ?: "Someone"} jumped from ${formatTime(before)} to ${formatTime(position)}")
@@ -239,10 +284,10 @@ class SyncEngine(
         return true
     }
 
-    private fun rewindDueToTimeDifference(position: Double, setBy: String?): Boolean {
+    private fun rewindDueToTimeDifference(position: Double, setBy: String?, observed: Long): Boolean {
         if (host.username == setBy) return false
         if (position == 0.0 && (setBy == null || setBy == host.username)) return false
-        setPosition(position)
+        setPosition(position, observed)
         host.notify("Rewinded due to time difference with ${setBy ?: "the room"}")
         return true
     }
@@ -261,17 +306,17 @@ class SyncEngine(
         return false
     }
 
-    private fun serverUnpaused(setBy: String?): Boolean {
-        setPlayerPaused(false)
+    private fun serverUnpaused(setBy: String?, observed: Long): Boolean {
+        setPlayerPaused(false, observed)
         if (setBy != null && setBy != host.username) host.notify("$setBy unpaused")
         return true
     }
 
-    private fun serverPaused(setBy: String?): Boolean {
+    private fun serverPaused(setBy: String?, observed: Long): Boolean {
         if (host.username != setBy && !(getGlobalPosition() == 0.0 && setBy == null)) {
-            setPosition(getGlobalPosition())
+            setPosition(getGlobalPosition(), observed)
         }
-        setPlayerPaused(true)
+        setPlayerPaused(true, observed)
         if (setBy != null && setBy != host.username) host.notify("$setBy paused at ${formatTime(getGlobalPosition())}")
         return true
     }
@@ -287,8 +332,10 @@ class SyncEngine(
     fun onFileLoaded(resetPosition: Boolean, initialPosition: Double = 0.0) {
         fileReady = true
         val now = clock.now()
-        // The file opens paused, so playing now means play was pressed while it opened (a slow stream).
-        val playPressed = player.isFileLoaded && !player.isPaused
+        // Sample together. A play can land on another thread before the calls below; pausing from this
+        // older sample would undo it, and under load that thread runs before this one continues.
+        val observed = player.externalRevision
+        val playPressed = player.isFileLoaded && !player.isPaused && player.externalRevision == observed
         lastFileLoadTime = now
         val current = if (player.isFileLoaded) max(player.position, 0.0) else 0.0
         val pos = if (initialPosition > 0.0) initialPosition else if (current > 0.0) current else 0.0
@@ -296,17 +343,24 @@ class SyncEngine(
             resetIgnoreUntil = now + Constants.NEWFILE_IGNORE_TIME
             seekForFile(0.0)
             lastRewindTime = now
-            if (lastGlobalUpdate != null) setPlayerPaused(globalPaused)
-        } else if (lastGlobalUpdate != null) {
+            if (lastGlobalUpdate != null && !playPressed) pauseIfStill(globalPaused, observed)
+        } else if (lastGlobalUpdate != null && !playPressed) {
             val global = getGlobalPosition()
             seekForFile(if (global > 0.0) global else pos)
-            setPlayerPaused(getGlobalPaused())
-        } else if (pos > 0.0) {
+            pauseIfStill(getGlobalPaused(), observed)
+        } else if (pos > 0.0 && !playPressed) {
             seekForFile(pos)
         }
         if (lastPlayerUpdate != null) lastPlayerUpdate = now
         // The room's pause wins for now; the press counts once the switch can no longer be mistaken for it.
-        unpauseAt = if (playPressed && lastGlobalUpdate != null && getGlobalPaused()) now + REWIND_GUARD_AFTER_LOAD + 0.1 else null
+        val playingNow = player.isFileLoaded && !player.isPaused
+        unpauseAt = if ((playPressed || playingNow) && lastGlobalUpdate != null && getGlobalPaused()) now + REWIND_GUARD_AFTER_LOAD + 0.1 else null
+    }
+
+    /** Applies [paused] only if the player is still the one observed at [observed]. */
+    private fun pauseIfStill(paused: Boolean, observed: Long) {
+        if (!playerReady) return
+        player.setPausedWhen(paused, observed)
     }
 
     /**
@@ -331,22 +385,23 @@ class SyncEngine(
 
     // --- Helpers ----------------------------------------------------------------
 
-    private fun setPosition(position: Double) {
+    private fun setPosition(position: Double, observed: Long? = null) {
         val now = clock.now()
         if (lastPlayerUpdate != null) lastPlayerUpdate = now
         val rewound = lastRewindTime
         if (rewound != null && abs(now - rewound) < 1.0 && position > 5) return
-        if (playerReady) player.seek(max(position, 0.0))
+        if (!playerReady) return
+        if (observed != null) player.seekWhen(max(position, 0.0), observed) else player.seek(max(position, 0.0))
     }
 
-    private fun setPlayerPaused(paused: Boolean) {
+    private fun setPlayerPaused(paused: Boolean, observed: Long? = null) {
         if (!playerReady) return
         if (lastPlayerUpdate != null && !paused) lastPlayerUpdate = clock.now()
         if (paused && speedChanged) {
             player.setSpeed(1.0)
             speedChanged = false
         }
-        player.setPaused(paused)
+        if (observed != null) player.setPausedWhen(paused, observed) else player.setPaused(paused)
     }
 
     /**
