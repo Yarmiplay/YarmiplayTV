@@ -27,6 +27,12 @@ interface LibMpv : Library {
     fun mpv_set_property_string(ctx: Pointer, name: String, data: String): Int
     fun mpv_set_property(ctx: Pointer, name: String, format: Int, data: DoubleByReference): Int
     fun mpv_set_property(ctx: Pointer, name: String, format: Int, data: IntByReference): Int
+    /**
+     * Queues a property change and returns. The value is copied during the call.
+     * Safe while the core is opening, buffering or seeking, unlike [mpv_set_property].
+     */
+    fun mpv_set_property_async(ctx: Pointer, reply: Long, name: String, format: Int, data: IntByReference): Int
+    fun mpv_set_property_async(ctx: Pointer, reply: Long, name: String, format: Int, data: DoubleByReference): Int
     fun mpv_get_property_string(ctx: Pointer, name: String): Pointer?
     fun mpv_get_property(ctx: Pointer, name: String, format: Int, data: DoubleByReference): Int
     fun mpv_get_property(ctx: Pointer, name: String, format: Int, data: LongByReference): Int

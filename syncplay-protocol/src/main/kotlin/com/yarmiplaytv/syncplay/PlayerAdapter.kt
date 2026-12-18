@@ -25,6 +25,14 @@ interface PlayerAdapter {
     /** Seeks as a local/user-initiated action so [SyncEngine] broadcasts the new position to the room (e.g. single-file loop). */
     fun seekAsUser(position: Double) = seek(position)
     fun setSpeed(speed: Double)
+
+    /**
+     * Increments when pause, position, or speed changes on this player, including a change made past
+     * [LatestPlayerControl]. That wrapper drops a command queued against an older value, so a play or
+     * seek on the player itself is not overwritten by a room command that has not been applied yet.
+     * A player that leaves this at 0 does not track changes, and its queued commands are always applied.
+     */
+    val controlRevision: Long get() = 0L
 }
 
 fun interface Clock {

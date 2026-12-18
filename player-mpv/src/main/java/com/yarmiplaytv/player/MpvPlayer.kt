@@ -31,6 +31,7 @@ import kotlin.concurrent.thread
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 data class MpvOptions(
@@ -94,6 +95,12 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     @Volatile private var cachedPosition = 0.0
     @Volatile private var cachedPositionAt = 0L
     @Volatile private var cachedPaused = true
+    private val controlGeneration = AtomicLong()
+    override val controlRevision: Long get() = controlGeneration.get()
+
+    private fun bumpControl() {
+        controlGeneration.incrementAndGet()
+    }
     @Volatile private var cachedSpeed = 1.0
     @Volatile private var userSeekedFlag = false
     /** Set by [markUserSeek] so the next demuxer jump counts as this user's seek. */
@@ -491,6 +498,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         stall.reset()
         pendingStartPaused = startPaused
         cachedPaused = startPaused
+        bumpControl()
         cachedPosition = startPosition
         cachedPositionAt = now
         userSeekedFlag = false
@@ -550,6 +558,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         ac4.reset()
         latestLoad = -1
         userSeekedFlag = false
+        bumpControl()
         resetPresentation()
         mpv.command(arrayOf("stop"))
         _state.value = PlaybackState()
@@ -561,6 +570,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         cachedPaused = paused
         _state.update { it.copy(paused = paused) }
         mpv.setPropertyBoolean("pause", paused)
+        bumpControl()
     }
 
     override fun seek(position: Double) = performSeek(position, userInitiated = true)
@@ -580,6 +590,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         _state.update { it.copy(position = target, seeking = true) }
         ac4.seekTo(target)
         mpv.command(arrayOf("seek", target.toString(), "absolute+exact"))
+        bumpControl()
     }
 
     override fun seekRelative(offset: Double) {
@@ -592,6 +603,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         snapshotPosition()
         cachedSpeed = speed
         mpv.setPropertyDouble("speed", speed)
+        bumpControl()
     }
 
     override fun add(property: String, delta: Double) {

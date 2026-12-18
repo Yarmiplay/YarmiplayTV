@@ -232,6 +232,34 @@ class LibraryNavUiTest {
         assertTrue("the wrapped title stays inside the card", clips.height >= films.height)
     }
 
+    /** Server libraries share Continue watching's wrapping grid, so a long row moves down the page. */
+    @Test
+    fun `server library cards wrap down the page`() = runDesktopComposeUiTest(900, 900) {
+        val cards = (1..6).map { n ->
+            HomeLibraryCard("lib$n", "Library $n", null, null, HomeLibraryIcon.FOLDER) {}
+        }
+        val lifecycle = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MobileTheme(appPalette(app)) {
+                    Column(Modifier.size(760.dp, 900.dp).verticalScroll(rememberScrollState())) {
+                        DesktopServerLibraryRow(cards)
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        val first = onNodeWithTag("home_library_lib1").fetchSemanticsNode().boundsInRoot
+        val fourth = onNodeWithTag("home_library_lib4").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "library 4 sits on the next row (${fourth.top} vs ${first.bottom})",
+            fourth.top >= first.bottom - 1f,
+        )
+        assertTrue("the next row starts at the left edge of the grid", fourth.left <= first.right)
+    }
+
     private fun ComposeUiTest.showLibraryRows(usePhoneRow: Boolean, cards: List<HomeLibraryCard>) {
         val lifecycle = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }

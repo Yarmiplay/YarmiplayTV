@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.net.URI
 import java.nio.file.Paths
+import java.util.concurrent.atomic.AtomicLong
 
 data class DesktopMpvOptions(
     /**
@@ -116,6 +117,12 @@ class DesktopMpvPlayer(
     @Volatile private var cachedPosition = 0.0
     @Volatile private var cachedPositionAt = 0L
     @Volatile private var cachedPaused = true
+    private val controlGeneration = AtomicLong()
+    override val controlRevision: Long get() = controlGeneration.get()
+
+    private fun bumpControl() {
+        controlGeneration.incrementAndGet()
+    }
     @Volatile private var cachedSpeed = 1.0
     @Volatile private var userSeekedFlag = false
     /** Set by [markUserSeek] so the next demuxer jump counts as this user's seek. */
@@ -173,6 +180,7 @@ class DesktopMpvPlayer(
         currentUrl = url
         explicitAid = null
         cachedPaused = startPaused
+        bumpControl()
         cachedPosition = startPosition
         cachedPositionAt = now
         userSeekedFlag = false
@@ -220,6 +228,7 @@ class DesktopMpvPlayer(
         explicitAid = null
         latestLoad = -1
         userSeekedFlag = false
+        bumpControl()
         resetPresentation()
         core.command("stop")
         _state.value = PlaybackState()
@@ -230,7 +239,9 @@ class DesktopMpvPlayer(
         snapshotPosition()
         cachedPaused = paused
         _state.update { it.copy(paused = paused) }
-        core.setFlag("pause", paused)
+        // Async: a busy core (opening, buffering, seeking) must not block the caller.
+        core.setFlagAsync("pause", paused)
+        bumpControl()
     }
 
     override fun seek(position: Double) = performSeek(position, userInitiated = true)
@@ -248,7 +259,8 @@ class DesktopMpvPlayer(
         cachedPositionAt = now
         signals.position(now / 1_000_000, seeking = true)
         _state.update { it.copy(position = target, seeking = true) }
-        core.command("seek", target.toString(), "absolute+exact")
+        core.commandAsync("seek", target.toString(), "absolute+exact")
+        bumpControl()
     }
 
     override fun seekRelative(offset: Double) {
@@ -260,7 +272,8 @@ class DesktopMpvPlayer(
     override fun setSpeed(speed: Double) {
         snapshotPosition()
         cachedSpeed = speed
-        core.setDouble("speed", speed)
+        core.setDoubleAsync("speed", speed)
+        bumpControl()
     }
 
     override fun add(property: String, delta: Double) {

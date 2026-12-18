@@ -17,6 +17,7 @@ on:
       - scripts/snap-store.sh
       - scripts/snap-store-route.sh
       - scripts/flatpak_gradle_sources.py
+      - scripts/flatpak-prefetch.sh
       - scripts/retry.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
@@ -33,6 +34,7 @@ on:
       - scripts/snap-store.sh
       - scripts/snap-store-route.sh
       - scripts/flatpak_gradle_sources.py
+      - scripts/flatpak-prefetch.sh
       - scripts/retry.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
@@ -285,10 +287,30 @@ jobs:
           path: gradle-sources.json
           retention-days: 7
 
+      # On the host, where GitHub is reachable. The Flatpak container's git clones die on
+      # connection errors and HTTP 503. The libplacebo archives are checksummed and copied
+      # into the builder cache.
+      - name: libplacebo release archive
+        run: scripts/retry.sh scripts/flatpak-prefetch.sh packaging/flatpak/com.yarmiplay.TV.yml "${{ runner.temp }}/libplacebo-prefetch"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libplacebo-src
+          path: ${{ runner.temp }}/libplacebo-prefetch/downloads
+          if-no-files-found: error
+          retention-days: 7
+
   flatpak:
     needs: flatpak-sources
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # Full-history checkout from this container otherwise dies with "curl 92 HTTP/2 stream reset" / early EOF.
+    env:
+      GIT_CONFIG_COUNT: "2"
+      GIT_CONFIG_KEY_0: http.version
+      GIT_CONFIG_VALUE_0: HTTP/1.1
+      GIT_CONFIG_KEY_1: http.postBuffer
+      GIT_CONFIG_VALUE_1: "524288000"
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       # /var/lib/flatpak on a volume rather than the image's overlay filesystem: once Flathub has newer runtimes than
@@ -325,8 +347,22 @@ jobs:
           key: ${{ steps.cache-key.outputs.key }}
           restore-keys: flatpak-builder-v2-
 
+      # flatpak-builder looks up an archive as downloads/<sha256>/<filename> and does not fetch it again
+      # when that file is already there. This is the copy made on the host above.
+      - uses: actions/download-artifact@v8
+        with:
+          name: libplacebo-src
+          path: libplacebo-src
+
+      - name: Seed the libplacebo archive
+        run: |
+          mkdir -p .flatpak-builder/downloads
+          cp -a libplacebo-src/. .flatpak-builder/downloads/
+          FLATPAK_PREFETCH_OFFLINE=1 scripts/flatpak-prefetch.sh packaging/flatpak/com.yarmiplay.TV.yml .flatpak-builder
+
       # flatpak-builder doesn't retry downloads, and ffmpeg.org drops connections from CI runners now and then.
-      # What's fetched here (into the state directory) the build doesn't download again.
+      # What's fetched here (into the state directory) the build doesn't download again. libplacebo is already
+      # in that directory, so this does not clone it or its Nuklear submodule.
       - name: Runtimes and sources
         run: |
           scripts/retry.sh flatpak-builder --install-deps-from=flathub --install-deps-only --disable-rofiles-fuse \
