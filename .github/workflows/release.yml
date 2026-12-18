@@ -132,57 +132,57 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # The app's first bundle has to be uploaded by hand. Releases are rolled out to the track straight away, or get
-  # the status in the variable PLAY_RELEASE_STATUS; without it, a release Play refuses (it only takes drafts while
-  # the app has never been reviewed) is uploaded again as a draft. Play rejects a version code it has seen, so a
-  # manual run only uploads a version that isn't on Play yet.
+  # The app's first bundle has to be uploaded by hand. Releases roll out with status completed, or
+  # PLAY_RELEASE_STATUS when that variable is set. Play allows one open edit per app, and creating
+  # another edit deletes the open one. This job shares google-play-com.yarmiplaytv with Play tracks
+  # status (cancel-in-progress: false, queue: max) so a snapshot waits instead of deleting this edit,
+  # and a later snapshot does not cancel this job while it is waiting. A deleted edit or other upload
+  # error retries the same status. A draft is uploaded only when Play refuses a rolled-out release
+  # (a draft app that has never been reviewed). A version code Play already has is left as it is.
   play:
     needs: bundle
     if: (github.ref_type == 'tag' || inputs.play) && vars.PLAY_TRACK != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Retries upload the bundle again. One attempt is about a minute; three plus a draft need the room.
+    timeout-minutes: 45
+    concurrency:
+      group: google-play-com.yarmiplaytv
+      cancel-in-progress: false
+      queue: max
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: play-bundle-*
           merge-multiple: true
           path: bundle
 
-      - id: upload
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
-        continue-on-error: true
+      # The action declares node24. action.yml defaults are applied by scripts/play_upload.py, which
+      # runs this commit's node entry so it can read the error text (the action has no error output).
+      - uses: actions/setup-node@v7
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.yarmiplaytv
-          releaseFiles: bundle/*.aab
-          track: ${{ vars.PLAY_TRACK }}
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
-          mappingFile: bundle/mapping.txt
-          debugSymbols: bundle/native-debug-symbols.zip
+          node-version: 24
 
-      - name: Upload as a draft instead
-        id: draft
-        if: steps.upload.outcome == 'failure'
-        continue-on-error: true
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+      # path is required: a checkout without it would replace the workspace, including the bundle.
+      - name: Play upload action
+        uses: actions/checkout@v7
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.yarmiplaytv
-          releaseFiles: bundle/*.aab
-          track: ${{ vars.PLAY_TRACK }}
-          status: draft
-          mappingFile: bundle/mapping.txt
-          debugSymbols: bundle/native-debug-symbols.zip
+          repository: r0adkll/upload-google-play
+          ref: e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+          path: .play-upload-action
+          persist-credentials: false
 
-      - name: Draft warning
-        if: steps.upload.outcome == 'failure' && steps.draft.outcome == 'success'
-        run: echo "::warning::Play refused a rolled-out release, so it was uploaded as a draft; roll it out in the Play Console"
-
-      # Retagging the same version rebuilds the AAB but Play rejects a version code it already has
-      # (see comment above). Treat that as success so Release stays green after a prior upload.
-      - name: Accept version already on Play
-        if: steps.upload.outcome == 'failure' && steps.draft.outcome == 'failure'
-        run: echo "::warning::Play rejected the upload (version code already used). Keeping the existing Play release; signed AAB is still the play-bundle artifact."
+      - name: Upload to the Play track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+          PLAY_UPLOAD_ACTION: ${{ github.workspace }}/.play-upload-action
+        run: python3 scripts/play_upload.py
 
   windows-installers:
     runs-on: windows-latest
