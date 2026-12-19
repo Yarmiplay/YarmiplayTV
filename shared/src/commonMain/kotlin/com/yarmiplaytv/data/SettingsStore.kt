@@ -404,6 +404,11 @@ data class AppSettings(
      * On puts the Player tab back. Playback still opens the player, and the now-playing bar does too.
      */
     val showPlayerTab: Boolean = false,
+    /**
+     * Desktop side list. Off (the default) puts Playlist, Chat and Room there as separate items while in a room.
+     * On folds them back into one Room item, which then shows the three sections together.
+     */
+    val mergeRoomSidebar: Boolean = false,
     /** The user agreed to the community rules, asked once before the first room join. */
     val acceptedRoomRules: Boolean = false,
     /** The name YarmiplayServerTV hosts see when approving this device; empty uses the platform's. */
@@ -571,6 +576,7 @@ class SettingsStore(
         val iconLabels = booleanPreferencesKey("icon_labels")
         val compactPlaylist = booleanPreferencesKey("compact_playlist")
         val showPlayerTab = booleanPreferencesKey("show_player_tab")
+        val mergeRoomSidebar = booleanPreferencesKey("merge_room_sidebar")
         val acceptedRoomRules = booleanPreferencesKey("room_rules_accepted")
         /** Followed by "host:port/room"; the value is the playlist, one entry per line. */
         const val ROOM_PLAYLIST_PREFIX = "room_playlist:"
@@ -807,6 +813,7 @@ class SettingsStore(
             iconLabels = p[Keys.iconLabels] ?: true,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
             showPlayerTab = p[Keys.showPlayerTab] ?: false,
+            mergeRoomSidebar = p[Keys.mergeRoomSidebar] ?: false,
             acceptedRoomRules = p[Keys.acceptedRoomRules] ?: false,
             deviceName = p[Keys.deviceName] ?: "",
             addSharedServers = p[Keys.addSharedServers] ?: true,
@@ -1213,6 +1220,8 @@ class SettingsStore(
     suspend fun saveCompactPlaylist(on: Boolean) = dataStore.edit { it[Keys.compactPlaylist] = on }
 
     suspend fun saveShowPlayerTab(on: Boolean) = dataStore.edit { it[Keys.showPlayerTab] = on }
+
+    suspend fun saveMergeRoomSidebar(on: Boolean) = dataStore.edit { it[Keys.mergeRoomSidebar] = on }
 
     suspend fun saveAcceptedRoomRules(accepted: Boolean) = dataStore.edit { it[Keys.acceptedRoomRules] = accepted }
 

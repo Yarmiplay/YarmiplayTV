@@ -13,6 +13,10 @@ sealed interface Screen {
     data object Home : Screen { override val key = "home" }
     data object SyncplayConnect : Screen { override val key = "syncplay" }
     data object Room : Screen { override val key = "room" }
+    /** Desktop side list: the room's shared playlist, while in a room and the Room items are split. */
+    data object RoomPlaylist : Screen { override val key = "room-playlist" }
+    /** Desktop side list: the room's chat, while in a room and the Room items are split. */
+    data object RoomChat : Screen { override val key = "room-chat" }
     data object JellyfinLogin : Screen { override val key = "jellyfin" }
     data object PlexLogin : Screen { override val key = "plex" }
     data object Servers : Screen { override val key = "servers" }

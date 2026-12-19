@@ -196,7 +196,7 @@ object ClassicWindows {
     fun open(screen: Screen) {
         when (screen) {
             Screen.Player -> showPlayer()
-            Screen.Room, Screen.SyncplayConnect -> nav.popTo(Screen.Room)
+            Screen.Room, Screen.SyncplayConnect, Screen.RoomPlaylist, Screen.RoomChat -> nav.popTo(Screen.Room)
             else -> {
                 nav.push(screen)
                 raiseRoom()
@@ -260,7 +260,7 @@ fun ClassicRoomWindow(container: AppContainer, onRegularView: () -> Unit) {
         snapshotFlow { nav.current }.collect { if (it == Screen.Player) { nav.back(); ClassicWindows.showPlayer() } }
     }
 
-    val over = nav.current.takeIf { it != Screen.Room && it != Screen.SyncplayConnect && it != Screen.Player }
+    val over = nav.current.takeIf { it != Screen.Room && it != Screen.SyncplayConnect && it != Screen.RoomPlaylist && it != Screen.RoomChat && it != Screen.Player }
     // The window paints its own background, so it also sets the text colour on it: the screens shown over the room
     // (settings, the library, …) leave plain text to that colour, which is black otherwise.
     CompositionLocalProvider(LocalContentColor provides AppColors.Text) {

@@ -63,6 +63,11 @@ class ManagedRoomUiTest {
         compose.onNodeWithTag("tab_Room").performClick()
     }
 
+    private fun openRoomPane() {
+        compose.waitUntilExactlyOneExists(hasTestTag("room_tabs"), 10_000)
+        compose.onNodeWithTag("room_tab_room").performClick()
+    }
+
     @Test
     fun identifyingWithThePasswordMakesUsAnOperatorWhoCanMarkOthersReady() {
         val managed = syncplay.makeManaged("movie night", "AB-123-456")
@@ -70,6 +75,7 @@ class ManagedRoomUiTest {
         syncplay.addPeer("Alex", ready = true, operator = true)
         state.joinRoom(syncplay, managed)
         openRoomSheet()
+        openRoomPane()
 
         compose.waitUntilAtLeastOneExists(hasText("Managed room · only operators control playback and the playlist"), 10_000)
         compose.onNodeWithText("Alex ★ operator").assertExists()
@@ -97,6 +103,7 @@ class ManagedRoomUiTest {
         created += managed
         state.joinRoom(syncplay, managed)
         openRoomSheet()
+        openRoomPane()
         compose.waitUntilExactlyOneExists(hasTestTag("operator_password_field"), 10_000)
         compose.waitForIdle()
         runCatching { compose.onNodeWithTag("operator_password_field").performScrollTo() }
@@ -110,6 +117,7 @@ class ManagedRoomUiTest {
     fun creatingAManagedRoomJoinsItAsItsOperator() {
         state.joinRoom(syncplay)
         openRoomSheet()
+        openRoomPane()
         compose.waitUntilExactlyOneExists(hasTestTag("managed_create_field"), 10_000)
         compose.waitForIdle()
         runCatching { compose.onNodeWithTag("managed_create_field").performScrollTo() }
@@ -147,6 +155,7 @@ class ManagedRoomUiTest {
         assertEquals(room, syncplay.room)
         val password = container.sync.savedOperatorPassword(room)!!
 
+        openRoomPane()
         compose.waitUntilAtLeastOneExists(hasText("Managed room · you're an operator"), 10_000)
         // Each has its own copy button. Not clicked: the emulator shares its clipboard with the host's.
         compose.onNodeWithText("Room: $room").assertExists()
@@ -159,20 +168,39 @@ class ManagedRoomUiTest {
     fun theRoomTabShowsThePlaylistChatUsersAndThenSwitching() {
         val managed = syncplay.makeManaged("movie night", "AB-123-456")
         created += managed
-        state.joinRoom(syncplay, managed)
         openRoomSheet()
+        compose.waitUntilExactlyOneExists(hasTestTag("field_host"), 10_000)
+        compose.onNodeWithTag("room_tabs").assertDoesNotExist()
+
+        state.joinRoom(syncplay, managed)
+        compose.waitUntilExactlyOneExists(hasTestTag("room_tabs"), 10_000)
+        compose.onNodeWithTag("room_tab_playlist").assertExists()
+        compose.onNodeWithTag("room_tab_chat").assertExists()
+        compose.onNodeWithTag("room_tab_room").assertExists()
+        compose.onNodeWithText("Shared playlist").assertExists()
+        compose.onNodeWithTag("room_pane_playlist").assertExists()
+
+        compose.onNodeWithTag("room_tab_chat").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("toggle_chat"), 5_000)
+
+        openRoomPane()
         compose.waitUntilExactlyOneExists(hasTestTag("managed_room_info"), 10_000)
         val order = listOf(
-            compose.onNodeWithText("Shared playlist"),
-            compose.onNodeWithTag("toggle_chat"),
             compose.onNodeWithTag("ready_toggle"),
             compose.onNodeWithText("Switch room"),
             compose.onNodeWithTag("managed_room_info"),
             compose.onNodeWithTag("managed_create_field"),
             compose.onNodeWithTag("disconnect"),
-        // Unclipped, since the last ones are scrolled out of view.
         ).map { it.fetchSemanticsNode().positionInRoot.y }
         assertEquals(order.sorted(), order)
+
+        // Below the fold on a phone. performClick injects a touch at the node's position, which misses
+        // a control that is scrolled out of view; the action itself is what Disconnect runs.
+        runCatching { compose.onNodeWithTag("disconnect").performScrollTo() }
+        compose.onNodeWithTag("disconnect").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntilExactlyOneExists(hasTestTag("field_host"), 10_000)
+        compose.onNodeWithTag("room_tabs").assertDoesNotExist()
+        compose.onNodeWithTag("chat_field").assertDoesNotExist()
     }
 
     companion object {

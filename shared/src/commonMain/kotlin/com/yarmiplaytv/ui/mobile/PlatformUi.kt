@@ -64,6 +64,9 @@ expect fun Modifier.videoGestures(input: PlayerInput): Modifier
 
 enum class RoomPanelTab(val label: String) { ROOM("Room"), PLAYLIST("Playlist"), CHAT("Chat"), MAL("List") }
 
+/** The three room sections on Android tabs and the desktop side list. Playlist is first so it can be the default. */
+enum class RoomPane(val label: String) { PLAYLIST("Playlist"), CHAT("Chat"), ROOM("Room") }
+
 /**
  * Desktop shows room, playlist and chat in a side panel next to the video: opens it on [tab] (or closes it
  * when it's already showing that tab) and returns true. Android returns false and uses bottom sheets.
