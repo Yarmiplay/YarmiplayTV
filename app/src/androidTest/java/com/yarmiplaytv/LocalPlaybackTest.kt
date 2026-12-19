@@ -133,8 +133,8 @@ class LocalPlaybackTest {
             )
             assertEquals("leaving the player must not issue a pause/seek", revision, container.player.controlRevision)
             compose.onNodeWithTag("mini_player").performClick()
-            compose.waitUntilExactlyOneExists(hasTestTag("player"), 10_000)
-            compose.waitUntilExactlyOneExists(hasTestTag("audio_wave"), 5_000)
+            // The wave keeps drawing while music plays, so wait on navigation rather than Compose idle.
+            compose.waitUntil(10_000) { TestSupport.app.screens.lastOrNull() == Screen.Player }
             Thread.sleep(800)
             assertFalse(container.player.isPaused)
             assertTrue(container.player.currentPosition() > beforeLeave + 0.8)
@@ -170,7 +170,7 @@ class LocalPlaybackTest {
             )
             assertEquals(revision, container.player.controlRevision)
             bringBack()
-            compose.waitUntilExactlyOneExists(hasTestTag("player"), 10_000)
+            compose.waitUntil(10_000) { TestSupport.app.screens.lastOrNull() == Screen.Player }
             assertFalse(container.player.isPaused)
             assertEquals(revision, container.player.controlRevision)
         } finally {

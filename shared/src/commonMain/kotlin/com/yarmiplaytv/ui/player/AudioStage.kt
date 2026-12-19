@@ -1,6 +1,5 @@
 package com.yarmiplaytv.ui.player
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,11 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,8 +76,9 @@ fun BoxScope.AudioStage(
     val heading = state.mediaTitle ?: title
     val byline = state.mediaArtist ?: subtitle
     val motion = remember(state.url) { LiveWave() }
-    // Read only inside Canvas, so a new frame redraws the wave and does not recompose the title and cover.
-    val clock = remember(state.url) { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // Draw-only host: each frame invalidates the wave canvas and does not write snapshot state,
+    // so the title stays put and Compose can go idle between draws.
+    val waveHost = remember(state.url) { WaveHost() }
     LaunchedEffect(state.paused, state.buffering, state.url) {
         if (state.paused || state.buffering) return@LaunchedEffect
         var last = 0L
@@ -85,7 +91,7 @@ fun BoxScope.AudioStage(
                     Waveform.idleInto(motion.phase, motion.sampled)
                 }
                 Waveform.approachInto(motion.wave, motion.sampled, dt)
-                clock.longValue = now
+                waveHost.redraw()
             }
         }
     }
@@ -101,31 +107,12 @@ fun BoxScope.AudioStage(
                 ),
             ),
         )
-        Canvas(Modifier.fillMaxSize().testTag("audio_wave")) {
-            if (clock.longValue < 0L) return@Canvas
-            val n = motion.wave.size
-            if (n < 2) return@Canvas
-            val mid = size.height * 0.50f
-            val amp = size.height * (if (compact) 0.16f else 0.22f)
-            val path = Path()
-            addSmoothWave(path, n, size.width, mid, amp, motion.wave, top = true)
-            addSmoothWave(path, n, size.width, mid, amp, motion.wave, top = false)
-            path.close()
-            drawPath(path, brush = Brush.verticalGradient(fill, startY = mid - amp, endY = mid + amp))
-            val stroke = Path()
-            addSmoothWave(stroke, n, size.width, mid, amp, motion.wave, top = true)
-            drawPath(
-                stroke,
-                color = accent.copy(alpha = 0.95f),
-                style = Stroke(width = if (compact) 3.5f else 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-            drawLine(
-                color = accent.copy(alpha = 0.28f),
-                start = Offset(0f, mid),
-                end = Offset(size.width, mid),
-                strokeWidth = 2f,
-            )
-        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .testTag("audio_wave")
+                .then(AudioWaveElement(waveHost, motion, accent, fill, compact)),
+        )
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 32.dp).padding(bottom = if (compact) 72.dp else 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -177,6 +164,80 @@ private class LiveWave {
     var phase = 0f
     val wave = FloatArray(Waveform.POINTS).also { Waveform.idleInto(0f, it) }
     val sampled = FloatArray(Waveform.POINTS)
+}
+
+private class WaveHost {
+    var node: AudioWaveNode? = null
+    fun redraw() {
+        node?.invalidateDraw()
+    }
+}
+
+private data class AudioWaveElement(
+    val host: WaveHost,
+    val motion: LiveWave,
+    val accent: Color,
+    val fill: List<Color>,
+    val compact: Boolean,
+) : ModifierNodeElement<AudioWaveNode>() {
+    override fun create() = AudioWaveNode(host, motion, accent, fill, compact)
+
+    override fun update(node: AudioWaveNode) {
+        node.host = host
+        node.motion = motion
+        node.accent = accent
+        node.fill = fill
+        node.compact = compact
+        host.node = node
+        node.invalidateDraw()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "audioWave"
+    }
+}
+
+private class AudioWaveNode(
+    var host: WaveHost,
+    var motion: LiveWave,
+    var accent: Color,
+    var fill: List<Color>,
+    var compact: Boolean,
+) : Modifier.Node(), DrawModifierNode {
+    override fun onAttach() {
+        host.node = this
+    }
+
+    override fun onDetach() {
+        if (host.node === this) host.node = null
+    }
+
+    override fun ContentDrawScope.draw() {
+        val n = motion.wave.size
+        if (n >= 2) {
+            val mid = size.height * 0.50f
+            val amp = size.height * (if (compact) 0.16f else 0.22f)
+            val path = Path()
+            addSmoothWave(path, n, size.width, mid, amp, motion.wave, top = true)
+            addSmoothWave(path, n, size.width, mid, amp, motion.wave, top = false)
+            path.close()
+            drawPath(path, brush = Brush.verticalGradient(fill, startY = mid - amp, endY = mid + amp))
+            val stroke = Path()
+            addSmoothWave(stroke, n, size.width, mid, amp, motion.wave, top = true)
+            drawPath(
+                stroke,
+                color = accent.copy(alpha = 0.95f),
+                style = Stroke(width = if (compact) 3.5f else 5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+            drawLine(
+                color = accent.copy(alpha = 0.28f),
+                start = Offset(0f, mid),
+                end = Offset(size.width, mid),
+                strokeWidth = 2f,
+            )
+        }
+        drawContent()
+    }
 }
 
 /** Quadratic mid-point curve so the centre wave stays smooth as samples move. */
