@@ -44,7 +44,7 @@ wait_for_apks() {
   fi
 }
 
-safety_net="com.yarmiplaytv.screenshots.MobileScreenshotTest,com.yarmiplaytv.synccheck.SyncCheckTest,com.yarmiplaytv.tv.TvNavigationTest,com.yarmiplaytv.tv.TvScreenshotTest"
+safety_net="com.yarmiplaytv.screenshots.MobileScreenshotTest,com.yarmiplaytv.synccheck.SyncCheckTest,com.yarmiplaytv.tv.TvNavigationTest,com.yarmiplaytv.tv.TvScreenshotTest,com.yarmiplaytv.tv.TvServerLibraryFocusTest"
 playback="com.yarmiplaytv.LocalPlaybackTest"
 case "$mode" in
   snapshot)

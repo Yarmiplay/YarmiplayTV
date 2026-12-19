@@ -29,10 +29,10 @@ class DownloadSiteLinuxTest(unittest.TestCase):
             dist = os.path.join(tmp, "dist")
             out = os.path.join(tmp, "site")
             os.makedirs(dist)
-            image = os.path.join(dist, "YarmiplayTV-3.7.14-x86_64.AppImage")
+            image = os.path.join(dist, "YarmiplayTV-3.7.15-x86_64.AppImage")
             with open(image, "wb") as f:
                 f.write(b"appimage")
-            download_site.build(dist, out, "3.7.14", None, "3.7.14")
+            download_site.build(dist, out, "3.7.15", None, "3.7.15")
             self.assertTrue(os.path.isfile(os.path.join(out, "YarmiplayTV.AppImage")))
             with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
                 page = f.read()

@@ -1,6 +1,5 @@
 package com.yarmiplaytv.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.yarmiplaytv.media.jellyfin.JellyfinSession
@@ -11,12 +10,16 @@ import com.yarmiplaytv.media.plex.PlexSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -92,7 +95,7 @@ class DesktopSettingsTest {
 
     @Test
     fun `single-server settings from older versions become one-item lists`() = runBlocking {
-        val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { tmp.newFolder("legacy").resolve("settings.preferences_pb").toOkioPath() })
+        val dataStore = desktopPreferencesDataStore(tmp.newFolder("legacy").resolve("settings.preferences_pb"))
         dataStore.edit {
             it[stringPreferencesKey("jf_url")] = "http://192.168.1.20:8096"
             it[stringPreferencesKey("jf_server_name")] = "Living Room"
@@ -221,10 +224,10 @@ class DesktopSettingsTest {
     @Test
     fun `defaults for TV vs phone and tablet`() = runBlocking {
         val tvFile = tmp.newFolder("tv").resolve("settings.preferences_pb")
-        val tvStore = SettingsStore(PreferenceDataStoreFactory.createWithPath(produceFile = { tvFile.toOkioPath() }), isTv = true)
+        val tvStore = SettingsStore(desktopPreferencesDataStore(tvFile), isTv = true)
 
         val phoneFile = tmp.newFolder("phone").resolve("settings.preferences_pb")
-        val phoneStore = SettingsStore(PreferenceDataStoreFactory.createWithPath(produceFile = { phoneFile.toOkioPath() }), isTv = false)
+        val phoneStore = SettingsStore(desktopPreferencesDataStore(phoneFile), isTv = false)
 
         val tvSettings = tvStore.current()
         assertFalse("TV PiP should be off by default", tvSettings.playback.pictureInPicture)
@@ -319,5 +322,29 @@ class DesktopSettingsTest {
 
         store.deleteSavedPlaylist(saved.id)
         assertTrue(store.savedPlaylists.first().isEmpty())
+    }
+
+    @Test
+    fun `concurrent reads and writes do not fail the settings file replace`() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = desktopSettingsStore(tmp.newFolder("concurrent"), scope)
+        // deviceId writes the file first, matching AppContainer startup before a later save.
+        store.deviceId()
+        coroutineScope {
+            val collector = launch { store.settings.collect { } }
+            List(8) {
+                async(Dispatchers.IO) {
+                    repeat(40) { i ->
+                        store.current()
+                        store.saveShowPlayerTab(i % 2 == 0)
+                        store.saveLastSeenVersion("3.7.15")
+                        store.current()
+                    }
+                }
+            }.awaitAll()
+            collector.cancel()
+        }
+        assertEquals("3.7.15", store.current().lastSeenVersion)
+        scope.coroutineContext.job.cancelAndJoin()
     }
 }

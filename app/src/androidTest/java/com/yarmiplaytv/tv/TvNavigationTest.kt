@@ -1,8 +1,10 @@
 package com.yarmiplaytv.tv
 
 import android.view.KeyEvent
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -383,6 +385,54 @@ class TvNavigationTest {
         tv.awaitGone("Off")
         tv.awaitGone(HIDE_HINT)
         assertEquals(true, container.player.state.value.paused)
+    }
+
+    @Test
+    fun emptyPlaylistConfirmKeepsFocusOnTv() {
+        scenarios.clipPlayingInRoom()
+        launch()
+        waitUntil(10_000) { container.player.state.value.fileLoaded }
+        waitUntil(5_000) { container.sync.room.value.playlist.size == 3 }
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitFocus("Play/pause")
+        for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot", "Menus")) {
+            tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            tv.awaitFocus(next)
+        }
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitFocus("I'm ready")
+        tv.key(KeyEvent.KEYCODE_DPAD_UP)
+        tv.awaitFocus("Room")
+        tv.key(KeyEvent.KEYCODE_DPAD_LEFT)
+        tv.awaitFocus("Shared playlist")
+        tv.key(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.waitForIdle()
+        // Walk the playlist actions until Empty playlist is focused.
+        repeat(8) {
+            val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
+            val labels = focused.flatMap { node ->
+                node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.map { it.text }
+            }
+            if (labels.any { it.contains("Empty playlist") }) return@repeat
+            tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        }
+        tv.awaitFocus("Empty playlist")
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.await("Remove every entry for everyone in the room?")
+        tv.awaitFocus("Empty playlist")
+        compose.onNodeWithTag("playlist_empty_confirm").assertIsFocused()
+        tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        tv.awaitFocus("Cancel")
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitGone("Remove every entry for everyone in the room?")
+        tv.awaitFocus("Empty playlist")
+        compose.onNodeWithTag("playlist_empty").assertIsFocused()
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitFocus("Empty playlist")
+        compose.onNodeWithTag("playlist_empty_confirm").assertIsFocused()
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.await("The playlist is empty.")
+        tv.awaitFocus("Add from your libraries")
     }
 
     @Test

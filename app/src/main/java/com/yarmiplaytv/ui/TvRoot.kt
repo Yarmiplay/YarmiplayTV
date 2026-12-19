@@ -109,11 +109,7 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                         val ghost by container.ghostLibraries.home.collectAsStateWithLifecycle()
                         val known = screen.libraryId?.let { id -> ghost.posters.firstOrNull { it.library.id == id }?.style }
                         val drawn = if (screen.style != ServerLibraryStyle.LIST) screen.style else known ?: ServerLibraryStyle.LIST
-                        if (drawn == ServerLibraryStyle.LIST) {
-                            SharedScreen { com.yarmiplaytv.ui.mobile.ServerLibrariesScreen(container, nav, screen) }
-                        } else {
-                            TvServerLibrariesScreen(container, nav, screen)
-                        }
+                        TvServerLibrariesScreen(container, nav, screen.copy(style = drawn, inferStyle = false))
                     }
                 }
             }
