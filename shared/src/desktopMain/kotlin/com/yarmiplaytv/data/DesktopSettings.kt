@@ -1,12 +1,24 @@
 package com.yarmiplaytv.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.FileStorage
+import androidx.datastore.core.InterProcessCoordinator
+import androidx.datastore.core.ReadScope
+import androidx.datastore.core.Storage
+import androidx.datastore.core.StorageConnection
+import androidx.datastore.core.WriteScope
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesFileSerializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import okio.Path.Companion.toOkioPath
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
+import java.nio.file.AccessDeniedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -85,10 +97,79 @@ fun desktopSettingsStore(
     val file = File(dir, "settings.preferences_pb")
     makeSettingsPrivate(dir, file)
     return SettingsStore(
-        PreferenceDataStoreFactory.createWithPath(scope = scope, produceFile = { file.toOkioPath() }),
+        desktopPreferencesDataStore(file, scope),
         isTv = false,
         isDesktop = true,
     )
+}
+
+/**
+ * File-backed preferences for desktop. Reads wait for an in-flight replace: DataStore's own
+ * reader opens the destination even when a write holds the lock, and on Windows that open
+ * handle makes `Files.move` fail with AccessDeniedException.
+ */
+fun desktopPreferencesDataStore(
+    file: File,
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+): DataStore<Preferences> = PreferenceDataStoreFactory.create(
+    storage = SerializedStorage(
+        FileStorage(
+            serializer = PreferencesFileSerializer,
+            produceFile = { file },
+        ),
+    ),
+    scope = scope,
+)
+
+/**
+ * Serializes DataStore reads with writes. [FileStorage.readScope] uses [Mutex.tryLock] and still
+ * opens the file when the lock is busy, which is what races the Windows atomic replace.
+ */
+internal class SerializedStorage<T>(private val delegate: Storage<T>) : Storage<T> {
+    override fun createConnection(): StorageConnection<T> = SerializedConnection(delegate.createConnection())
+}
+
+private class SerializedConnection<T>(
+    private val delegate: StorageConnection<T>,
+) : StorageConnection<T> {
+    private val mutex = Mutex()
+
+    override val coordinator: InterProcessCoordinator
+        get() = delegate.coordinator
+
+    override suspend fun <R> readScope(block: suspend ReadScope<T>.(locked: Boolean) -> R): R =
+        mutex.withLock { delegate.readScope(block) }
+
+    override suspend fun writeScope(block: suspend WriteScope<T>.() -> Unit) {
+        mutex.withLock {
+            var last: IOException? = null
+            repeat(WINDOWS_REPLACE_ATTEMPTS) { attempt ->
+                try {
+                    delegate.writeScope(block)
+                    return
+                } catch (e: IOException) {
+                    if (!e.isWindowsReplaceDenied()) throw e
+                    last = e
+                    delay(WINDOWS_REPLACE_DELAY_MS * (attempt + 1))
+                }
+            }
+            throw last ?: IOException("Unable to replace the settings file")
+        }
+    }
+
+    override fun close() = delegate.close()
+}
+
+private const val WINDOWS_REPLACE_ATTEMPTS = 8
+private const val WINDOWS_REPLACE_DELAY_MS = 10L
+
+private fun IOException.isWindowsReplaceDenied(): Boolean {
+    var current: Throwable? = this
+    while (current != null) {
+        if (current is AccessDeniedException) return true
+        current = current.cause
+    }
+    return false
 }
 
 /**

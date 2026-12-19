@@ -1,10 +1,9 @@
 package com.yarmiplaytv.sync
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.yarmiplaytv.data.SettingsStore
+import com.yarmiplaytv.data.desktopPreferencesDataStore
 import com.yarmiplaytv.ui.mobile.chooseServerLibraryVideo
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,9 +69,7 @@ class InstantPlaylistTest {
     @Test
     fun `the two settings default off and save independently`() = runBlocking {
         val store = SettingsStore(
-            PreferenceDataStoreFactory.createWithPath(
-                produceFile = { tmp.newFolder("prefs").resolve("settings.preferences_pb").toOkioPath() },
-            ),
+            desktopPreferencesDataStore(tmp.newFolder("prefs").resolve("settings.preferences_pb")),
         )
         val fresh = store.current()
         assertFalse(fresh.instantAddToPlaylist)
