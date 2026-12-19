@@ -1,11 +1,7 @@
 package com.yarmiplaytv.player.desktop
 
-import com.yarmiplaytv.player.aidAfterLavfiClear
 import com.yarmiplaytv.player.AudioOnly
-import com.yarmiplaytv.player.AudioVisualizerController
 import com.yarmiplaytv.player.PlaybackSignals
-import com.yarmiplaytv.player.VisualizerProfile
-import com.yarmiplaytv.player.commit
 import com.yarmiplaytv.player.Chapter
 import com.yarmiplaytv.player.EmbeddedMedia
 import com.yarmiplaytv.player.MediaTags
@@ -20,7 +16,6 @@ import com.yarmiplaytv.player.withExternalSubtitlesFirst
 import com.yarmiplaytv.player.TlsCheck
 import com.yarmiplaytv.player.Track
 import com.yarmiplaytv.player.TrackType
-import com.yarmiplaytv.player.VisualizerCommand
 import com.yarmiplaytv.player.withAudioPresentation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,14 +98,9 @@ class DesktopMpvPlayer(
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
     private val _cover = MutableStateFlow<ByteArray?>(null)
     override val coverArt: StateFlow<ByteArray?> = _cover.asStateFlow()
-    private val visualizer = AudioVisualizerController(
-        if (effectiveOptions.lowEnd || renderer.isSoftwareRasterizer) VisualizerProfile.LIGHT else VisualizerProfile.STANDARD,
-    )
     private val signals = PlaybackSignals()
-    private val vizLock = Any()
     private var latestTracks: List<Track> = emptyList()
-    /** False from load/stop until FILE_LOADED, so a stale track list cannot install the spectrum on the next file. */
-    @Volatile private var acceptVisualizer = false
+    private val waveformTap = DesktopWaveformTap(clock = { currentPosition() }, paused = { cachedPaused || !_state.value.fileLoaded })
     @Volatile private var coverGeneration = 0
     private var coverFor: String? = null
 
@@ -320,8 +310,9 @@ class DesktopMpvPlayer(
 
     override fun propertyString(name: String): String? = core.getString(name)
 
-    override fun setAudioVisualizerColor(rgb: Int) {
-        synchronized(vizLock) { commitVisualizer(visualizer.onColor(rgb)) }
+    override fun copyWaveform(out: FloatArray): Boolean {
+        if (!_state.value.audioOnly && !AudioOnly.isAudioOnly(latestTracks)) return false
+        return waveformTap.copy(out)
     }
 
     @Volatile private var appliedSubtitleScale = SubtitleScale.DEFAULT
@@ -399,7 +390,6 @@ class DesktopMpvPlayer(
                 cachedPositionAt = now
                 lastSeekTarget = position
                 lastSeekAt = now
-                acceptVisualizer = true
                 signals.reset()
                 _state.update { it.copy(fileLoaded = true, duration = duration, position = position, eofReached = false) }
                 loadTracks()
@@ -546,76 +536,15 @@ class DesktopMpvPlayer(
         if (event.prefix == "cplayer" && level <= LOG_ERROR && openError == null && (openingLatest || captureOpenError)) {
             openError = event.text
         }
-        if (level <= LOG_ERROR && _state.value.audioVisualizer && lavfiRejected(event.text)) giveUpOnVisualizer()
     }
 
-    /** A graph mpv accepted and then could not build. The idle animation takes over for this file. */
-    private fun lavfiRejected(text: String): Boolean =
-        text.contains("No such filter", ignoreCase = true) ||
-            text.contains("Error initializing", ignoreCase = true) ||
-            text.contains("parsing failed", ignoreCase = true) ||
-            text.contains("failed to configure", ignoreCase = true)
-
-    private fun giveUpOnVisualizer() {
-        synchronized(vizLock) {
-            visualizer.giveUp()
-            clearLavfi()
-        }
-        renderer.setVisualizerEdge(null)
-        _state.update { it.copy(audioVisualizer = false) }
-    }
-
-    private fun commitVisualizer(command: VisualizerCommand) {
-        val showing = visualizer.commit(command) { graph -> assignGraph(graph) }
-        if (showing != null) {
-            _state.update { it.copy(audioVisualizer = showing) }
-            // The spectrum picture is only profile.longEdge pixels. Reading back the whole window
-            // would upscale it on the GPU and copy that larger frame every tick.
-            renderer.setVisualizerEdge(if (showing) visualizer.profile.longEdge else null)
-        }
-    }
-
-    /**
-     * Puts a spectrum graph on, or takes it off. An empty graph is the teardown: the audio track
-     * the graph owned is selected again, or `auto` when none was chosen.
-     */
-    private fun assignGraph(graph: String): Boolean {
-        if (graph.isEmpty()) {
-            clearLavfi()
-            return true
-        }
-        return core.setString("lavfi-complex", graph) >= 0
-    }
-
-    private fun clearLavfi() {
-        if (!core.getString("lavfi-complex").isNullOrEmpty()) core.setString("lavfi-complex", "")
-        restoreAudioTrack()
-    }
-
-    /** Re-selects the audio track the graph had taken. Setting the same id again can be a no-op. */
-    private fun restoreAudioTrack() {
-        val value = aidAfterLavfiClear(explicitAid)
-        if (value == "no") {
-            core.setString("aid", "no")
-            return
-        }
-        core.setString("aid", "no")
-        core.setString("aid", value)
-    }
-
-    private fun refreshVisualizer() {
-        val tracks = if (acceptVisualizer) latestTracks else emptyList()
-        synchronized(vizLock) { commitVisualizer(visualizer.onTracks(tracks, canRender = acceptVisualizer)) }
-    }
-
-    /** Drops a graph from the previous file before the next one opens, and forgets its cover. */
+    /** Forgets the previous file's cover. The wave is drawn by the UI and never touches playback. */
     private fun resetPresentation() {
-        acceptVisualizer = false
         coverGeneration++
         coverFor = null
         _cover.value = null
         latestTracks = emptyList()
-        synchronized(vizLock) { commitVisualizer(visualizer.onNewFile()) }
+        waveformTap.setUrl(null)
         renderer.setVisualizerEdge(null)
     }
 
@@ -676,19 +605,20 @@ class DesktopMpvPlayer(
         val only = AudioOnly.isAudioOnly(list)
         val title = if (only) MediaTags.title { core.getString(it) } else null
         val artist = if (only) MediaTags.artist { core.getString(it) } else null
-        _state.update { it.withAudioPresentation(list, title, artist, visualizer = it.audioVisualizer && only) }
+        _state.update { it.withAudioPresentation(list, title, artist, visualizer = false) }
         compensator.compensate = !only
+        waveformTap.setUrl(if (only) currentUrl else null)
         val url = currentUrl
         if (only && url != null && coverFor != url) scheduleCover(url) else if (!only) {
             coverGeneration++
             coverFor = null
             _cover.value = null
         }
-        refreshVisualizer()
     }
 
     override fun close() {
         MpvBackgroundLoad.setPlayerActive(false)
+        waveformTap.release()
         scope.cancel()
         compensator.stop()
         renderer.close()
