@@ -18,6 +18,10 @@ expect fun Modifier.exposeTestTags(): Modifier
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 
+/** Desktop gamepad LB/RB cycle the sidebar; Android ignores this. */
+internal expect fun bindSectionCycle(cycle: (Int) -> Unit)
+internal expect fun unbindSectionCycle()
+
 /** Where the player draws its video. */
 @Composable
 expect fun VideoSurface(player: Player, modifier: Modifier = Modifier)

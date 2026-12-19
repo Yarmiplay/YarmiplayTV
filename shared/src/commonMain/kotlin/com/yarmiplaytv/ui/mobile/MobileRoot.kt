@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -188,6 +189,17 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
     val inRoom = roomStatus.status == ConnectionStatus.CONNECTED
     val splitRoom = kind == DeviceKind.DESKTOP && inRoom && !settings.mergeRoomSidebar
     val navTabs = sectionTabs(settings.showPlayerTab, splitRoom)
+    DisposableEffect(navTabs, splitRoom) {
+        bindSectionCycle { delta ->
+            val tabs = navTabs.filter { it.screen != Screen.Player }
+            if (tabs.isEmpty()) return@bindSectionCycle
+            val current = nav.current
+            val index = tabs.indexOfFirst { it.screen::class == current::class }.let { if (it < 0) 0 else it }
+            val next = tabs[(index + delta).mod(tabs.size)]
+            nav.switchTab(next.screen)
+        }
+        onDispose { unbindSectionCycle() }
+    }
     // Playlist and Chat leave the side list when the room does, or when Room is merged back into one item.
     LaunchedEffect(splitRoom, screen) {
         if (!splitRoom && (screen == Screen.RoomPlaylist || screen == Screen.RoomChat)) {
@@ -632,12 +644,14 @@ private fun DesktopSideNavItem(
     val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(10.dp)
+    val rings = InputModality.showFocusRings
     val bg = when {
         selected -> AppColors.SurfaceHigh
         hovered || focused -> AppColors.SurfaceHigh.copy(alpha = 0.55f)
         else -> Color.Transparent
     }
     val border = when {
+        focused && rings -> BorderStroke(3.dp, AppColors.Accent)
         focused -> BorderStroke(1.5.dp, AppColors.Accent)
         selected -> BorderStroke(1.dp, AppColors.Accent.copy(alpha = 0.28f))
         else -> null
@@ -688,4 +702,5 @@ private fun DesktopSideNavItem(
     }
 }
 
-private val SIDEBAR_WIDTH = 248.dp
+private val SIDEBAR_WIDTH
+    get() = if (System.getProperty("yarmiplaytv.handheld") == "true") 208.dp else 248.dp

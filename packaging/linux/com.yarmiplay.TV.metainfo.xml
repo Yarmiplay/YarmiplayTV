@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.14" date="2026-12-19">
+      <description>
+        <p>Steam Deck and SteamOS can run the portable AppImage, use a gamepad or the built-in controller, and open fullscreen on the handheld display. Linux packages keep network, audio, microphone, GPU and controller access so playback and voice are not blocked. Missing controllers are ignored and never stall startup or shutdown.</p>
+      </description>
+    </release>
     <release version="3.7.13" date="2026-12-19">
       <description>
         <p>On Android, music keeps playing through player and background changes, and the audio visualizer is a centered wave in the theme color. Instantly start playing after adding to playlist unpauses the new item. On a phone or tablet, once you are in a room, Room splits into Playlist, Chat and Room; those stay hidden until then. On a computer the side list does the same, and Merge Room sidebar folds them back into one Room item. A folder search keeps This folder and Whole library with the search bar. On a computer, Search sits above Exit in the side list, and Player starts there until Show Player tab is turned off.</p>

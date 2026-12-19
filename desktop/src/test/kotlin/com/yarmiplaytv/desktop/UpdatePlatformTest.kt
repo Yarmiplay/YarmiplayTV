@@ -12,6 +12,7 @@ class UpdatePlatformTest {
         assertEquals("windows", updatePlatform("Windows 11", store = null, env = noEnv))
         assertEquals("macos", updatePlatform("Mac OS X", store = null, env = noEnv))
         assertEquals("linux", updatePlatform("Linux", store = null, env = noEnv))
+        assertEquals("linux-appimage", updatePlatform("Linux", store = null, env = mapOf("APPIMAGE" to "/tmp/YarmiplayTV.AppImage")::get))
     }
 
     @Test

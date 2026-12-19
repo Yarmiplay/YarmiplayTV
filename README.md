@@ -23,7 +23,7 @@ Get the latest packages at **[tv.yarmiplay.com](https://tv.yarmiplay.com/)**:
 - **Android (TV, phone & tablet):** One APK on the download page (on a TV, enter `https://tv.yarmiplay.com/a` in the Downloader app) or Google Play.
 - **Windows:** [Microsoft Store](https://apps.microsoft.com/detail/9PDBVR6W069J), `winget install Yarmiplay.YarmiplayTV`, setup `.exe` / `.msi`, or the portable `.zip` (`libmpv` included).
 - **macOS:** Apple Silicon `.dmg` (requires Homebrew mpv: `brew install mpv`).
-- **Linux:** `.deb` for Debian/Ubuntu (`sudo apt install ./yarmiplaytv_*.deb`), Flatpak (`flathub com.yarmiplay.TV`), Snap (`yarmiplaytv`), or AUR (`yarmiplaytv-bin`).
+- **Linux:** AppImage for Steam Deck / SteamOS and other 64-bit PCs (`chmod +x YarmiplayTV.AppImage`, then run it; libmpv is included), `.deb` for Debian/Ubuntu (`sudo apt install ./yarmiplaytv_*.deb`), Flatpak (`flathub com.yarmiplay.TV`), Snap (`yarmiplaytv`), or AUR (`yarmiplaytv-bin`).
 - **Web:** Watch in a browser at [tv.yarmiplay.com/watch](https://tv.yarmiplay.com/watch).
 
 Packages from the download page check for updates automatically (verifying SHA-256 before installing); store packages update through their store. To self-host Syncplay and Jellyfin on Windows, macOS, or Linux, see [YarmiplayServerTV](https://servertv.yarmiplay.com/) ([source](https://github.com/Yarmiplay/YarmiplayServerTV#readme)).

@@ -19,7 +19,9 @@ internal enum class InstallKind(
     DMG("macos"),
     /** The download page's .deb. */
     DEB("linux"),
-    /** Run from a build, or a package the app can't update itself (.rpm, AppImage): the notice links to the page. */
+    /** The download page's AppImage (Steam Deck, portable Linux). */
+    APPIMAGE("linux-appimage"),
+    /** Run from a build, or a package the app can't update itself (.rpm): the notice links to the page. */
     WINDOWS_OTHER("windows"),
     MAC_OTHER("macos"),
     LINUX_OTHER("linux"),
@@ -340,6 +342,7 @@ internal fun installKind(
     }
     if (!env("FLATPAK_ID").isNullOrEmpty()) return InstallKind.FLATPAK
     if (!env("SNAP").isNullOrEmpty()) return InstallKind.SNAP
+    if (!env("APPIMAGE").isNullOrEmpty()) return InstallKind.APPIMAGE
     val os = osName.lowercase()
     return when {
         os.startsWith("windows") -> when {
@@ -364,16 +367,19 @@ internal fun updateSource(
     args: List<String> = emptyList(),
 ): UpdateSource {
     kind.platform?.let { platform ->
-        val installer = launcher?.let {
-            when (kind) {
-                InstallKind.MSI -> WindowsUpdater(it, args)
-                InstallKind.PORTABLE -> {
-                    val dir = parentDirOf(it)
-                    if (isSafePortableDir(dir)) PortableUpdater(it, args) else WindowsUpdater(it, args)
+        val installer = when (kind) {
+            InstallKind.APPIMAGE -> envAppImage()?.let { AppImageUpdater(it, args) }
+            else -> launcher?.let {
+                when (kind) {
+                    InstallKind.MSI -> WindowsUpdater(it, args)
+                    InstallKind.PORTABLE -> {
+                        val dir = parentDirOf(it)
+                        if (isSafePortableDir(dir)) PortableUpdater(it, args) else WindowsUpdater(it, args)
+                    }
+                    InstallKind.DMG -> if (MacUpdater.bundleOf(it) != null) MacUpdater(it, args) else null
+                    InstallKind.DEB -> DebUpdater(it, args)
+                    else -> null
                 }
-                InstallKind.DMG -> if (MacUpdater.bundleOf(it) != null) MacUpdater(it, args) else null
-                InstallKind.DEB -> DebUpdater(it, args)
-                else -> null
             }
         }
         val effectivePlatform = if (kind == InstallKind.PORTABLE && installer is WindowsUpdater) "windows" else platform
@@ -396,6 +402,13 @@ internal fun updatePlatform(
     store: String? = System.getProperty("yarmiplaytv.store"),
     env: (String) -> String? = System::getenv,
 ): String? = installKind(osName, store, env, launcher = null, portable = false).platform
+
+/** The AppImage file this process is running from, if the runtime set APPIMAGE. */
+internal fun envAppImage(env: (String) -> String? = System::getenv): File? {
+    val path = env("APPIMAGE")?.trim().orEmpty()
+    if (path.isEmpty()) return null
+    return File(path)
+}
 
 /** Whether the .deb package installed [file] (`dpkg -S` knows it). */
 private fun dpkgOwns(file: File): Boolean = runCatching {

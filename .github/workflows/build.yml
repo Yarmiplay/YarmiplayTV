@@ -178,7 +178,7 @@ jobs:
       - name: libmpv, a virtual display and .deb tooling
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q libmpv2 xvfb fakeroot openjdk-17-jdk
+          sudo apt-get update -q && sudo apt-get install -y -q libmpv2 xvfb fakeroot openjdk-17-jdk curl file
           # Temurin (and other non-Ubuntu JDKs) crash in libstdc++ codecvt<char16_t> while ONNX
           # Runtime creates a session after WebRTC is loaded (JDK-8379560, same frames). Ubuntu's
           # OpenJDK does not. The Linux installer is packaged with this JDK.
@@ -211,7 +211,8 @@ jobs:
           fi
           display=""; [ "$RUNNER_OS" = Linux ] && display="xvfb-run -a"
           portable=""; [ "$RUNNER_OS" = Windows ] && portable=":desktop:packagePortableZip"
-          $display ./gradlew --stacktrace :player-mpv-desktop:test :desktop:test :desktop:packageDistributionForCurrentOS $portable
+          appimage=""; [ "$RUNNER_OS" = Linux ] && appimage=":desktop:packageAppImage"
+          $display ./gradlew --stacktrace :player-mpv-desktop:test :desktop:test :desktop:packageDistributionForCurrentOS $portable $appimage
 
       # apt resolves the package's libmpv dependency; the benchmark's timing targets aren't met on a VM
       # without a GPU, so it only has to play.
@@ -251,6 +252,7 @@ jobs:
             desktop/build/compose/binaries/main/portable/*.zip
             desktop/build/compose/binaries/main/dmg/*.dmg
             desktop/build/compose/binaries/main/deb/*.deb
+            desktop/build/compose/binaries/main/appimage/*.AppImage
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7

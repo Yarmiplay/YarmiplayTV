@@ -58,6 +58,9 @@ actual fun Modifier.exposeTestTags(): Modifier = semantics { testTagsAsResourceI
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
 
+internal actual fun bindSectionCycle(cycle: (Int) -> Unit) = Unit
+internal actual fun unbindSectionCycle() = Unit
+
 actual val controlsHideMillis = 5000L
 
 actual fun noteScreenComposition(screen: String) = Unit
