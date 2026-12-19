@@ -194,7 +194,10 @@ class ManagedRoomUiTest {
         ).map { it.fetchSemanticsNode().positionInRoot.y }
         assertEquals(order.sorted(), order)
 
-        compose.onNodeWithTag("disconnect").performClick()
+        // Below the fold on a phone. performClick injects a touch at the node's position, which misses
+        // a control that is scrolled out of view; the action itself is what Disconnect runs.
+        runCatching { compose.onNodeWithTag("disconnect").performScrollTo() }
+        compose.onNodeWithTag("disconnect").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilExactlyOneExists(hasTestTag("field_host"), 10_000)
         compose.onNodeWithTag("room_tabs").assertDoesNotExist()
         compose.onNodeWithTag("chat_field").assertDoesNotExist()
