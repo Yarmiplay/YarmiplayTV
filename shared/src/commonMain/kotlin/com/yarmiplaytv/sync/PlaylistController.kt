@@ -197,6 +197,8 @@ class PlaylistController(
     private data class PendingLoad(val media: NowPlaying, val resetPosition: Boolean, val fromRoom: Boolean, val startAt: Double)
 
     private var pending: PendingLoad? = null
+    /** Filename instant play is waiting to start, once that entry is the one loaded here. */
+    private var pendingInstantPlay: String? = null
     /** Asks whether to play a file whose server's certificate couldn't be verified; another load takes it away. */
     private var certificateQuestion: Job? = null
 
@@ -365,6 +367,8 @@ class PlaylistController(
                     } else {
                         player.setPaused(false)
                     }
+                } else {
+                    maybeStartInstantPlay()
                 }
             }
             is PlayerEvent.EndFile -> {
@@ -547,6 +551,7 @@ class PlaylistController(
     private fun giveUp(filename: String, reason: String, message: String, quiet: Boolean) {
         _status.value = PlaylistStatus.NotFound(filename, reason)
         givenUp = filename
+        if (pendingInstantPlay?.let { Filenames.same(it, filename) } == true) pendingInstantPlay = null
         if (!quiet) sync.postLocal(message, isError = true)
     }
 
@@ -610,6 +615,7 @@ class PlaylistController(
             if (alreadyLoaded && !fromRoom && resetPosition) {
                 player.seek(0.0)
             }
+            if (alreadyLoaded) maybeStartInstantPlay()
             return
         }
         if (shares != null && !media.url.startsWith("http://127.0.0.1:")) shares.releasePlayback()
@@ -758,6 +764,7 @@ class PlaylistController(
         artworkUrl: String? = null,
         audioOnly: Boolean = false,
         keepSoloQueue: Boolean = false,
+        startPlaying: Boolean = false,
     ) {
         val manager = relay
         if (manager == null) {
@@ -772,6 +779,7 @@ class PlaylistController(
                 if (keepSoloQueue) advanceSoloQueue() else soloQueue.clear()
                 return@launch
             }
+            if (startPlaying) pendingInstantPlay = playing.fileName
             _openPlayerRequests.value++
             load(playing, resetPosition = true, fromRoom = false, keepSoloQueue = keepSoloQueue)
         }
@@ -1321,7 +1329,7 @@ class PlaylistController(
 
     /**
      * Adds [fileName] to the room playlist. When "Instantly start playing after adding to playlist" is on,
-     * the room switches to that entry in the same edit and whatever was playing gives way to it.
+     * the room switches to that entry in the same edit and playback starts, even if the room was paused.
      * Off, playback is left alone. One file at a time: a season or a dropped list does not come through here.
      */
     private suspend fun addFileNameToPlaylist(fileName: String) {
@@ -1335,6 +1343,25 @@ class PlaylistController(
             SinglePlaylistAdd.ALREADY -> sync.postLocal("$fileName is already in the playlist")
             SinglePlaylistAdd.ADD, SinglePlaylistAdd.PLAY -> if (added) sync.postLocal("Added $fileName to the room playlist")
         }
+        // Selecting the entry only switches the file. The new file opens paused, and the room's pause
+        // is applied again when it loads, so instant play has to unpause once that entry is ready.
+        if (instantPlay) {
+            pendingInstantPlay = fileName
+            maybeStartInstantPlay()
+        }
+    }
+
+    /**
+     * The room playlist entry [pendingInstantPlay] is loaded here: start it, even if the room is paused.
+     * A different file still opening is left alone; [onPlayerEvent] tries again when that load finishes.
+     */
+    private fun maybeStartInstantPlay() {
+        val want = pendingInstantPlay ?: return
+        if (!sync.isActive) return
+        val name = _nowPlaying.value?.fileName ?: return
+        if (!Filenames.same(want, name) || !player.isFileLoaded) return
+        pendingInstantPlay = null
+        sync.requestPlay()
     }
 
     fun selectIndex(index: Int) = sync.client?.selectPlaylistIndex(index)
@@ -1392,6 +1419,7 @@ class PlaylistController(
         autoPlayJob?.cancel()
         previousMedia = null
         pending = null
+        pendingInstantPlay = null
         _nowPlaying.value = null
         _status.value = PlaylistStatus.Idle
         player.stop()

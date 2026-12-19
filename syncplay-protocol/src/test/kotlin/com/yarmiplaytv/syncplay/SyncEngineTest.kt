@@ -328,6 +328,61 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `requestPlay starts a switched file even when the room is paused`() {
+        host.othersReady = true
+        switchToNewFile(opening = 3.0)
+        engine.requestPlay()
+        assertTrue("the rewind guard still holds right after the load", player.isPaused)
+        step(0.7)
+        assertFalse(player.isPaused)
+        assertTrue(host.sent.any { it.paused == false && it.stateChange })
+    }
+
+    @Test
+    fun `requestPlay unpauses a file that is already loaded in a paused room`() {
+        host.othersReady = true
+        serverState(12.0, paused = true)
+        step(1.0)
+        assertTrue(player.isPaused)
+        engine.requestPlay()
+        engine.poll()
+        assertFalse(player.isPaused)
+        assertTrue(host.sent.any { it.paused == false && it.stateChange })
+    }
+
+    @Test
+    fun `a pause after requestPlay stays paused`() {
+        host.othersReady = true
+        serverState(12.0, paused = true)
+        step(1.0)
+        engine.requestPlay()
+        engine.poll()
+        serverState(12.0, paused = false, setBy = "tv")
+        step(0.5)
+        assertFalse(player.isPaused)
+        player.setPaused(true)
+        step(0.3)
+        assertTrue(player.isPaused)
+        assertTrue(host.sent.any { it.paused == true && it.stateChange })
+    }
+
+    @Test
+    fun `requestPlay while a file is opening starts it after the load`() {
+        host.othersReady = true
+        serverState(900.0, paused = true)
+        step(1.0)
+        player.isFileLoaded = false
+        engine.onFileLoading()
+        engine.requestPlay()
+        step(1.0)
+        player.isFileLoaded = true
+        engine.onFileLoaded(resetPosition = true)
+        step(0.7)
+        assertFalse(player.isPaused)
+        assertTrue(host.sent.any { it.paused == false && it.stateChange })
+    }
+
+    @Test
     fun `non-reset file load jumps to the room position`() {
         player.isFileLoaded = false
         serverState(300.0, paused = false)
