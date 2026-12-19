@@ -84,7 +84,11 @@ fun desktopSettingsStore(
 ): SettingsStore {
     val file = File(dir, "settings.preferences_pb")
     makeSettingsPrivate(dir, file)
-    return SettingsStore(PreferenceDataStoreFactory.createWithPath(scope = scope, produceFile = { file.toOkioPath() }), isTv = false)
+    return SettingsStore(
+        PreferenceDataStoreFactory.createWithPath(scope = scope, produceFile = { file.toOkioPath() }),
+        isTv = false,
+        isDesktop = true,
+    )
 }
 
 /**

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.SkipNext
@@ -61,6 +62,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -159,6 +161,11 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
 
     val screen = nav.current
     val settings by container.settings.collectAsStateWithLifecycle()
+    var searchFocus by remember { mutableIntStateOf(0) }
+    val openSearch = {
+        searchFocus++
+        if (nav.current !is Screen.Search) nav.push(Screen.Search())
+    }
     val navTabs = sectionTabs(settings.showPlayerTab)
     // The player covers the tabs while it's showing in landscape; in portrait, the player shows with the tabs.
     // With the Player tab hidden, the section underneath stays selected so the four-tab bar still has a mark.
@@ -171,7 +178,10 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
     }
     val inPictureInPicture = pip.active || PlayerPictureInPicture.active
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+        LocalSearchFocusRequest provides searchFocus,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize().exposeTestTags()) {
             val isPortrait = maxWidth < maxHeight
             val style = when {
@@ -190,6 +200,7 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
                 val playerFills = screen == Screen.Player && (!isPortrait || androidPip || PlayerPortraitFullscreen.active)
                 MobileScaffold(
                     container = container,
+                    nav = nav,
                     snackbar = snackbar,
                     navTabs = navTabs,
                     selected = selectedTab,
@@ -198,6 +209,7 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
                     playerFills = playerFills,
                     showMiniPlayer = screen != Screen.Player && !inPictureInPicture,
                     desktopPip = desktopPip,
+                    onSearch = openSearch,
                     onTab = {
                         if (it.screen == Screen.Player) {
                             if (nav.current != Screen.Player) nav.push(Screen.Player)
@@ -261,6 +273,7 @@ internal fun AppScreen(container: AppContainer, nav: Navigator, screen: Screen, 
 @Composable
 private fun MobileScaffold(
     container: AppContainer,
+    nav: Navigator,
     snackbar: SnackbarHostState,
     navTabs: List<Tab>,
     selected: Tab,
@@ -273,6 +286,7 @@ private fun MobileScaffold(
     desktopPip: Boolean = false,
     onTab: (Tab) -> Unit,
     onOpenPlayer: () -> Unit,
+    onSearch: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val showBottomBar = style == SectionNav.BAR && !playerFills
@@ -351,7 +365,7 @@ private fun MobileScaffold(
                     }
                 }
                 SectionNav.SIDEBAR -> if (screen != Screen.Player || desktopPip) {
-                    Sidebar(container, navTabs, selected, onTab)
+                    Sidebar(container, nav, navTabs, selected, onTab, onSearch)
                     VerticalDivider(color = AppColors.SurfaceHigh)
                 }
                 SectionNav.BAR -> Unit
@@ -501,7 +515,14 @@ private fun MiniPlayerBar(container: AppContainer, onOpenPlayer: () -> Unit, abo
 
 /** Desktop: the app's name, then the sections as a list like the Settings categories. */
 @Composable
-private fun Sidebar(container: AppContainer, navTabs: List<Tab>, selected: Tab, onTab: (Tab) -> Unit) {
+private fun Sidebar(
+    container: AppContainer,
+    nav: Navigator,
+    navTabs: List<Tab>,
+    selected: Tab,
+    onTab: (Tab) -> Unit,
+    onSearch: () -> Unit,
+) {
     Surface(
         color = AppColors.Surface,
         contentColor = AppColors.OnSurface,
@@ -548,6 +569,14 @@ private fun Sidebar(container: AppContainer, navTabs: List<Tab>, selected: Tab, 
                 Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) {
                     HorizontalDivider(color = AppColors.SurfaceHigh)
                     Spacer(Modifier.height(8.dp))
+                    DesktopSideNavItem(
+                        label = "Search",
+                        icon = Icons.Filled.Search,
+                        selected = nav.current is Screen.Search,
+                        onClick = onSearch,
+                        modifier = Modifier.testTag("sidebar_search"),
+                    )
+                    Spacer(Modifier.height(4.dp))
                     DesktopSideNavItem(
                         label = "Exit",
                         icon = Icons.AutoMirrored.Filled.Logout,

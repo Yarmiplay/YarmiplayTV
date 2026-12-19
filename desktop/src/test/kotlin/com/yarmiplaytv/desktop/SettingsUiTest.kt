@@ -269,14 +269,14 @@ class SettingsUiTest {
     }
 
     @Test
-    fun `Show Player tab stays off until it is turned on`() = runComposeUiTest {
+    fun `Show Player tab starts on for desktop and can be turned off`() = runComposeUiTest {
         show(1280, 800)
         onNodeWithTag("settings_category_appearance").performClick()
         onNodeWithTag("toggle_show_player_tab").performScrollTo().assertIsDisplayed()
-        assertEquals(false, app.settings.value.showPlayerTab)
+        assertEquals(true, app.settings.value.showPlayerTab)
         onNodeWithTag("toggle_show_player_tab").performClick()
-        waitUntil(timeoutMillis = 5_000) { app.settings.value.showPlayerTab }
-        assertEquals(true, runBlocking { app.settingsStore.current() }.showPlayerTab)
+        waitUntil(timeoutMillis = 5_000) { !app.settings.value.showPlayerTab }
+        assertEquals(false, runBlocking { app.settingsStore.current() }.showPlayerTab)
     }
 
     @Test

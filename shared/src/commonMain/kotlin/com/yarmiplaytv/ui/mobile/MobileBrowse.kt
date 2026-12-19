@@ -48,7 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -195,6 +198,9 @@ fun MobileBrowseScreen(container: AppContainer, nav: Navigator, parent: MediaIte
     }
 }
 
+/** Bumped when Search is opened or asked for again, so the field can take focus. */
+internal val LocalSearchFocusRequest = staticCompositionLocalOf { 0 }
+
 @Composable
 fun MobileSearchScreen(container: AppContainer, nav: Navigator, initialQuery: String, pickFor: String?, kind: DeviceKind) {
     val source by container.mediaSource.collectAsStateWithLifecycle()
@@ -208,6 +214,9 @@ fun MobileSearchScreen(container: AppContainer, nav: Navigator, initialQuery: St
     val searches = remember { LoadEpoch() }
     val scope = rememberCoroutineScope()
     val api = remember(container) { ServerLibraryClient({ container.sync.session.value }) }
+    val fieldFocus = remember { FocusRequester() }
+    val focusRequest = LocalSearchFocusRequest.current
+    LaunchedEffect(focusRequest) { runCatching { fieldFocus.requestFocus() } }
     LaunchedEffect(query, source, serverLibraries, deviceFiles, openedFiles, shareCount) {
         val ticket = searches.open()
         if (query.length < SEARCH_MIN_QUERY) {
@@ -231,7 +240,11 @@ fun MobileSearchScreen(container: AppContainer, nav: Navigator, initialQuery: St
             label = { Text("Title") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (kind.isLarge) 24.dp else 16.dp).testTag("search_field"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (kind.isLarge) 24.dp else 16.dp)
+                .focusRequester(fieldFocus)
+                .testTag("search_field"),
         )
         when {
             searching && sections.isEmpty() -> EmptyMessage("Searching…")

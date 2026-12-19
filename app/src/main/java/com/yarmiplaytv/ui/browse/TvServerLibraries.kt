@@ -220,20 +220,20 @@ fun TvServerLibrariesScreen(container: AppContainer, nav: Navigator, screen: Scr
                 )
                 if (screen.parentId != null) {
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("library_search_scope"),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Modifier.fillMaxWidth().padding(top = 4.dp).testTag("library_search_scope"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ActionButton(
                             "This folder",
                             { state.setSearchInFolder(true) },
-                            Modifier.testTag("library_search_scope_folder"),
+                            Modifier.weight(1f).testTag("library_search_scope_folder"),
                             primary = state.searchInFolder,
                             singleLine = true,
                         )
                         ActionButton(
                             "Whole library",
                             { state.setSearchInFolder(false) },
-                            Modifier.testTag("library_search_scope_library"),
+                            Modifier.weight(1f).testTag("library_search_scope_library"),
                             primary = !state.searchInFolder,
                             singleLine = true,
                         )

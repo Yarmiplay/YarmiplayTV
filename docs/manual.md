@@ -83,7 +83,7 @@ Home has a card for each way to watch:
 Below them are your libraries, "Continue watching" for each server, and recently added videos. On a phone or
 tablet the bar is Home, Library, Room and Settings; on a computer those sit in the side list. While something
 is playing, a bar above the tabs (along the bottom of the page on a computer) shows the title and a play and
-pause button. Tap it to open the player. Settings > Appearance > Show Player tab puts a Player tab back on the bar.
+pause button. Tap it to open the player. On a computer, Player starts in the side list, with Search above Exit. Settings > Appearance > Show Player tab turns that Player entry off or back on.
 
 ## Joining a Syncplay room
 

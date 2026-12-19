@@ -113,6 +113,7 @@ class LibraryNavUiTest {
         show(DeviceKind.PHONE, 420, 900)
         onNodeWithTag("tab_Library").assertIsDisplayed()
         onNodeWithTag("tab_Search").assertDoesNotExist()
+        onNodeWithTag("sidebar_search").assertDoesNotExist()
         assertSearchBeside("home_exit_app")
         assertTrue("phone home still lists a library", onAllNodesWithText("Movies").fetchSemanticsNodes().isEmpty())
         assertTrue("phone home still lists a title", onAllNodesWithText("Amelie").fetchSemanticsNodes().isEmpty())
@@ -135,6 +136,7 @@ class LibraryNavUiTest {
         show(DeviceKind.TABLET, 1200, 800)
         onNodeWithTag("tab_Library").assertIsDisplayed()
         onNodeWithTag("tab_Search").assertDoesNotExist()
+        onNodeWithTag("sidebar_search").assertDoesNotExist()
         onNodeWithTag("rail_exit").assertIsDisplayed()
         assertSearchBeside("home_exit_app")
         assertTrue("tablet home still lists a library", onAllNodesWithText("Movies").fetchSemanticsNodes().isEmpty())
@@ -151,6 +153,10 @@ class LibraryNavUiTest {
         show(DeviceKind.DESKTOP, 1440, 900)
         onNodeWithTag("tab_Library").assertIsDisplayed()
         onNodeWithTag("tab_Search").assertDoesNotExist()
+        onNodeWithTag("sidebar_search").assertIsDisplayed()
+        val search = onNodeWithTag("sidebar_search").fetchSemanticsNode().boundsInRoot
+        val exit = onNodeWithTag("sidebar_exit").fetchSemanticsNode().boundsInRoot
+        assertTrue("Search sits above Exit on the desktop sidebar", search.bottom <= exit.top + 1f)
         assertSearchBeside("home_exit_app")
         shot("desktop-home")
 
@@ -178,7 +184,7 @@ class LibraryNavUiTest {
         onNodeWithTag("library_filter_all").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Harbor Lights").fetchSemanticsNodes().isNotEmpty() }
 
-        onNodeWithTag("top_search").performClick()
+        onNodeWithTag("sidebar_search").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("search_field").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("search_field").performTextReplacement("Harbor")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Harbor Lights").fetchSemanticsNodes().isNotEmpty() }

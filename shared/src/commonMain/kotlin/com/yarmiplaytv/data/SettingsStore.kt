@@ -400,8 +400,9 @@ data class AppSettings(
     /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
     val compactPlaylist: Boolean = true,
     /**
-     * Phone, tablet and desktop navigation. Off (the default) leaves Home, Library, Room and Settings.
-     * On puts the Player tab back. Playback still opens the player, and the now-playing bar does too.
+     * Phone, tablet and desktop navigation. Off leaves Home, Library, Room and Settings.
+     * Desktop starts with Player on the side list; phone, tablet and TV start with it off.
+     * Playback still opens the player, and the now-playing bar does too.
      */
     val showPlayerTab: Boolean = false,
     /** The user agreed to the community rules, asked once before the first room join. */
@@ -510,6 +511,7 @@ private val voicePeerPrefsSerializer = MapSerializer(String.serializer(), VoiceP
 class SettingsStore(
     private val dataStore: DataStore<Preferences>,
     val isTv: Boolean = DevicePlatform.isTv,
+    val isDesktop: Boolean = false,
 ) {
     private object Keys {
         val host = stringPreferencesKey("sp_host")
@@ -670,7 +672,10 @@ class SettingsStore(
     suspend fun current(): AppSettings = settings.first()
 
     private fun read(p: Preferences): AppSettings {
-        val defaults = AppSettings(playback = PlaybackPrefs(pictureInPicture = !isTv, stayConnectedMinimized = !isTv))
+        val defaults = AppSettings(
+            playback = PlaybackPrefs(pictureInPicture = !isTv, stayConnectedMinimized = !isTv),
+            showPlayerTab = isDesktop,
+        )
         val jellyfinServers = (p[Keys.jfServers]?.let { decode(it, jellyfinList) } ?: listOfNotNull(legacyJellyfin(p)))
             .map { JellyfinClient.migratePreferHttps(it) }
         val plexServers = p[Keys.pxServers]?.let { decode(it, plexList) } ?: listOfNotNull(legacyPlex(p))
@@ -806,7 +811,7 @@ class SettingsStore(
             theme = p[Keys.theme] ?: defaults.theme,
             iconLabels = p[Keys.iconLabels] ?: true,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
-            showPlayerTab = p[Keys.showPlayerTab] ?: false,
+            showPlayerTab = p[Keys.showPlayerTab] ?: defaults.showPlayerTab,
             acceptedRoomRules = p[Keys.acceptedRoomRules] ?: false,
             deviceName = p[Keys.deviceName] ?: "",
             addSharedServers = p[Keys.addSharedServers] ?: true,

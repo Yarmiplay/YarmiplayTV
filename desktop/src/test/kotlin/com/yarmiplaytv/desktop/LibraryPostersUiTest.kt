@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
@@ -138,6 +140,7 @@ class LibraryPostersUiTest {
         shown("An elf and her party.")
         shown("Watched")
         shot("anime-series")
+        onNodeWithTag("library_search_scope").assertDoesNotExist()
         onNodeWithTag("library_card_ep5").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_play").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("library_play").assertIsDisplayed()
@@ -279,6 +282,60 @@ class LibraryPostersUiTest {
     }
 
     @Test
+    fun `folder search scope sits with the search field on desktop, phone and tablet`() = runDesktopComposeUiTest {
+        val folder = Screen.ServerLibraries(
+            "anime",
+            "Plan to Watch",
+            parentId = "plan",
+            searchable = true,
+            style = ServerLibraryStyle.ANIME,
+            searchPlaceholder = "Search shows",
+        )
+        show(folder, DeviceKind.DESKTOP, width = 1280.dp)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("The Elf").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library_search").assertIsDisplayed()
+        onNodeWithTag("library_search_scope").assertIsDisplayed()
+        onNodeWithTag("library_search_scope_folder").assertIsSelected()
+        val search = onNodeWithTag("library_search").fetchSemanticsNode().boundsInRoot
+        val scope = onNodeWithTag("library_search_scope").fetchSemanticsNode().boundsInRoot
+        val title = onNodeWithText("Plan to Watch").fetchSemanticsNode().boundsInRoot
+        val searchMid = (search.top + search.bottom) / 2f
+        val scopeMid = (scope.top + scope.bottom) / 2f
+        assertTrue("desktop scope lines up with the search field ($scopeMid vs $searchMid)", kotlin.math.abs(scopeMid - searchMid) < 8f)
+        assertTrue("desktop scope sits immediately left of search (${scope.right} vs ${search.left})", scope.right <= search.left + 1f && search.left - scope.right < 24f)
+        assertTrue("desktop scope is grouped with search, not the title", scope.left > title.right)
+        onNodeWithTag("library_search_scope_library").performClick()
+        onNodeWithTag("library_search_scope_library").assertIsSelected()
+        shot("desktop-folder-search-scope")
+
+        show(folder, DeviceKind.DESKTOP, width = 552.dp)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_search_scope").fetchSemanticsNodes().isNotEmpty() }
+        val narrowSearch = onNodeWithTag("library_search").fetchSemanticsNode().boundsInRoot
+        val narrowScope = onNodeWithTag("library_search_scope").fetchSemanticsNode().boundsInRoot
+        val narrowRoot = onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("narrow desktop search stays on screen", narrowSearch.right <= narrowRoot.right + 1f && narrowSearch.left >= 0f)
+        assertTrue("narrow desktop scope stays on screen", narrowScope.right <= narrowRoot.right + 1f && narrowScope.left >= 0f)
+        assertTrue("narrow desktop scope sits under search", narrowScope.top >= narrowSearch.bottom - 1f)
+        assertTrue("narrow desktop scope shares the search field's right edge", kotlin.math.abs(narrowScope.right - narrowSearch.right) < 8f)
+        onNodeWithText("This folder").assertIsDisplayed()
+        onNodeWithText("Whole library").assertIsDisplayed()
+
+        for (kind in listOf(DeviceKind.PHONE, DeviceKind.TABLET)) {
+            val width = if (kind == DeviceKind.PHONE) 420.dp else 1200.dp
+            show(folder, kind, width = width)
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("library_search").fetchSemanticsNodes().isNotEmpty() }
+            val phoneSearch = onNodeWithTag("library_search").fetchSemanticsNode().boundsInRoot
+            val phoneScope = onNodeWithTag("library_search_scope").fetchSemanticsNode().boundsInRoot
+            val root = onRoot().fetchSemanticsNode().boundsInRoot
+            assertTrue("$kind scope sits under search", phoneScope.top >= phoneSearch.bottom - 1f)
+            assertTrue("$kind scope stays on screen", phoneScope.left >= 0f && phoneScope.right <= root.right + 1f)
+            onNodeWithText("This folder").assertIsDisplayed()
+            onNodeWithText("Whole library").assertIsDisplayed()
+        }
+        shot("phone-folder-search-scope")
+    }
+
+    @Test
     fun `a library that is off shows that it is unavailable`() = runDesktopComposeUiTest {
         val off = object : ServerLibraryApi {
             override suspend fun libraries() = emptyList<ServerLibrary>()
@@ -304,6 +361,7 @@ class LibraryPostersUiTest {
         kind: DeviceKind = DeviceKind.DESKTOP,
         api: ServerLibraryApi = SampleLibraries,
         height: Dp = 800.dp,
+        width: Dp = 1280.dp,
     ): Navigator {
         val lifecycle = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
@@ -312,7 +370,7 @@ class LibraryPostersUiTest {
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
                 MobileTheme(appPalette(app)) {
-                    Surface(Modifier.size(1280.dp, height), color = AppColors.Background, contentColor = AppColors.OnSurface) {
+                    Surface(Modifier.size(width, height), color = AppColors.Background, contentColor = AppColors.OnSurface) {
                         Box(Modifier.fillMaxSize()) {
                             ServerLibrariesScreen(app, nav, screen, kind, api)
                         }
