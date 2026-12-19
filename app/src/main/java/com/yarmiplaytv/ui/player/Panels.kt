@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -139,6 +140,38 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
         val canAddCurrent = np != null && room.playlist.none { Filenames.same(it, np.fileName) }
         val canUndo by container.playlist.shared.canUndo.collectAsStateWithLifecycle()
         var confirmEmpty by remember { mutableStateOf(false) }
+        var restoreEmptyFocus by remember { mutableStateOf(false) }
+        var focusAfterEmpty by remember { mutableStateOf(false) }
+        val emptyButtonFocus = remember { FocusRequester() }
+        val emptyConfirmFocus = remember { FocusRequester() }
+        LaunchedEffect(confirmEmpty, room.playlist.isEmpty()) {
+            if (confirmEmpty && room.playlist.isNotEmpty()) {
+                repeat(12) {
+                    if (runCatching { emptyConfirmFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                    delay(32)
+                }
+            }
+        }
+        LaunchedEffect(restoreEmptyFocus, confirmEmpty, room.playlist.isNotEmpty()) {
+            if (!restoreEmptyFocus || confirmEmpty || room.playlist.isEmpty()) return@LaunchedEffect
+            repeat(12) {
+                if (runCatching { emptyButtonFocus.requestFocus() }.getOrDefault(false)) {
+                    restoreEmptyFocus = false
+                    return@LaunchedEffect
+                }
+                delay(32)
+            }
+        }
+        LaunchedEffect(focusAfterEmpty, room.playlist.isEmpty()) {
+            if (!focusAfterEmpty || room.playlist.isNotEmpty()) return@LaunchedEffect
+            repeat(12) {
+                if (runCatching { focus.requestFocus() }.getOrDefault(false)) {
+                    focusAfterEmpty = false
+                    return@LaunchedEffect
+                }
+                delay(32)
+            }
+        }
         // The buttons wrap rather than squeeze the last ones into slivers in the panel's width.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
             ActionButton("Add from your libraries", { nav.popTo(Screen.Home) }, if (room.playlist.isEmpty()) Modifier.focusRequester(focus) else Modifier, icon = Icons.Filled.Home)
@@ -157,7 +190,7 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
                 ActionButton(
                     "Empty playlist",
                     { confirmEmpty = true },
-                    Modifier.testTag("playlist_empty"),
+                    Modifier.focusRequester(emptyButtonFocus).testTag("playlist_empty"),
                     icon = Icons.Filled.Delete,
                     tint = AppColors.Error,
                 )
@@ -172,12 +205,23 @@ internal fun PlaylistPanel(container: AppContainer, nav: Navigator, focus: Focus
                 Text("Remove every entry for everyone in the room?", color = AppColors.TextDim, modifier = Modifier.weight(1f))
                 ActionButton(
                     "Empty playlist",
-                    { confirmEmpty = false; container.playlist.shared.clear() },
-                    Modifier.testTag("playlist_empty_confirm"),
+                    {
+                        confirmEmpty = false
+                        focusAfterEmpty = true
+                        container.playlist.shared.clear()
+                    },
+                    Modifier.focusRequester(emptyConfirmFocus).testTag("playlist_empty_confirm"),
                     icon = Icons.Filled.Delete,
                     tint = AppColors.Error,
                 )
-                ActionButton("Cancel", { confirmEmpty = false })
+                ActionButton(
+                    "Cancel",
+                    {
+                        confirmEmpty = false
+                        restoreEmptyFocus = true
+                    },
+                    Modifier.testTag("playlist_empty_cancel"),
+                )
             }
         }
         if (room.playlist.isEmpty()) {

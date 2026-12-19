@@ -322,7 +322,7 @@ private suspend fun revealRow(state: LazyGridState, from: Int, target: Int, colu
 }
 
 /** Scroll until [index] is fully inside the viewport (accounts for focused scale with a small pad). */
-private suspend fun ensureItemFullyVisible(state: LazyGridState, index: Int) {
+internal suspend fun ensureItemFullyVisible(state: LazyGridState, index: Int) {
     repeat(3) {
         val info = state.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == index }

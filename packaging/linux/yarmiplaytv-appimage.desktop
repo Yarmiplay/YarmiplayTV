@@ -10,4 +10,4 @@ Categories=AudioVideo;Video;Player;
 Keywords=syncplay;watch party;watch together;jellyfin;plex;mpv;
 MimeType=video/x-matroska;video/mp4;video/x-m4v;video/x-msvideo;video/quicktime;video/webm;video/x-ms-wmv;video/x-flv;video/mpeg;video/ogg;
 StartupWMClass=com-yarmiplaytv-desktop-MainKt
-X-AppImage-Version=3.7.14
+X-AppImage-Version=3.7.15
