@@ -280,6 +280,18 @@ class SettingsUiTest {
     }
 
     @Test
+    fun `Merge Room sidebar stays off until it is turned on`() = runComposeUiTest {
+        app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
+        show(1280, 800)
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("toggle_merge_room_sidebar").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.mergeRoomSidebar)
+        onNodeWithTag("toggle_merge_room_sidebar").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.mergeRoomSidebar }
+        assertEquals(true, runBlocking { app.settingsStore.current() }.mergeRoomSidebar)
+    }
+
+    @Test
     fun `Classic is a desktop theme and switching back restores Dark`() = runComposeUiTest {
         app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
         show(1280, 900)

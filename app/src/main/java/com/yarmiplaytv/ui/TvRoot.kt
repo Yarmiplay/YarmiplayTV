@@ -82,7 +82,7 @@ fun TvRoot(container: AppContainer, stack: SnapshotStateList<Screen> = remember 
                 when (screen) {
                     Screen.Home -> HomeScreen(container, nav)
                     Screen.SyncplayConnect -> SyncplayConnectScreen(container, nav)
-                    Screen.Room -> RoomScreen(container, nav)
+                    Screen.Room, Screen.RoomPlaylist, Screen.RoomChat -> RoomScreen(container, nav)
                     Screen.JellyfinLogin -> JellyfinLoginScreen(container, nav)
                     Screen.PlexLogin -> PlexLoginScreen(container, nav)
                     Screen.Servers -> ServersScreen(container, nav)

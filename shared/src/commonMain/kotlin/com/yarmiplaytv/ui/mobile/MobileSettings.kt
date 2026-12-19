@@ -111,6 +111,8 @@ import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_NOTE
 import com.yarmiplaytv.ui.theme.COMPACT_PLAYLIST_TITLE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_NOTE
 import com.yarmiplaytv.ui.theme.ICON_LABELS_TITLE
+import com.yarmiplaytv.ui.theme.MERGE_ROOM_SIDEBAR_NOTE
+import com.yarmiplaytv.ui.theme.MERGE_ROOM_SIDEBAR_TITLE
 import com.yarmiplaytv.ui.theme.SHOW_PLAYER_TAB_NOTE
 import com.yarmiplaytv.ui.theme.SHOW_PLAYER_TAB_TITLE
 import com.yarmiplaytv.ui.theme.DEBUG_MODE_NOTE
@@ -850,6 +852,14 @@ private fun AppearanceSettings(container: AppContainer) {
         settings.showPlayerTab,
         Modifier.padding(top = 8.dp).testTag("toggle_show_player_tab"),
     ) { on -> container.scope.launch { container.settingsStore.saveShowPlayerTab(on) } }
+    if (container.deviceKind == DeviceKind.DESKTOP) {
+        SettingsToggle(
+            MERGE_ROOM_SIDEBAR_TITLE,
+            MERGE_ROOM_SIDEBAR_NOTE,
+            settings.mergeRoomSidebar,
+            Modifier.padding(top = 8.dp).testTag("toggle_merge_room_sidebar"),
+        ) { on -> container.scope.launch { container.settingsStore.saveMergeRoomSidebar(on) } }
+    }
     if (container.deviceKind == DeviceKind.DESKTOP) {
         SettingsDropdownPicker(
             WINDOW_LAYOUT_TITLE,

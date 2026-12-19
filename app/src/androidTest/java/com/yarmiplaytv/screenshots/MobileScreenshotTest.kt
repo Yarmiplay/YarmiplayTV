@@ -3,8 +3,6 @@ package com.yarmiplaytv.screenshots
 import android.view.KeyEvent
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -194,11 +192,9 @@ class MobileScreenshotTest {
         back()
         compose.waitUntilDoesNotExist(hasTestTag("local_play_room"), 5_000)
 
-        tap("tab_Room"); await("disconnect")
+        tap("tab_Room"); await("room_tabs"); await("room_tab_playlist")
         shot("room")
-        // On a phone the chat is further down the room page; a tablet's room has it in a column of its own.
-        val scrolledToChat = hasTestTag("chat_field") and hasAnyAncestor(hasScrollAction())
-        if (compose.onAllNodes(scrolledToChat).fetchSemanticsNodes().isNotEmpty()) compose.onNode(scrolledToChat).performScrollTo()
+        tap("room_tab_chat"); await("chat_field")
         shot("room_chat")
         tap("tab_Settings"); await("settings")
         shot("settings_signed_in")
