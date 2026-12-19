@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.net.InetAddress
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Checks STARTTLS against the public syncplay.pl server, by name and by address. Enabled with SYNCPLAY_TLS_TEST=1. */
 class PublicServerTlsTest {
@@ -43,7 +43,7 @@ class PublicServerTlsTest {
         assumeTrue(System.getenv("SYNCPLAY_TLS_TEST") == "1")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val ip = InetAddress.getByName("syncplay.pl").hostAddress
-        val events = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
+        val events = CopyOnWriteArrayList<SyncplayEvent>()
         val client = SyncplayClient(
             SyncplayConfig(ip, 8999, "YarmiplayTV-test", "yarmiplaytv-tls-" + System.nanoTime()),
             RealtimePlayer().apply { isFileLoaded = false },

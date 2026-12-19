@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class SyncplayWriteLoopTest {
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
@@ -24,7 +24,7 @@ class SyncplayWriteLoopTest {
     fun `json lines are written before voice and a full voice queue keeps only the newest frames`() = runBlocking {
         val json = Channel<String>(Channel.UNLIMITED)
         val voice = newVoiceQueue()
-        val order = Collections.synchronizedList(mutableListOf<String>())
+        val order = CopyOnWriteArrayList<String>()
         val transport = RecordingTransport(order)
         json.trySend("""{"State":0}""")
         json.trySend("""{"State":1}""")

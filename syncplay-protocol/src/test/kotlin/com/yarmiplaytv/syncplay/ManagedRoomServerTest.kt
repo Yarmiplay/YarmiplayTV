@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Managed rooms against a real server: the official syncplay-server (start it with a salt, e.g.
@@ -29,8 +29,9 @@ class ManagedRoomServerTest {
     private lateinit var bobPlayer: RealtimePlayer
     private lateinit var ana: SyncplayClient
     private lateinit var bob: SyncplayClient
-    private val anaEvents = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
-    private val bobEvents = Collections.synchronizedList(mutableListOf<SyncplayEvent>())
+    // CopyOnWrite: collectors append while the test walks these lists.
+    private val anaEvents = CopyOnWriteArrayList<SyncplayEvent>()
+    private val bobEvents = CopyOnWriteArrayList<SyncplayEvent>()
     private lateinit var host: String
     private var port = 0
 

@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
@@ -177,7 +177,7 @@ class LatestPlayerControlTest {
         private var paused: Boolean = true
         override val isPaused: Boolean get() = paused
         override var userSeeked: Boolean = false
-        val seeks: MutableList<Double> = Collections.synchronizedList(mutableListOf())
+        val seeks: MutableList<Double> = CopyOnWriteArrayList()
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         private val pauses = AtomicInteger(0)
@@ -230,7 +230,7 @@ class LatestPlayerControlTest {
         @Volatile private var paused = true
         override val isPaused: Boolean get() = paused
         @Volatile var playbackSpeed: Double = 1.0
-        val pauses: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
+        val pauses: MutableList<Boolean> = CopyOnWriteArrayList()
 
         override fun applyIfRevision(expected: Long, block: () -> Unit): Boolean = synchronized(mutation) {
             if (revision.get() != expected) false

@@ -84,6 +84,7 @@ class ServerLibrariesTest {
             "http://media.example:8999",
         )
         assertEquals("n2", page.nextCursor)
+        assertNull(page.total)
         assertEquals(4, page.items.size)
         assertEquals(ServerLibraryKind.FOLDER, page.items[0].kind)
         assertNull(page.items[0].imageUrl)
@@ -449,18 +450,104 @@ class ServerLibrariesTest {
 
         val found = api.libraryPage("songs", "folder", " rick ", true, null)
         assertEquals(listOf("rick"), api.searches)
+        assertEquals(listOf("folder"), api.searchParents)
         assertEquals("hit", found.items.single().id)
+        assertEquals(12, found.total)
         assertEquals(listOf<String?>(null), api.itemQueries)
 
-        val more = api.libraryPage("songs", null, "rick", true, "c2")
-        assertEquals("c2", api.cursors.last())
-        assertEquals("rick", api.itemQueries.last())
-        assertNull(api.parents.last())
+        val whole = api.libraryPage("songs", "folder", "rick", true, null, searchInFolder = false)
+        assertNull(api.searchParents.last())
+        assertEquals("rick", api.searches.last())
 
-        api.libraryPage("files", "folder", "nope", searchable = false, cursor = null)
+        val more = api.libraryPage("songs", "folder", "rick", true, "c2", limit = 100)
+        assertEquals("c2", api.searchCursors.last())
+        assertEquals("folder", api.searchParents.last())
+        assertEquals(100, api.searchLimits.last())
+        assertEquals(listOf<String?>(null), api.itemQueries)
+
+        api.libraryPage("files", "folder", "nope", searchable = false, cursor = null, limit = 60)
         assertEquals("folder", api.parents.last())
         assertNull(api.itemQueries.last())
-        assertEquals(listOf("rick"), api.searches)
+        assertEquals(60, api.limits.last())
+        assertEquals(listOf("rick", "rick", "rick"), api.searches)
+    }
+
+    @Test
+    fun `a listing reads total and a short page still asks for the next one`() {
+        val page = parseLibraryPage(
+            """{"items":[{"id":"a","title":"A","kind":"folder"}],"next_cursor":"n2","total":773}""",
+            "http://media.example",
+        )
+        assertEquals(773, page.total)
+        assertEquals("n2", page.nextCursor)
+        assertEquals("48 of 773", libraryCountLabel(773, 48))
+        assertEquals("773 items", libraryCountLabel(773, 773))
+        assertNull(libraryCountLabel(null, 48))
+        assertNull(libraryCountLabel(0, 0))
+        assertNull(parseLibraryPage("""{"items":[{"id":"a","title":"A","kind":"folder"}],"total":-1}""", "http://media.example").total)
+
+        assertEquals(LIBRARY_PAGE_LIMIT_PHONE, libraryPageLimit(com.yarmiplaytv.DeviceKind.PHONE))
+        assertEquals(LIBRARY_PAGE_LIMIT_LARGE, libraryPageLimit(com.yarmiplaytv.DeviceKind.DESKTOP))
+        assertEquals(LIBRARY_PAGE_LIMIT_LARGE, libraryPageLimit(com.yarmiplaytv.DeviceKind.TV))
+        assertEquals(LIBRARY_PREFETCH_PHONE, libraryPrefetchDistance(com.yarmiplaytv.DeviceKind.PHONE))
+        assertEquals(LIBRARY_PREFETCH_LARGE, libraryPrefetchDistance(com.yarmiplaytv.DeviceKind.TABLET))
+
+        assertFalse(shouldPrefetchNextPage(lastVisibleIndex = -1, itemCount = 48, canScrollForward = false, distance = 24))
+        assertFalse(shouldPrefetchNextPage(lastVisibleIndex = 10, itemCount = 48, canScrollForward = true, distance = 24))
+        assertTrue(shouldPrefetchNextPage(lastVisibleIndex = 30, itemCount = 48, canScrollForward = true, distance = 24))
+        // A first page that already fits on a large screen has nothing left to scroll, so the next page is requested.
+        assertTrue(shouldPrefetchNextPage(lastVisibleIndex = 10, itemCount = 48, canScrollForward = false, distance = 24))
+        assertTrue(shouldPrefetchNextPage(lastVisibleIndex = 40, itemCount = 48, canScrollForward = true, distance = 18))
+    }
+
+    @Test
+    fun `item and search requests send limit and a folder search keeps its parent`() = runBlocking {
+        val server = MockWebServer()
+        val seen = CopyOnWriteArrayList<String>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                seen += request.path.orEmpty()
+                val path = request.path.orEmpty()
+                return when {
+                    path.startsWith("/yarmiplay/libraries/shows/items") ->
+                        json("""{"items":[{"id":"a","title":"A","kind":"folder"}],"next_cursor":"n2","total":773}""")
+                    path.startsWith("/yarmiplay/libraries/shows/search") ->
+                        json("""{"items":[{"id":"b","title":"B","kind":"video"}],"next_cursor":"s2","total":12}""")
+                    path.startsWith("/yarmiplay/libraries/old/search") -> MockResponse().setResponseCode(404).setBody("Not found")
+                    path.startsWith("/yarmiplay/libraries/old/items") ->
+                        json("""{"items":[{"id":"c","title":"C","kind":"folder"}]}""")
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        try {
+            val session = YarmiplaySession("secret-token", 1, server.url("/").toString().trimEnd('/'))
+            val client = ServerLibraryClient({ session }, OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build())
+            val listed = client.libraryPage("shows", "folder", "", false, null, limit = 100)
+            assertEquals(773, listed.total)
+            assertEquals("n2", listed.nextCursor)
+            val folderSearch = client.libraryPage("shows", "folder", "clip", true, null, limit = 60)
+            assertEquals(12, folderSearch.total)
+            val next = client.libraryPage("shows", "folder", "clip", true, "s2", limit = 60)
+            assertEquals("b", next.items.single().id)
+            val whole = client.libraryPage("shows", "folder", "clip", true, null, limit = 60, searchInFolder = false)
+            assertEquals("b", whole.items.single().id)
+            val older = client.search("old", "clip", "folder", "c9", 60)
+            assertEquals("c", older.items.single().id)
+            assertNull(older.total)
+            fun path(prefix: String) = seen.first { it.startsWith(prefix) }
+            val items = path("/yarmiplay/libraries/shows/items")
+            assertTrue(items, items.contains("parent=folder") && items.contains("limit=100") && !items.contains("q="))
+            val scoped = seen.filter { it.startsWith("/yarmiplay/libraries/shows/search") }
+            assertTrue(scoped[0], scoped[0].contains("q=clip") && scoped[0].contains("parent=folder") && scoped[0].contains("limit=60") && !scoped[0].contains("cursor="))
+            assertTrue(scoped[1], scoped[1].contains("cursor=s2") && scoped[1].contains("parent=folder"))
+            assertTrue(scoped[2], scoped[2].contains("q=clip") && !scoped[2].contains("parent="))
+            val fallback = path("/yarmiplay/libraries/old/items")
+            assertTrue(fallback, fallback.contains("parent=folder") && fallback.contains("cursor=c9") && fallback.contains("limit=60") && fallback.contains("q=clip"))
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
@@ -942,15 +1029,33 @@ class ServerLibrariesTest {
         private fun row(id: String) = ServerLibraryItem(id, id, null, null, ServerLibraryKind.VIDEO, null)
 
         override suspend fun libraries() = emptyList<ServerLibrary>()
-        override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage {
+        val limits = mutableListOf<Int?>()
+        val searchParents = mutableListOf<String?>()
+        val searchCursors = mutableListOf<String?>()
+        val searchLimits = mutableListOf<Int?>()
+
+        override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?): ServerLibraryPage =
+            items(libraryId, parentId, query, cursor, null)
+
+        override suspend fun items(libraryId: String, parentId: String?, query: String?, cursor: String?, limit: Int?): ServerLibraryPage {
             itemQueries += query
             parents += parentId
             cursors += cursor
+            limits += limit
             return ServerLibraryPage(listOf(row(if (query == null) "starter" else "page")), null)
         }
-        override suspend fun search(libraryId: String, query: String): ServerLibraryPage {
+        override suspend fun search(
+            libraryId: String,
+            query: String,
+            parentId: String?,
+            cursor: String?,
+            limit: Int?,
+        ): ServerLibraryPage {
             searches += query
-            return ServerLibraryPage(listOf(row("hit")), null)
+            searchParents += parentId
+            searchCursors += cursor
+            searchLimits += limit
+            return ServerLibraryPage(listOf(row("hit")), "next", 12)
         }
         override suspend fun request(libraryId: String, itemId: String, mode: ServerLibraryMode) = ServerLibraryAccepted("t")
         override suspend fun status(libraryId: String, ticket: String) = ServerLibraryStatus(ServerLibraryState.PENDING)
