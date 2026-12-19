@@ -81,7 +81,7 @@ Home has a card for each way to watch:
 - **Anime lists**: MyAnimeList and AniList side by side, to sign in to either or open its list.
 
 Below them are your libraries, "Continue watching" for each server, and recently added videos. On a phone or
-tablet the bar is Home, Library, Room and Settings; on a computer those sit in the side list. While something
+tablet the bar is Home, Library, Room and Settings; on a computer those sit in the side list (Playlist and Chat join it while you're in a room, unless Merge Room sidebar is on). While something
 is playing, a bar above the tabs (along the bottom of the page on a computer) shows the title and a play and
 pause button. Tap it to open the player. On a computer, Player starts in the side list, with Search above Exit. Settings > Appearance > Show Player tab turns that Player entry off or back on.
 
@@ -123,19 +123,26 @@ mobile data. Ordinary Syncplay servers aren't found this way; type them in.
 
 ### In the room
 
-The Room tab shows, in order:
+Until you're in a room, Room is the join form. Playlist and Chat stay hidden until then.
 
-- **Shared playlist**: everyone in the room sees and edits the same list.
+On a phone or tablet, once you're in a room, Room has three tabs and opens on **Playlist**:
+
+- **Playlist**: everyone in the room sees and edits the same list.
 - **Chat**: messages from the others, and yours. **Hide chat** hides it; tap a name to block it (until you
   leave the room). Timestamps in messages (`M:SS`, `MM:SS`, `H:MM:SS`, or `@MM:SS`) are clickable to seek the
   room to that moment (on TV, D-pad **Jump to** buttons appear under the message), and the timestamp button next
   to the message field inserts your current playback position. New messages stay in the chat; turn on
   **Settings > Syncing > Chat on the video** to have them pop up over the video as they arrive too.
-- **The people in the room**: who's ready, what each one is playing, and warnings when someone's copy of the
-  file differs from yours (a different size or name; playback still syncs).
-- **Switching rooms**, managed rooms, **Edit connection** and **Disconnect**.
+- **Room**: who's in the room, who's ready, what each one is playing, and warnings when someone's copy of the
+  file differs from yours (a different size or name; playback still syncs). Also **Switching rooms**, managed
+  rooms, **Edit connection** and **Disconnect**.
 
-On a computer or a wide tablet these sit side by side: the playlist, the chat, and the room.
+On a computer the side list shows **Playlist**, **Chat** and **Room** as separate items while you're in a room.
+**Settings > Appearance > Merge Room sidebar** folds those three back into one Room item; that combined view
+puts the playlist, the chat and the room side by side. Leaving the room hides Playlist and Chat again and
+returns you to Room.
+
+On TV the Room screen still lists users, the playlist and chat as its own tabs.
 
 **Skip openings and endings**: in the room panel. On a YarmiplayServerTV server it's the room's setting, the
 same for everyone, and says who changed it last; in a managed room only operators can change it. On other

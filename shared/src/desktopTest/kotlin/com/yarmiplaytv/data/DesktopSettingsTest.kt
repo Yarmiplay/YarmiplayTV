@@ -286,6 +286,21 @@ class DesktopSettingsTest {
     }
 
     @Test
+    fun `merge room sidebar is off until it is saved`() = runBlocking {
+        val folder = tmp.newFolder("merge_room_sidebar")
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = desktopSettingsStore(folder, first)
+        assertFalse(store.current().mergeRoomSidebar)
+        store.saveMergeRoomSidebar(true)
+        assertTrue(store.current().mergeRoomSidebar)
+        first.coroutineContext.job.cancelAndJoin()
+
+        val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        assertTrue(desktopSettingsStore(folder, second).current().mergeRoomSidebar)
+        second.cancel()
+    }
+
+    @Test
     fun `saved playlists keep entry paths and support rename`() = runBlocking {
         val folder = tmp.newFolder("saved_playlists")
         val store = desktopSettingsStore(folder)

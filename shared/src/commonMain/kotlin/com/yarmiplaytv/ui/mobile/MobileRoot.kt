@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Pause
@@ -108,9 +110,25 @@ private val tabs = listOf(
     Tab(Screen.Settings, "Settings", Icons.Filled.Settings),
 )
 
-/** Home, Library, Room and Settings, plus Player when Settings > Appearance > Show Player tab is on. */
-private fun sectionTabs(showPlayerTab: Boolean): List<Tab> =
-    if (showPlayerTab) tabs else tabs.filter { it.screen != Screen.Player }
+private val splitRoomTabs = listOf(
+    Tab(Screen.RoomPlaylist, "Playlist", Icons.AutoMirrored.Filled.PlaylistPlay),
+    Tab(Screen.RoomChat, "Chat", Icons.Filled.Forum),
+    Tab(Screen.SyncplayConnect, "Room", Icons.Filled.Groups),
+)
+
+/**
+ * Home, Library, Room and Settings, plus Player when Settings > Appearance > Show Player tab is on.
+ * Desktop, while in a room and Merge Room sidebar is off, lists Playlist, Chat and Room instead of one Room item.
+ * Playlist and Chat stay off the list until a room is joined.
+ */
+private fun sectionTabs(showPlayerTab: Boolean, splitRoom: Boolean): List<Tab> {
+    val base = if (showPlayerTab) tabs else tabs.filter { it.screen != Screen.Player }
+    if (!splitRoom) return base
+    return base.flatMap { tab -> if (tab.screen == Screen.SyncplayConnect) splitRoomTabs else listOf(tab) }
+}
+
+private fun Screen.isRoomPane(): Boolean =
+    this == Screen.SyncplayConnect || this == Screen.Room || this == Screen.RoomPlaylist || this == Screen.RoomChat
 
 /** How the sections are reached: a bar at the bottom (phones), a rail of icons (tablets) or a side list (desktop). */
 private enum class SectionNav { BAR, RAIL, SIDEBAR }
@@ -153,7 +171,7 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
             showing?.cancel()
             if (nav.current == Screen.Player) return@collect
             // The join form shows connection problems itself; a snackbar there would cover its buttons.
-            if (nav.current == Screen.SyncplayConnect && msg.from == null && container.sync.room.value.status != ConnectionStatus.CONNECTED) return@collect
+            if (nav.current.isRoomPane() && msg.from == null && container.sync.room.value.status != ConnectionStatus.CONNECTED) return@collect
             showing = launch { snackbar.showSnackbar(msg.from?.let { "$it: ${msg.text}" } ?: msg.text) }
         }
     }
@@ -166,7 +184,16 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
         searchFocus++
         if (nav.current !is Screen.Search) nav.push(Screen.Search())
     }
-    val navTabs = sectionTabs(settings.showPlayerTab)
+    val roomStatus by container.sync.room.collectAsStateWithLifecycle()
+    val inRoom = roomStatus.status == ConnectionStatus.CONNECTED
+    val splitRoom = kind == DeviceKind.DESKTOP && inRoom && !settings.mergeRoomSidebar
+    val navTabs = sectionTabs(settings.showPlayerTab, splitRoom)
+    // Playlist and Chat leave the side list when the room does, or when Room is merged back into one item.
+    LaunchedEffect(splitRoom, screen) {
+        if (!splitRoom && (screen == Screen.RoomPlaylist || screen == Screen.RoomChat)) {
+            nav.switchTab(Screen.SyncplayConnect)
+        }
+    }
     // The player covers the tabs while it's showing in landscape; in portrait, the player shows with the tabs.
     // With the Player tab hidden, the section underneath stays selected so the four-tab bar still has a mark.
     val sections = navTabs.filter { it.screen != Screen.Player }
@@ -174,6 +201,7 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
         navTabs.first { it.screen == Screen.Player }
     } else {
         stack.lastOrNull { s -> sections.any { it.screen::class == s::class } }?.let { s -> sections.first { it.screen::class == s::class } }
+            ?: navTabs.firstOrNull { it.screen == Screen.SyncplayConnect }?.takeIf { screen.isRoomPane() }
             ?: navTabs.first()
     }
     val inPictureInPicture = pip.active || PlayerPictureInPicture.active
@@ -246,7 +274,9 @@ fun MobileRoot(container: AppContainer, kind: DeviceKind, stack: SnapshotStateLi
 internal fun AppScreen(container: AppContainer, nav: Navigator, screen: Screen, kind: DeviceKind) {
     when (screen) {
         Screen.Home -> MobileHomeScreen(container, nav, kind)
-        Screen.SyncplayConnect, Screen.Room -> MobileRoomScreen(container, nav)
+        Screen.SyncplayConnect, Screen.Room -> MobileRoomScreen(container, nav, pane = RoomPane.ROOM)
+        Screen.RoomPlaylist -> MobileRoomScreen(container, nav, pane = RoomPane.PLAYLIST)
+        Screen.RoomChat -> MobileRoomScreen(container, nav, pane = RoomPane.CHAT)
         Screen.JellyfinLogin -> MobileJellyfinScreen(container, nav)
         Screen.PlexLogin -> MobilePlexScreen(container, nav)
         Screen.Servers -> MobileServersScreen(container, nav)

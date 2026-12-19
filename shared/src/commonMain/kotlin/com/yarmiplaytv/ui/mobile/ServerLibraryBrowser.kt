@@ -609,7 +609,7 @@ fun rememberLibraryActionRunner(
     }
     // The library's Play: a solo file on this device. Add uses the room request, which does not name a file
     // the client can select, so "start after adding" runs this same Play once the add is accepted.
-    suspend fun startSolo(libraryId: String, item: ServerLibraryItem, announceFailure: Boolean) {
+    suspend fun startSolo(libraryId: String, item: ServerLibraryItem, announceFailure: Boolean, startPlaying: Boolean = false) {
         when (val result = prep.play(libraryId, item.id) { progress = it }) {
             is LibraryActionResult.Ready -> {
                 container.serverLibraryEpisodes.remember(result.name, ServerLibraryOrigin(libraryId, parentId, item.id))
@@ -620,6 +620,7 @@ fun rememberLibraryActionRunner(
                     result.sizeBytes,
                     artworkUrl = item.imageUrl ?: item.liveImageUrl,
                     audioOnly = item.audioOnly || audioOnly,
+                    startPlaying = startPlaying,
                 )
                 prep.forget(libraryId, item.id)
                 busy = false
@@ -653,7 +654,7 @@ fun rememberLibraryActionRunner(
                         container.sync.postLocal(SERVER_LIBRARY_ADDED)
                         if (container.settings.value.instantPlayAfterAdd) {
                             container.sync.postLocal(SERVER_LIBRARY_FINDING)
-                            startSolo(libraryId, item, announceFailure = true)
+                            startSolo(libraryId, item, announceFailure = true, startPlaying = true)
                         } else {
                             note = SERVER_LIBRARY_ADDED
                             busy = false

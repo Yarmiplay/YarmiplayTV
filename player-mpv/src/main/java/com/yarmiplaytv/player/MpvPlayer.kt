@@ -63,14 +63,9 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     override val coverArt: StateFlow<ByteArray?> = _cover.asStateFlow()
     @Volatile private var coverGeneration = 0
     private var coverFor: String? = null
-    private val visualizer = AudioVisualizerController()
     private val signals = PlaybackSignals()
-    private val vizLock = Any()
     private var latestTracks: List<Track> = emptyList()
-    /** False from load/stop until FILE_LOADED, so a stale track list cannot install the spectrum on the next file. */
-    @Volatile private var acceptVisualizer = false
-    /** Bytes of the loaded libavfilter, or null when the file cannot be read. */
-    private val filterLibrary: ByteArray? by lazy { readFilterLibrary() }
+    private val waveformTap = WaveformTap(context, clock = { currentPosition() }, paused = { cachedPaused || !_state.value.fileLoaded })
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // The surface size is set off the main thread: see surfaceChanged.
@@ -465,7 +460,6 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
             mpv.setPropertyString("vid", "auto")
             surface = holder.surface
             surfaceAttached = true
-            refreshVisualizer()
         }
 
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -485,11 +479,10 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             surfaceAttached = false
             surface = null
-            // Drop the spectrum before the surface goes away, so its frames are not left unconsumed.
-            refreshVisualizer()
             // Without a surface the MediaCodec decoder can't drain its output and mpv's core spins
             // in it holding the lock (the next main-thread mpv call then ANRs), so drop video until
-            // a surface is back; audio keeps playing.
+            // a surface is back; audio keeps playing. The on-screen wave is a side tap, so this
+            // never clears a lavfi graph or toggles `aid`.
             mpv.setPropertyString("vid", "no")
             mpv.setPropertyString("vo", "null")
             mpv.setPropertyString("force-window", "no")
@@ -563,6 +556,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
 
     override fun stop() {
         currentUrl = null
+        waveformTap.setUrl(null)
         appliedAid = null
         ac4.reset()
         latestLoad = -1
@@ -652,8 +646,9 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
 
     override fun propertyString(name: String): String? = mpv.getPropertyString(name)
 
-    override fun setAudioVisualizerColor(rgb: Int) {
-        synchronized(vizLock) { commitVisualizer(visualizer.onColor(rgb)) }
+    override fun copyWaveform(out: FloatArray): Boolean {
+        if (!_state.value.audioOnly && !AudioOnly.isAudioOnly(latestTracks)) return false
+        return waveformTap.copy(out)
     }
 
     @Volatile private var appliedSubtitleScale = SubtitleScale.DEFAULT
@@ -844,7 +839,6 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
                 cachedPositionAt = now
                 lastSeekTarget = position
                 lastSeekAt = now
-                acceptVisualizer = true
                 signals.reset()
                 publishState { it.copy(fileLoaded = true, duration = duration, position = position, eofReached = false) }
                 loadTracks()
@@ -930,9 +924,6 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
             ) {
                 openError = line
             }
-            if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_ERROR && _state.value.audioVisualizer && lavfiRejected(line)) {
-                giveUpOnVisualizer()
-            }
         } else if (level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_INFO) {
             Log.i(TAG, MediaUrls.redact("[$prefix] $line"))
         }
@@ -992,8 +983,8 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         val only = AudioOnly.isAudioOnly(list)
         val title = if (only) MediaTags.title { mpv.getPropertyString(it) } else null
         val artist = if (only) MediaTags.artist { mpv.getPropertyString(it) } else null
-        publishState { it.withAudioPresentation(list, title, artist, visualizer = it.audioVisualizer && only) }
-        refreshVisualizer()
+        publishState { it.withAudioPresentation(list, title, artist, visualizer = false) }
+        waveformTap.setUrl(if (only) currentUrl else null)
         val url = currentUrl
         if (only && url != null && coverFor != url) scheduleCover(url) else if (!only) {
             coverGeneration++
@@ -1002,91 +993,13 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
         }
     }
 
-    /**
-     * The same lavfi graph the desktop player uses. It is installed only when this process's
-     * libavfilter contains the filters and mpv accepts the property. A rejected graph is cleared
-     * immediately and the screen falls back to the idle bars, so playback is not left waiting on it.
-     * Voice chat never goes through this player. Cover art is read beside playback, not through it.
-     */
-    private fun readFilterLibrary(): ByteArray? = runCatching {
-        val file = File(appContext.applicationInfo.nativeLibraryDir, "libavfilter.so")
-        if (!file.isFile || file.length() > 8_000_000L) null else file.readBytes()
-    }.getOrNull()
-
-    private fun commitVisualizer(command: VisualizerCommand) {
-        val showing = visualizer.commit(command) { graph -> applyGraph(graph) }
-        if (showing != null) publishState { it.copy(audioVisualizer = showing) }
-    }
-
-    private fun applyGraph(graph: String): Boolean {
-        if (graph.isEmpty()) {
-            clearLavfi()
-            return true
-        }
-        if (!LavfiProbe.supports(filterLibrary, graph)) return false
-        val before = mpv.getPropertyString("lavfi-complex").orEmpty()
-        if (before == graph) return true
-        mpv.setPropertyString("lavfi-complex", graph)
-        val after = mpv.getPropertyString("lavfi-complex").orEmpty()
-        // A rejected set leaves the previous value. A value mpv accepts may be rewritten.
-        val accepted = after == graph || (after != before && after.isNotEmpty())
-        if (!accepted) {
-            if (after.isNotEmpty()) clearLavfi()
-            return false
-        }
-        return after.isNotEmpty()
-    }
-
-    /**
-     * Drops the spectrum graph and puts the audio track back.
-     * The graph owns `[aidN]`. Clearing it leaves `aid` unset, so playback stays silent.
-     */
-    private fun clearLavfi() {
-        if (mpv.getPropertyString("lavfi-complex").orEmpty().isNotEmpty()) {
-            mpv.setPropertyString("lavfi-complex", "")
-        }
-        restoreAudioTrack()
-    }
-
-    /** Re-selects the audio track the graph had taken. Setting the same id again can be a no-op. */
-    private fun restoreAudioTrack() {
-        val value = aidAfterLavfiClear(appliedAid)
-        if (value == "no") {
-            mpv.setPropertyString("aid", "no")
-            return
-        }
-        mpv.setPropertyString("aid", "no")
-        mpv.setPropertyString("aid", value)
-    }
-
-    private fun refreshVisualizer() {
-        val tracks = if (acceptVisualizer) latestTracks else emptyList()
-        synchronized(vizLock) { commitVisualizer(visualizer.onTracks(tracks, canRender = acceptVisualizer && surfaceAttached)) }
-    }
-
-    /** Drops a graph from the previous file before the next one opens, and forgets its cover. */
+    /** Forgets the previous file's cover. The wave is drawn by the UI and never touches playback. */
     private fun resetPresentation() {
-        acceptVisualizer = false
         latestTracks = emptyList()
         coverGeneration++
         coverFor = null
         _cover.value = null
-        synchronized(vizLock) { commitVisualizer(visualizer.onNewFile()) }
-    }
-
-    /** A graph mpv accepted and then could not build. The idle animation takes over for this file. */
-    private fun lavfiRejected(text: String): Boolean =
-        text.contains("No such filter", ignoreCase = true) ||
-            text.contains("Error initializing", ignoreCase = true) ||
-            text.contains("parsing failed", ignoreCase = true) ||
-            text.contains("failed to configure", ignoreCase = true)
-
-    private fun giveUpOnVisualizer() {
-        synchronized(vizLock) {
-            visualizer.giveUp()
-            clearLavfi()
-        }
-        publishState { it.copy(audioVisualizer = false) }
+        waveformTap.setUrl(null)
     }
 
     private fun scheduleCover(url: String?) {
@@ -1124,6 +1037,7 @@ class MpvPlayer(context: Context, private val options: MpvOptions = MpvOptions()
     fun destroy() {
         synchronized(surfaceSizeLock) { destroyed = true }
         surfaceSizeThread.shutdown()
+        waveformTap.release()
         setDebugMode(false)
         mainHandler.removeCallbacksAndMessages(null)
         mpv.removeObserver(this)

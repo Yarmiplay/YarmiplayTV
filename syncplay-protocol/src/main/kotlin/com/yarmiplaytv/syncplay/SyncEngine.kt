@@ -48,6 +48,11 @@ class SyncEngine(
     private var lastFileLoadTime: Double? = null
     /** Play was pressed while the file was opening: it's pressed for the user once the new file has settled. */
     private var unpauseAt: Double? = null
+    /**
+     * Instant playlist play asked to start, but the file was still opening. Cleared if another file
+     * starts opening, so a stale request cannot start whatever loads next.
+     */
+    private var playWhenReady = false
     private var lastAdvanceTime: Double? = null
     private var lastBlockedNotice: Double? = null
     /** After a reset-to-start file switch the player reports position 0 until this time, like Syncplay's mpv wrapper. */
@@ -71,6 +76,7 @@ class SyncEngine(
     fun onDisconnected() {
         playingAcrossDisconnect = playerReady && !player.isPaused
         unpauseAt = null
+        playWhenReady = false
         lastGlobalUpdate = null
         lastPlayerUpdate = null
         if (speedChanged) {
@@ -355,6 +361,38 @@ class SyncEngine(
         // The room's pause wins for now; the press counts once the switch can no longer be mistaken for it.
         val playingNow = player.isFileLoaded && !player.isPaused
         unpauseAt = if ((playPressed || playingNow) && lastGlobalUpdate != null && getGlobalPaused()) now + REWIND_GUARD_AFTER_LOAD + 0.1 else null
+        if (playWhenReady) {
+            playWhenReady = false
+            startPlayNowOrAfterGuard()
+        }
+    }
+
+    /**
+     * Starts playback as a local play, even when the room is paused. Used when "Instantly start playing
+     * after adding to playlist" switches to the new entry: the file opens paused, and [onFileLoaded]
+     * then applies the room's pause, so a switch alone never unpauses.
+     *
+     * A play inside the rewind guard after a file switch is held until that guard ends, the same way a
+     * press while the file was opening is. Readiness still applies: if the room is waiting on others,
+     * this marks ready instead of starting, like pressing play.
+     */
+    fun requestPlay() {
+        if (!playerReady) {
+            playWhenReady = true
+            return
+        }
+        startPlayNowOrAfterGuard()
+    }
+
+    private fun startPlayNowOrAfterGuard() {
+        if (!playerReady || !player.isPaused) return
+        val loaded = lastFileLoadTime
+        val readyAt = if (loaded != null) loaded + REWIND_GUARD_AFTER_LOAD + 0.1 else clock.now()
+        if (lastGlobalUpdate != null && getGlobalPaused() && clock.now() < readyAt) {
+            unpauseAt = readyAt
+        } else {
+            player.setPaused(false)
+        }
     }
 
     /** Applies [paused] only if the player is still the one observed at [observed]. */
@@ -377,6 +415,7 @@ class SyncEngine(
     fun onFileLoading() {
         fileReady = false
         unpauseAt = null
+        playWhenReady = false
     }
 
     fun markAdvanced() {

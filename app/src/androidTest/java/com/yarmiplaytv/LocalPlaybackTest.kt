@@ -106,6 +106,80 @@ class LocalPlaybackTest {
     }
 
     @Test
+    fun leavingThePlayerKeepsMusicPlayingWithoutARestart() {
+        val toneName = "YarmiplayTV Tone - ${System.currentTimeMillis() % 100000}.wav"
+        val tone = TestSupport.insertTone(toneName)
+        try {
+            container.playlist.playLocal(tone.toString(), inRoom = false)
+            compose.waitUntilExactlyOneExists(hasTestTag("player"), 10_000)
+            compose.waitUntil(20_000) { container.player.state.value.fileLoaded && container.player.state.value.audioOnly }
+            compose.waitUntilExactlyOneExists(hasTestTag("audio_stage"), 10_000)
+            compose.waitUntilExactlyOneExists(hasTestTag("audio_wave"), 5_000)
+            compose.runOnUiThread { container.player.setPaused(false) }
+            compose.waitUntil(10_000) { !container.player.isPaused && container.player.currentPosition() > 0.4 }
+            val player = container.player
+            val revision = player.controlRevision
+            val beforeLeave = player.currentPosition()
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitUntilExactlyOneExists(hasTestTag("mini_player"), 10_000)
+            Thread.sleep(1_200)
+            assertSame(player, container.player)
+            assertTrue("still loaded after leaving the player", container.player.state.value.fileLoaded)
+            assertFalse("must keep playing off the player screen", container.player.isPaused)
+            assertFalse(container.player.state.value.seeking)
+            assertTrue(
+                "position $beforeLeave -> ${container.player.currentPosition()}",
+                container.player.currentPosition() > beforeLeave + 0.4,
+            )
+            assertEquals("leaving the player must not issue a pause/seek", revision, container.player.controlRevision)
+            compose.onNodeWithTag("mini_player").performClick()
+            // The wave keeps drawing while music plays, so wait on navigation rather than Compose idle.
+            compose.waitUntil(10_000) { TestSupport.app.screens.lastOrNull() == Screen.Player }
+            Thread.sleep(800)
+            assertFalse(container.player.isPaused)
+            assertTrue(container.player.currentPosition() > beforeLeave + 0.8)
+            assertEquals(revision, container.player.controlRevision)
+        } finally {
+            compose.runOnUiThread { container.playlist.stop() }
+            TestSupport.delete(tone)
+        }
+    }
+
+    @Test
+    fun backgroundingKeepsMusicPlayingWithoutARestart() {
+        val toneName = "YarmiplayTV Background Tone - ${System.currentTimeMillis() % 100000}.wav"
+        val tone = TestSupport.insertTone(toneName)
+        try {
+            container.playlist.playLocal(tone.toString(), inRoom = false)
+            compose.waitUntilExactlyOneExists(hasTestTag("player"), 10_000)
+            compose.waitUntil(20_000) { container.player.state.value.fileLoaded && container.player.state.value.audioOnly }
+            compose.runOnUiThread { container.player.setPaused(false) }
+            compose.waitUntil(10_000) { !container.player.isPaused && container.player.currentPosition() > 0.4 }
+            val player = container.player
+            val revision = player.controlRevision
+            val before = player.currentPosition()
+            compose.runOnUiThread { compose.activity.moveTaskToBack(true) }
+            Thread.sleep(1_500)
+            assertSame(player, container.player)
+            assertTrue(container.player.state.value.fileLoaded)
+            assertFalse("backgrounding must not pause music", container.player.isPaused)
+            assertFalse(container.player.state.value.seeking)
+            assertTrue(
+                "position $before -> ${container.player.currentPosition()}",
+                container.player.currentPosition() > before + 0.5,
+            )
+            assertEquals(revision, container.player.controlRevision)
+            bringBack()
+            compose.waitUntil(10_000) { TestSupport.app.screens.lastOrNull() == Screen.Player }
+            assertFalse(container.player.isPaused)
+            assertEquals(revision, container.player.controlRevision)
+        } finally {
+            compose.runOnUiThread { container.playlist.stop() }
+            TestSupport.delete(tone)
+        }
+    }
+
+    @Test
     fun aRecreatedActivityComesBackOnThePlayer() {
         // The system recreates the activity for changes no app can handle itself (CI emulators do it when System UI
         // restarts and reapplies its overlays); the video mustn't vanish behind the home screen.

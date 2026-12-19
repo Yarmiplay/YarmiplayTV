@@ -233,6 +233,17 @@ class SyncplayClient(
         scope.launch { engine.onFileLoading() }
     }
 
+    /**
+     * Unpauses as a local play once the current file is ready, even if the room is paused.
+     * The next poll sends that play to the room, the same way pressing play does.
+     */
+    fun requestPlay() {
+        scope.launch {
+            engine.requestPlay()
+            if (engine.hasGlobalState) engine.poll()
+        }
+    }
+
     fun setReady(ready: Boolean, manuallyInitiated: Boolean = true) {
         scope.launch { changeReadyState(ready, manuallyInitiated) }
     }

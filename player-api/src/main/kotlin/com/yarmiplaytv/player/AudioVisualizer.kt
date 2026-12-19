@@ -1,11 +1,10 @@
 package com.yarmiplaytv.player
 
 /**
- * The spectrum drawn while a file has audio and no real video track.
+ * Audio-only detection and the old lavfi spectrum graphs.
  *
- * mpv builds it with a libavfilter graph. The graph's `[ao]` pad is the untouched split of the
- * decoded audio, so the samples that reach the speakers are the same ones playback already used.
- * Voice chat never goes through this graph. Video files never have the property set at all.
+ * Players no longer install those graphs: a surface loss used to clear `lavfi-complex` and
+ * toggle `aid`, which restarted the audio. The on-screen wave is drawn by the UI from a side tap.
  */
 object AudioOnly {
     /** True when [tracks] include audio and every video track is a still image (cover art). */
@@ -283,7 +282,7 @@ fun renderLongEdge(viewLong: Int, configured: Int, adaptive: Int, visualizerEdge
 }
 
 /**
- * [audioOnly] files drop the spectrum's pretend video size so picture-in-picture and the codec line
+ * [audioOnly] files drop any pretend video size so picture-in-picture and the codec line
  * keep treating them as music. A real video keeps whatever the player already reported.
  */
 fun PlaybackState.withAudioPresentation(

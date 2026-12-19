@@ -32,6 +32,11 @@ const val SHOW_PLAYER_TAB_TITLE = "Show Player tab"
 const val SHOW_PLAYER_TAB_NOTE =
     "Puts Player with Home, Library, Room and Settings. Off, those four stay. On a computer Player starts on the side list. While something is playing, a bar above them opens the player."
 
+/** Desktop: fold Playlist, Chat and Room back into one side-list item. */
+const val MERGE_ROOM_SIDEBAR_TITLE = "Merge Room sidebar"
+const val MERGE_ROOM_SIDEBAR_NOTE =
+    "Puts Playlist, Chat and Room back into one Room item in the side list. Off, those three sit there on their own while you're in a room. Playlist and Chat stay hidden until you join."
+
 /** The switch for the codec line under the seek bar. */
 const val PLAYBACK_DETAILS_TITLE = "Show playback details"
 const val PLAYBACK_DETAILS_NOTE = "Under the seek bar: the video's codec, height and hardware or software decoding"

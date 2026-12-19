@@ -19,16 +19,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
@@ -50,6 +55,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -58,10 +65,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.SavedRoom
 import com.yarmiplaytv.media.MediaSource
 import com.yarmiplaytv.syncplay.ConnectionStatus
@@ -103,21 +114,30 @@ import com.yarmiplaytv.ui.theme.SurfaceInk
 import kotlinx.coroutines.launch
 
 @Composable
-fun MobileRoomScreen(container: AppContainer, nav: Navigator) {
+fun MobileRoomScreen(container: AppContainer, nav: Navigator, pane: RoomPane = RoomPane.ROOM) {
     val room by container.sync.roomView.collectAsStateWithLifecycle()
+    val settings by container.settings.collectAsStateWithLifecycle()
     val model = rememberSyncplayConnectModel(container)
     var editing by remember { mutableStateOf(false) }
     val connected = room.status == ConnectionStatus.CONNECTED
+    val phoneOrTablet = container.deviceKind == DeviceKind.PHONE || container.deviceKind == DeviceKind.TABLET
+    val desktopSplit = container.deviceKind == DeviceKind.DESKTOP && !settings.mergeRoomSidebar
+    val title = when {
+        !connected || editing -> "Join a Syncplay room"
+        phoneOrTablet -> "Room"
+        desktopSplit -> pane.label
+        else -> "Room"
+    }
 
     Column(Modifier.fillMaxSize()) {
-        MobileTopBar(if (connected && !editing) "Room" else "Join a Syncplay room", nav, showBack = editing) {
+        MobileTopBar(title, nav, showBack = editing) {
             TopSearchButton(onClick = { nav.push(Screen.Search()) })
             if (editing) TextButton({ editing = false }) { Text("Cancel") }
         }
         if (connected && !editing) {
-            RoomLayout(container, nav, model, onEdit = { editing = true })
+            RoomLayout(container, nav, model, pane, onEdit = { editing = true })
         } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp).testTag("room_join")) {
                 ConnectForm(container, model, room.status, onConnected = { editing = false })
             }
         }
@@ -125,13 +145,114 @@ fun MobileRoomScreen(container: AppContainer, nav: Navigator) {
 }
 
 /**
- * The room while connected. Wide windows get columns, so nothing is a long scroll: the playlist (what's watched),
- * the chat filling the height, and the room itself (people, ready, saving and switching rooms). Phones keep one
- * column in that order.
+ * The room while connected. Phones and tablets use three tabs, Playlist first. Desktop with a split side list
+ * shows the one [pane] that was opened. Desktop with Room merged, and other wide windows, keep the columns:
+ * the playlist, the chat filling the height, and the room itself.
  */
 @Composable
-private fun RoomLayout(container: AppContainer, nav: Navigator, model: SyncplayConnectModel, onEdit: () -> Unit) {
+private fun RoomLayout(
+    container: AppContainer,
+    nav: Navigator,
+    model: SyncplayConnectModel,
+    pane: RoomPane,
+    onEdit: () -> Unit,
+) {
+    val settings by container.settings.collectAsStateWithLifecycle()
     val onBrowse = { nav.switchTab(Screen.Home) }
+    val phoneOrTablet = container.deviceKind == DeviceKind.PHONE || container.deviceKind == DeviceKind.TABLET
+    val desktopSplit = container.deviceKind == DeviceKind.DESKTOP && !settings.mergeRoomSidebar
+    when {
+        phoneOrTablet -> RoomTabsLayout(container, onBrowse, model, onEdit)
+        desktopSplit -> Box(Modifier.fillMaxSize().imePadding()) {
+            RoomPaneLayout(container, onBrowse, model, pane, onEdit)
+        }
+        else -> RoomColumnsLayout(container, onBrowse, model, onEdit)
+    }
+}
+
+/** Phone and tablet: Playlist, Chat and Room as tabs. Playlist is selected when the room opens. */
+@Composable
+private fun RoomTabsLayout(
+    container: AppContainer,
+    onBrowse: () -> Unit,
+    model: SyncplayConnectModel,
+    onEdit: () -> Unit,
+) {
+    val panes = RoomPane.entries
+    var selected by rememberSaveable { mutableStateOf(RoomPane.PLAYLIST) }
+    val pagerState = rememberPagerState(initialPage = selected.ordinal, pageCount = { panes.size })
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pagerState.currentPage) {
+        selected = panes[pagerState.currentPage]
+    }
+    Column(Modifier.fillMaxSize().imePadding().testTag("room_tabs")) {
+        TabRow(
+            selectedTabIndex = selected.ordinal,
+            containerColor = AppColors.Surface,
+            contentColor = AppColors.Text,
+        ) {
+            panes.forEach { pane ->
+                val on = pane == selected
+                Tab(
+                    selected = on,
+                    onClick = {
+                        selected = pane
+                        scope.launch { pagerState.animateScrollToPage(pane.ordinal) }
+                    },
+                    modifier = Modifier.testTag("room_tab_${pane.name.lowercase()}"),
+                    selectedContentColor = AppColors.Accent,
+                    unselectedContentColor = AppColors.TextDim,
+                    text = { Text(pane.label) },
+                    icon = { Icon(pane.icon(), contentDescription = null) },
+                )
+            }
+        }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            beyondViewportPageCount = 2,
+        ) { page ->
+            RoomPaneLayout(container, onBrowse, model, panes[page], onEdit)
+        }
+    }
+}
+
+/** One room section filling the page: the playlist, the chat, or the people and room controls. */
+@Composable
+private fun RoomPaneLayout(
+    container: AppContainer,
+    onBrowse: () -> Unit,
+    model: SyncplayConnectModel,
+    pane: RoomPane,
+    onEdit: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("room_pane_${pane.name.lowercase()}")) {
+        val height = maxHeight
+        when (pane) {
+            RoomPane.PLAYLIST -> Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 16.dp)) {
+                PlaylistContent(container, onBrowse, maxHeight = (height - 150.dp).coerceAtLeast(200.dp))
+            }
+            RoomPane.CHAT -> Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                ChatContent(container, fill = true)
+            }
+            RoomPane.ROOM -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp)) {
+                RoomColumn(container, model, onEdit)
+            }
+        }
+    }
+}
+
+private fun RoomPane.icon(): ImageVector = when (this) {
+    RoomPane.PLAYLIST -> Icons.AutoMirrored.Filled.PlaylistPlay
+    RoomPane.CHAT -> Icons.Filled.Forum
+    RoomPane.ROOM -> Icons.Filled.Groups
+}
+
+/**
+ * Desktop with Room merged, and other combined room views: columns so nothing is a long scroll.
+ */
+@Composable
+private fun RoomColumnsLayout(container: AppContainer, onBrowse: () -> Unit, model: SyncplayConnectModel, onEdit: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         val height = maxHeight
         when {
@@ -160,7 +281,6 @@ private fun RoomLayout(container: AppContainer, nav: Navigator, model: SyncplayC
                 }
             }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("room_columns_1")) {
-                // What's watched first, then talking about it, the room's people, and last leaving for another room.
                 PlaylistContent(container, onBrowse)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = AppColors.SurfaceHigh)
                 ChatContent(container, maxHeight = 300.dp)

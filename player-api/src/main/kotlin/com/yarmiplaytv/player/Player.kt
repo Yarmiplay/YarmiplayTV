@@ -105,10 +105,17 @@ interface Player {
     val coverArt: StateFlow<ByteArray?> get() = NoCover
 
     /**
-     * Accent for the audio visualizer, as `0xRRGGBB`. Players that are showing a video ignore it,
-     * and players without a visualizer ignore it.
+     * Accent for the audio visualizer, as `0xRRGGBB`. The picture is drawn by the UI from
+     * [copyWaveform], so players ignore this; it stays so older callers still compile.
      */
     fun setAudioVisualizerColor(rgb: Int) {}
+
+    /**
+     * Fills [out] with the current audio wave in `-1..1` for the on-screen visualizer.
+     * False when this player has no samples (a video, a stream the tap cannot read, or no tap).
+     * Never touches the playback pipeline.
+     */
+    fun copyWaveform(out: FloatArray): Boolean = false
 
     /**
      * Debug mode: while on, the player keeps the app's log and refreshes [debugInfo] about once a second, for the
@@ -174,7 +181,7 @@ data class PlaybackState(
      * The visualizer is shown only while this is true.
      */
     val audioOnly: Boolean = false,
-    /** The player is drawing a spectrum from the audio. When false, the screen uses the idle visual. */
+    /** Unused by the UI wave, which never depends on a player-side spectrum. Kept for older state copies. */
     val audioVisualizer: Boolean = false,
     /** Title from the file's tags, when it has one. */
     val mediaTitle: String? = null,

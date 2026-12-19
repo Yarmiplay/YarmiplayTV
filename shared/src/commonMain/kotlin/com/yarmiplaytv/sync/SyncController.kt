@@ -333,6 +333,8 @@ class SyncController(
         clientFlow.value?.toggleReady()
     }
     fun setReady(ready: Boolean, manuallyInitiated: Boolean = true) = clientFlow.value?.setReady(ready, manuallyInitiated)
+    /** Starts playback as a local play, even when the room is paused. See [SyncplayClient.requestPlay]. */
+    fun requestPlay() = clientFlow.value?.requestPlay()
     fun sendChat(text: String) = clientFlow.value?.sendChat(text.trim().take(maxChatLength))
 
     /** The file reported to the room, if one is loaded. */

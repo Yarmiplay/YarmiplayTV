@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -25,6 +26,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.SavedRoom
 import com.yarmiplaytv.data.desktopSettingsStore
 import com.yarmiplaytv.local.FileLocalLibrary
@@ -173,6 +175,70 @@ class RoomScreenUiTest {
         width = 420
         waitForIdle()
         onNodeWithTag("room_columns_1").assertExists()
+    }
+
+    @Test
+    fun `a phone that isn't in a room shows the join form without Playlist or Chat tabs`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.PHONE
+        show(420, 900)
+        onNodeWithTag("field_host").assertIsDisplayed()
+        onNodeWithTag("room_tabs").assertDoesNotExist()
+        onNodeWithTag("room_tab_playlist").assertDoesNotExist()
+        onNodeWithTag("room_tab_chat").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a phone in a room opens on Playlist with Chat and Room tabs`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.PHONE
+        joinRoom()
+        show(420, 900)
+        onNodeWithTag("room_tabs").assertIsDisplayed()
+        onNodeWithTag("room_tab_playlist").assertIsDisplayed()
+        onNodeWithTag("room_tab_chat").assertIsDisplayed()
+        onNodeWithTag("room_tab_room").assertIsDisplayed()
+        onNodeWithTag("room_pane_playlist").assertIsDisplayed()
+        onNodeWithText("Shared playlist").assertIsDisplayed()
+        onNodeWithTag("room_columns_1").assertDoesNotExist()
+
+        onNodeWithTag("room_tab_chat").performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("chat_field").assertIsDisplayed() }.isSuccess
+        }
+
+        onNodeWithTag("room_tab_room").performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("disconnect").assertIsDisplayed() }.isSuccess
+        }
+    }
+
+    @Test
+    fun `a tablet in a room uses the same Playlist tabs`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.TABLET
+        joinRoom()
+        show(800, 1200)
+        onNodeWithTag("room_tabs").assertIsDisplayed()
+        onNodeWithTag("room_pane_playlist").assertIsDisplayed()
+        onNodeWithTag("room_columns_2").assertDoesNotExist()
+        onNodeWithTag("room_tab_chat").performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("chat_field").assertIsDisplayed() }.isSuccess
+        }
+    }
+
+    @Test
+    fun `leaving the room drops the phone tabs and shows the join form`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.PHONE
+        joinRoom()
+        show(420, 900)
+        onNodeWithTag("room_tab_chat").performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("chat_field").assertIsDisplayed() }.isSuccess
+        }
+        runBlocking(main) { app.sync.disconnect() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("field_host").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("room_tabs").assertDoesNotExist()
+        onNodeWithTag("chat_field").assertDoesNotExist()
+        onNodeWithTag("field_host").assertIsDisplayed()
     }
 
     /** Joins a room on a server that answers Hello and nothing else. */
