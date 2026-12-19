@@ -172,10 +172,13 @@ class PlayerTabUiTest {
     }
 
     @Test
-    fun `the player tab is hidden until the setting is on, and the now-playing bar opens the player`() = runComposeUiTest {
+    fun `the player tab starts on the desktop sidebar, and the now-playing bar opens the player`() = runComposeUiTest {
         showApp()
-        listOf("Home", "Library", "Room", "Settings").forEach { onNodeWithTag("tab_$it").assertIsDisplayed() }
-        assertTrue("the Player tab stays hidden", !showing("tab_Player"))
+        listOf("Home", "Player", "Library", "Room", "Settings").forEach { onNodeWithTag("tab_$it").assertIsDisplayed() }
+        onNodeWithTag("sidebar_search").assertIsDisplayed()
+        val search = onNodeWithTag("sidebar_search").fetchSemanticsNode().boundsInRoot
+        val exit = onNodeWithTag("sidebar_exit").fetchSemanticsNode().boundsInRoot
+        assertTrue("Search sits above Exit", search.bottom <= exit.top + 1f)
         assertTrue("nothing is playing yet", !showing("mini_player"))
 
         player.state.value = PlaybackState(
@@ -211,13 +214,25 @@ class PlayerTabUiTest {
         waitUntil(timeoutMillis = 5_000) { !showing("mini_player") }
         runOnUiThread { DesktopPip.open = false }
         waitUntil(timeoutMillis = 5_000) { showing("mini_player") }
+
+        runBlocking {
+            app.settingsStore.saveShowPlayerTab(false)
+            withTimeout(5_000) { while (app.settings.value.showPlayerTab) delay(20) }
+        }
+        waitUntil(timeoutMillis = 5_000) { !showing("tab_Player") }
+        listOf("Home", "Library", "Room", "Settings").forEach { onNodeWithTag("tab_$it").assertIsDisplayed() }
     }
 
     @Test
     fun `on a phone the now-playing bar sits above the four tabs`() = runComposeUiTest {
+        runBlocking {
+            app.settingsStore.saveShowPlayerTab(false)
+            withTimeout(5_000) { while (app.settings.value.showPlayerTab) delay(20) }
+        }
         showApp(DeviceKind.PHONE, width = 400, height = 800)
         listOf("Home", "Library", "Room", "Settings").forEach { onNodeWithTag("tab_$it").assertIsDisplayed() }
         assertTrue("the Player tab stays hidden", !showing("tab_Player"))
+        onNodeWithTag("sidebar_search").assertDoesNotExist()
 
         player.state.value = PlaybackState(
             url = "file:///videos/harbor.mkv",

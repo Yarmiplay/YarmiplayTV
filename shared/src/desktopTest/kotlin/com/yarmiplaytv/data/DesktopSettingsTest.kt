@@ -233,6 +233,8 @@ class DesktopSettingsTest {
         val phoneSettings = phoneStore.current()
         assertTrue("Phone/tablet PiP should be on by default", phoneSettings.playback.pictureInPicture)
         assertTrue("Phone/tablet stay connected should be on by default", phoneSettings.playback.stayConnectedMinimized)
+        assertFalse("TV Player tab stays off by default", tvSettings.showPlayerTab)
+        assertFalse("Phone/tablet Player tab stays off by default", phoneSettings.showPlayerTab)
 
         // Overrides persist
         tvStore.savePlayback(tvSettings.playback.copy(pictureInPicture = true, stayConnectedMinimized = true))
@@ -269,17 +271,17 @@ class DesktopSettingsTest {
     }
 
     @Test
-    fun `show player tab is off until it is saved`() = runBlocking {
+    fun `show player tab is on for desktop until it is saved off`() = runBlocking {
         val folder = tmp.newFolder("player_tab")
         val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val store = desktopSettingsStore(folder, first)
-        assertFalse(store.current().showPlayerTab)
-        store.saveShowPlayerTab(true)
         assertTrue(store.current().showPlayerTab)
+        store.saveShowPlayerTab(false)
+        assertFalse(store.current().showPlayerTab)
         first.coroutineContext.job.cancelAndJoin()
 
         val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        assertTrue(desktopSettingsStore(folder, second).current().showPlayerTab)
+        assertFalse(desktopSettingsStore(folder, second).current().showPlayerTab)
         second.cancel()
     }
 

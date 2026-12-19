@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayCircle
@@ -74,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -183,82 +187,111 @@ fun ServerLibrariesScreen(
     }
 
     val searchable = screen.searchable && screen.libraryId != null
-    Column(Modifier.fillMaxSize().testTag("server_libraries")) {
-        MobileTopBar(screen.libraryName, nav, showBack = nav.canGoBack, actions = {
-            if (state.refreshing || state.loadingMore) {
-                CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp).testTag("library_refresh"))
-            }
-            // Desktop keeps search in the bar, so the posters start right under it.
-            if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery, screen.searchPlaceholder)
-        })
-        if (showAudioFolderActions(screen.audioOnly, screen.parentId, style, state.items)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(
-                    folderActions.playAll,
-                    enabled = !folderActions.busy,
-                    modifier = Modifier.testTag("library_play_all"),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text("Play all")
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("server_libraries")) {
+        val inlineDesktopScope = desktop && searchable && screen.parentId != null && maxWidth >= 760.dp
+        Column(Modifier.fillMaxSize()) {
+            MobileTopBar(screen.libraryName, nav, showBack = nav.canGoBack, actions = {
+                if (state.refreshing || state.loadingMore) {
+                    CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp).testTag("library_refresh"))
                 }
-                if (inRoom) {
+                // Desktop keeps search in the bar, so the posters start right under it.
+                if (inlineDesktopScope) {
+                    LibrarySearchScope(
+                        state.searchInFolder,
+                        state.setSearchInFolder,
+                        Modifier.padding(end = 8.dp).height(40.dp),
+                        fill = false,
+                    )
+                }
+                if (desktop && searchable) DesktopLibrarySearch(state.query, state.setQuery, screen.searchPlaceholder)
+            })
+            if (showAudioFolderActions(screen.audioOnly, screen.parentId, style, state.items)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     FilledTonalButton(
-                        folderActions.addAll,
+                        folderActions.playAll,
                         enabled = !folderActions.busy,
-                        modifier = Modifier.testTag("library_add_all"),
+                        modifier = Modifier.testTag("library_play_all"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
-                        Text("Add all to playlist")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Text("Play all")
+                    }
+                    if (inRoom) {
+                        FilledTonalButton(
+                            folderActions.addAll,
+                            enabled = !folderActions.busy,
+                            modifier = Modifier.testTag("library_add_all"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                            Text("Add all to playlist")
+                        }
                     }
                 }
             }
-        }
-        if (searchable && !desktop) {
-            val hint = librarySearchHint(screen.searchPlaceholder, "Search")
-            OutlinedTextField(
-                state.query,
-                state.setQuery,
-                label = { Text(hint) },
-                placeholder = { Text(hint) },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("library_search"),
-            )
-        }
-        if (searchable && screen.parentId != null) {
-            LibrarySearchScope(
-                state.searchInFolder,
-                state.setSearchInFolder,
-                Modifier.padding(horizontal = if (desktop) DesktopSide else 16.dp, vertical = 2.dp),
-            )
-        }
-        SeriesHeading(screen.year, screen.overview, desktop)
-        libraryCountLabel(state.total, state.items.size)?.let { label ->
-            Text(
-                label,
-                color = AppColors.TextDim,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = if (desktop) DesktopSide else 16.dp, vertical = 2.dp).testTag("library_count"),
-            )
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                screen.libraryId == null && state.loading -> EmptyMessage("Loading…")
-                screen.libraryId == null && state.error != null && state.libraries.isEmpty() -> LibraryError(state.error, state.retry)
-                screen.libraryId == null && state.libraries.isEmpty() -> EmptyMessage("No libraries")
-                screen.libraryId == null && desktop -> DesktopLibraryCards(
-                    state.libraries,
-                    styleOf = { listedLibraryStyle(container.ghostLibraries, it) },
-                ) { openListedLibrary(container.ghostLibraries, nav, it) }
-                screen.libraryId == null -> LibraryList(state.libraries) { library ->
-                    openListedLibrary(container.ghostLibraries, nav, library)
+            if (searchable && !desktop) {
+                val hint = librarySearchHint(screen.searchPlaceholder, "Search")
+                val folderSearch = screen.parentId != null
+                OutlinedTextField(
+                    state.query,
+                    state.setQuery,
+                    label = { Text(hint) },
+                    placeholder = { Text(hint) },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (folderSearch) 4.dp else 8.dp)
+                        .testTag("library_search"),
+                )
+            }
+            if (searchable && screen.parentId != null && !inlineDesktopScope) {
+                if (desktop) {
+                    // Narrow desktop: keep the scope on the search field's right edge, under the bar.
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp, end = DesktopSearchEndInset, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        LibrarySearchScope(
+                            state.searchInFolder,
+                            state.setSearchInFolder,
+                            Modifier.width(DesktopSearchWidth).height(32.dp),
+                        )
+                    }
+                } else {
+                    LibrarySearchScope(
+                        state.searchInFolder,
+                        state.setSearchInFolder,
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).height(40.dp),
+                    )
                 }
-                style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, kind, if (desktop) DesktopSide else 16.dp, onVideo)
-                desktop -> DesktopPosterLibrary(state, screen, style, kind, nav, onVideo)
-                else -> PosterLibrary(state, screen, style, kind, nav, onVideo)
+            }
+            SeriesHeading(screen.year, screen.overview, desktop)
+            libraryCountLabel(state.total, state.items.size)?.let { label ->
+                Text(
+                    label,
+                    color = AppColors.TextDim,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = if (desktop) DesktopSide else 16.dp, vertical = 2.dp).testTag("library_count"),
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    screen.libraryId == null && state.loading -> EmptyMessage("Loading…")
+                    screen.libraryId == null && state.error != null && state.libraries.isEmpty() -> LibraryError(state.error, state.retry)
+                    screen.libraryId == null && state.libraries.isEmpty() -> EmptyMessage("No libraries")
+                    screen.libraryId == null && desktop -> DesktopLibraryCards(
+                        state.libraries,
+                        styleOf = { listedLibraryStyle(container.ghostLibraries, it) },
+                    ) { openListedLibrary(container.ghostLibraries, nav, it) }
+                    screen.libraryId == null -> LibraryList(state.libraries) { library ->
+                        openListedLibrary(container.ghostLibraries, nav, library)
+                    }
+                    style == ServerLibraryStyle.LIST -> TextItemList(state, screen, nav, kind, if (desktop) DesktopSide else 16.dp, onVideo)
+                    desktop -> DesktopPosterLibrary(state, screen, style, kind, nav, onVideo)
+                    else -> PosterLibrary(state, screen, style, kind, nav, onVideo)
+                }
             }
         }
     }
@@ -267,32 +300,63 @@ fun ServerLibrariesScreen(
 /** Desktop side margin, lined up with the top bar title. */
 private val DesktopSide = 16.dp
 
-/** This folder or the whole library, beside the search field while a folder is open. */
+/** Desktop library search width. The folder scope control uses the same width so they stack as one group. */
+private val DesktopSearchWidth = 320.dp
+
+/** Search field end padding plus the top bar's own end inset, so a stacked scope lines up with search. */
+private val DesktopSearchEndInset = 32.dp
+
+/** This folder or the whole library, grouped with the search field while a folder is open. */
 @Composable
-private fun LibrarySearchScope(inFolder: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun LibrarySearchScope(
+    inFolder: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Boolean = true,
+) {
+    val shape = RoundedCornerShape(8.dp)
     Row(
-        modifier.testTag("library_search_scope"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier
+            .clip(shape)
+            .background(AppColors.Surface)
+            .border(1.dp, AppColors.TextDim.copy(alpha = 0.32f), shape)
+            .testTag("library_search_scope"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SearchScopeChoice("This folder", inFolder, "library_search_scope_folder") { onChange(true) }
-        SearchScopeChoice("Whole library", !inFolder, "library_search_scope_library") { onChange(false) }
+        val choice = if (fill) Modifier.weight(1f) else Modifier
+        SearchScopeChoice("This folder", inFolder, "library_search_scope_folder", choice, fill) { onChange(true) }
+        SearchScopeChoice("Whole library", !inFolder, "library_search_scope_library", choice, fill) { onChange(false) }
     }
 }
 
 @Composable
-private fun SearchScopeChoice(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    Text(
-        text,
-        color = if (selected) AppColors.Accent else AppColors.TextDim,
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+private fun SearchScopeChoice(
+    text: String,
+    selected: Boolean,
+    tag: String,
+    modifier: Modifier,
+    fill: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .then(if (fill) Modifier.fillMaxHeight() else Modifier)
+            .background(if (selected) AppColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(vertical = if (fill) 0.dp else 8.dp)
             .testTag(tag),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) AppColors.Accent else AppColors.TextDim,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
 }
 
 /** Desktop library search. A short field in the top bar, the same 8 dp corners and 1 dp edge as the other controls. */
@@ -317,7 +381,7 @@ private fun DesktopLibrarySearch(query: String, onQuery: (String) -> Unit, place
         interactionSource = interaction,
         modifier = Modifier
             .padding(end = 16.dp)
-            .width(320.dp)
+            .width(DesktopSearchWidth)
             .requiredHeight(40.dp)
             .testTag("library_search")
             .hoverable(interaction)
