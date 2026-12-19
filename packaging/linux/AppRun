@@ -1,0 +1,13 @@
+#!/bin/sh
+# AppImage entry: bundled libmpv, C numeric locale, host GPU/audio/input.
+# AppImages are unsandboxed: SteamOS does not hide the network, Pulse/PipeWire, DRI, or /dev/input.
+# Missing controllers are ignored by the app; this script never probes devices or waits on them.
+HERE=$(dirname "$(readlink -f "$0")")
+export APPDIR="${APPDIR:-$HERE}"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib:$APPDIR/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LC_NUMERIC=C
+# Gamescope / Steam Deck: keep the app on the XWayland display AWT uses.
+if [ -n "$GAMESCOPE_WAYLAND_DISPLAY" ] && [ -z "$DISPLAY" ]; then
+  export DISPLAY="${DISPLAY:-:0}"
+fi
+exec "$APPDIR/usr/bin/YarmiplayTV" "$@"

@@ -13,7 +13,7 @@ tag="$GITHUB_REF_NAME"
 repo="$GITHUB_REPOSITORY"
 
 notes() {
-  local linux="yarmiplaytv_${VERSION}_amd64.deb for Debian and Ubuntu (needs libmpv: sudo apt install libmpv2)"
+  local linux="yarmiplaytv_${VERSION}_amd64.deb for Debian and Ubuntu (needs libmpv: sudo apt install libmpv2), and YarmiplayTV-${VERSION}-x86_64.AppImage for Steam Deck / SteamOS and other 64-bit Linux (chmod +x, then run; libmpv is included)"
   [ -n "${FLATHUB_REPO:-}" ] && linux="$linux, Flathub: https://flathub.org/apps/${FLATHUB_REPO##*/}"
   [ -n "${SNAP_NAME:-}" ] && linux="$linux, Snap Store: https://snapcraft.io/$SNAP_NAME"
   [ -n "${AUR_PACKAGE:-}" ] && linux="$linux, AUR: https://aur.archlinux.org/packages/$AUR_PACKAGE"

@@ -39,7 +39,11 @@ class UpdateSourceTest {
         assertEquals(InstallKind.MS_STORE, kind("Windows 11", store = "msstore", launcher = exe))
         assertEquals(InstallKind.DMG, kind("Mac OS X", launcher = macLauncher))
         assertEquals(InstallKind.DEB, kind("Linux", launcher = linuxLauncher, dpkg = true))
-        assertEquals("an .rpm or AppImage", InstallKind.LINUX_OTHER, kind("Linux", launcher = linuxLauncher, dpkg = false))
+        assertEquals("an .rpm", InstallKind.LINUX_OTHER, kind("Linux", launcher = linuxLauncher, dpkg = false))
+        assertEquals(
+            InstallKind.APPIMAGE,
+            kind("Linux", env = mapOf("APPIMAGE" to "/home/deck/YarmiplayTV.AppImage")::get, launcher = linuxLauncher),
+        )
         assertEquals(InstallKind.AUR, kind("Linux", store = "aur", launcher = linuxLauncher, dpkg = true))
         assertEquals(InstallKind.FLATPAK, kind("Linux", env = mapOf("FLATPAK_ID" to "com.yarmiplay.TV")::get))
         assertEquals(InstallKind.SNAP, kind("Linux", env = mapOf("SNAP" to "/snap/yarmiplaytv/12")::get))
@@ -61,6 +65,8 @@ class UpdateSourceTest {
         assertTrue(source(InstallKind.DEB, linuxLauncher).installer is DebUpdater)
         assertEquals("linux", source(InstallKind.LINUX_OTHER, linuxLauncher).platform)
         assertNull("only links to the page", source(InstallKind.LINUX_OTHER, linuxLauncher).installer)
+        val appImage = updateSource(InstallKind.APPIMAGE, linuxLauncher) as UpdateSource.DownloadPage
+        assertEquals("linux-appimage", appImage.platform)
         assertNull((updateSource(InstallKind.WINDOWS_OTHER, null) as UpdateSource.DownloadPage).installer)
     }
 
@@ -216,6 +222,14 @@ class UpdateSourceTest {
                 MacUpdater.script(File("/tmp/it's.dmg"), launcher, File("/tmp/swap.sh"), listOf("a b"), "1.9.0", 1, relaunch = true),
                 MacUpdater.swapScript(),
                 DebUpdater.script(File("/tmp/it's.deb"), File("/opt/x/bin/Y"), listOf("a b"), "1.9.0", 1, relaunch = true, pkexec = true),
+                AppImageUpdater.script(
+                    File("/tmp/YarmiplayTV-1.9.0-x86_64.AppImage"),
+                    File("/home/deck/YarmiplayTV.AppImage"),
+                    listOf("a b"),
+                    "1.9.0",
+                    1,
+                    relaunch = true,
+                ),
                 DebUpdater.script(
                     File("/tmp/d'1/it's.deb"), File("/opt/x/bin/Y"), listOf("a b"), "1.9.0", 1, relaunch = true, pkexec = true, cleanupDir = File("/tmp/d'1"),
                 ),

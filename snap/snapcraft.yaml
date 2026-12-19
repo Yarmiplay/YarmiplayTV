@@ -28,9 +28,12 @@ apps:
       - network-bind
       - opengl
       - audio-playback
+      - audio-record
+      - joystick
       - x11
       - wayland
       - desktop
+      - desktop-legacy
       - home
       - removable-media
 

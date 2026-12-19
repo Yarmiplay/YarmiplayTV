@@ -16,7 +16,8 @@ name: Release
 #   with the release's .msi;
 # - the macOS disk image (.dmg), attached to the release (Apple Silicon; needs Homebrew mpv). The download page
 #   takes it from the release the same way as the Windows and Linux installers;
-# - the Linux .deb (yarmiplaytv_<desktop version>_amd64.deb and its .sha256), attached to the release. The
+# - the Linux .deb (yarmiplaytv_<desktop version>_amd64.deb and its .sha256) and the portable AppImage
+#   (YarmiplayTV-<version>-x86_64.AppImage, bundled libmpv, for Steam Deck / SteamOS), attached to the release. The
 #   metainfo (packaging/linux) needs a <release> for the desktop version (scripts/bump-version.py adds it). From
 #   the release's .deb, each switched on by its variable:
 #   - AUR_PACKAGE (yarmiplaytv-bin) and the secret AUR_SSH_PRIVATE_KEY: the AUR package, tested in Arch Linux;
@@ -461,6 +462,65 @@ jobs:
           retention-days: 90
 
       - name: Attach the .deb to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_ID: ${{ vars.WINGET_PACKAGE_ID }}
+          AUR_PACKAGE: ${{ vars.AUR_PACKAGE }}
+          SNAP_NAME: ${{ vars.SNAP_NAME }}
+          FLATHUB_REPO: ${{ vars.FLATHUB_REPO }}
+        run: bash scripts/publish-release.sh linux/*
+
+  # Portable AppImage with bundled libmpv (Steam Deck / SteamOS). Built on 24.04 so libmpv2 is available;
+  # the .deb stays on 22.04 for older glibc.
+  linux-appimage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against appVersion
+        run: |
+          version=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match appVersion $version"; exit 1
+          fi
+          desktop=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' desktop/build.gradle.kts)
+          echo "VERSION=$desktop" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: AppImage
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libmpv2 file curl
+          chmod +x gradlew scripts/package-appimage.sh
+          ./gradlew --stacktrace -PdesktopOnly :desktop:packageAppImage
+          mkdir linux
+          cp desktop/build/compose/binaries/main/appimage/*.AppImage linux/
+          cp desktop/build/compose/binaries/main/appimage/*.AppImage.sha256 linux/
+          chmod +x linux/*.AppImage
+          if ! timeout 30 ./linux/YarmiplayTV-*-x86_64.AppImage --appimage-extract-and-run --version | tee "$RUNNER_TEMP/appimage-version.txt"; then
+            echo "::error::AppImage --version failed or timed out"; exit 1
+          fi
+          grep -qE "YarmiplayTV $VERSION, libmpv [0-9]" "$RUNNER_TEMP/appimage-version.txt"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage-${{ env.VERSION }}
+          path: linux/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach the AppImage to the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}

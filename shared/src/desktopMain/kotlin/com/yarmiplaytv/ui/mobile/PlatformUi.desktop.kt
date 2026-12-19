@@ -46,6 +46,14 @@ import kotlin.math.roundToInt
 
 actual fun Modifier.exposeTestTags(): Modifier = this
 
+internal actual fun bindSectionCycle(cycle: (Int) -> Unit) {
+    DesktopGamepad.cycleSection = cycle
+}
+
+internal actual fun unbindSectionCycle() {
+    DesktopGamepad.cycleSection = {}
+}
+
 /**
  * Back handlers in composition order; the desktop window calls [dispatch] for Esc and the mouse back
  * button. Like Android's dispatcher, the most recently added enabled handler wins.

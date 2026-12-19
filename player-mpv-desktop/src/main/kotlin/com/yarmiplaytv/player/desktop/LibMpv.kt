@@ -117,6 +117,10 @@ interface LibMpv : Library {
         private fun searchPaths(): List<String> = buildList {
             System.getProperty("compose.application.resources.dir")?.let { add(it) }
             System.getProperty("yarmiplaytv.libmpv.dir")?.let { add(it) }
+            System.getenv("APPDIR")?.let { appDir ->
+                add("$appDir/usr/lib")
+                add("$appDir/usr/lib/x86_64-linux-gnu")
+            }
             if (os.contains("mac")) addAll(listOf("/opt/homebrew/lib", "/usr/local/lib"))
         }
 
@@ -149,7 +153,11 @@ interface LibMpv : Library {
         fun installHint(): String = when {
             os.startsWith("windows") -> "libmpv-2.dll is missing from the installation. Reinstall YarmiplayTV."
             os.contains("mac") -> "YarmiplayTV needs mpv's library. Install it with Homebrew: brew install mpv"
-            else -> "YarmiplayTV needs libmpv. Install it with your package manager, e.g. sudo apt install libmpv2"
+            else -> if (!System.getenv("APPIMAGE").isNullOrBlank() || !System.getenv("APPDIR").isNullOrBlank()) {
+                "This AppImage is missing its bundled libmpv. Download YarmiplayTV again from tv.yarmiplay.com."
+            } else {
+                "YarmiplayTV needs libmpv. Install it with your package manager, e.g. sudo apt install libmpv2"
+            }
         }
     }
 }

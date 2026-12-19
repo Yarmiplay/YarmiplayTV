@@ -119,7 +119,7 @@ tasks.test {
     testLogging { events("passed", "skipped", "failed") }
 }
 
-val appVersion = "3.7.13"
+val appVersion = "3.7.14"
 val libmpvDir = project(":player-mpv-desktop").layout.buildDirectory.dir("libmpv")
 
 /** Draws the app logo (the two play triangles of ic_logo.xml on the banner gradient) as png, ico and icns. */
@@ -545,6 +545,36 @@ afterEvaluate {
         for (name in windowsPackages) {
             tasks.findByName(name)?.dependsOn("guardWindowsLauncher")
         }
+    }
+}
+
+// Portable Linux / Steam Deck: AppImage with bundled libmpv, no .deb or writable root.
+tasks.register<Exec>("packageAppImage") {
+    group = "distribution"
+    description = "Portable x86_64 AppImage with bundled libmpv for Steam Deck and other Linux PCs."
+    onlyIf { System.getProperty("os.name").lowercase().contains("linux") }
+    dependsOn("createDistributable", generateAppIcons)
+    val version = appVersion
+    val imageDir = tasks.named<AbstractJPackageTask>("createDistributable").flatMap { it.destinationDir }
+    val icon = generateAppIcons.flatMap { it.outputDir.file("icon.png") }
+    val outDir = layout.buildDirectory.dir("compose/binaries/main/appimage")
+    val script = rootProject.layout.projectDirectory.file("scripts/package-appimage.sh")
+    inputs.file(script)
+    inputs.property("version", version)
+    outputs.dir(outDir)
+    val scriptPath = script.asFile.absolutePath
+    val versionCopy = version
+    doFirst {
+        val image = imageDir.get().asFile
+        val nested = image.listFiles()?.firstOrNull { File(it, "bin/YarmiplayTV").isFile } ?: image
+        commandLine(
+            "bash",
+            scriptPath,
+            versionCopy,
+            nested.absolutePath,
+            icon.get().asFile.absolutePath,
+            outDir.get().asFile.absolutePath,
+        )
     }
 }
 

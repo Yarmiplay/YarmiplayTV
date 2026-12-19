@@ -34,8 +34,12 @@ Android asks you to allow installing apps from your browser.
   **Run anyway**.
 - **macOS:** the disk image (`.dmg`). It needs mpv from Homebrew: run `brew install mpv` first. The first time,
   right-click YarmiplayTV and choose **Open**.
-- **Linux:** the `.deb` for Ubuntu and Debian (`sudo apt install ./yarmiplaytv_*.deb`), or Flathub, the Snap
-  Store or the AUR where listed on the download page.
+- **Linux:** the AppImage for Steam Deck / SteamOS and other 64-bit PCs (`chmod +x YarmiplayTV.AppImage`,
+  then run it; no `.deb` or writable system folder is needed), the `.deb` for Ubuntu and Debian
+  (`sudo apt install ./yarmiplaytv_*.deb`), or Flathub, the Snap Store or the AUR where listed on the
+  download page. A standard gamepad or the Deck controller moves focus, confirms, goes back and
+  controls playback. If no controller is connected, the app still starts and keyboard and mouse work
+  as usual.
 
 ![The desktop app playing in a room](../screenshots/2-player-in-room.png)
 
@@ -452,6 +456,7 @@ your copy was installed:
   small window you can skip.
 - **Windows portable zip, macOS and the Linux `.deb`:** download the new version and replace this one, then
   restart (Linux asks for your password).
+- **Linux AppImage:** downloads the new AppImage and replaces the file you launched, then restarts.
 - If an update doesn't finish, the home screen says which step failed and the error from that step (a copy
   button copies the details). When the installer closes the app first, the same message is there the next time
   it opens.

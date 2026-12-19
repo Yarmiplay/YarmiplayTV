@@ -6,6 +6,7 @@ import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +29,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -54,7 +58,9 @@ import com.yarmiplaytv.screenshot.FolderScreenshotStore
 import com.yarmiplaytv.ui.mobile.ClassicRoomWindow
 import com.yarmiplaytv.ui.mobile.ClassicWindows
 import com.yarmiplaytv.ui.mobile.DesktopBack
+import com.yarmiplaytv.ui.mobile.DesktopGamepad
 import com.yarmiplaytv.ui.mobile.DesktopDialogs
+import com.yarmiplaytv.ui.mobile.InputModality
 import com.yarmiplaytv.ui.mobile.DesktopPip
 import com.yarmiplaytv.ui.mobile.DesktopPlayerInput
 import com.yarmiplaytv.ui.mobile.DesktopRoomPanel
@@ -70,6 +76,8 @@ import com.yarmiplaytv.update.Updates
 import com.yarmiplaytv.update.explainUpdateFailure
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.Toolkit
+import java.awt.event.KeyEvent
 import java.io.File
 import java.net.URI
 import java.nio.file.Paths
@@ -197,8 +205,11 @@ internal fun runApp(args: List<String>) {
         }
     }
 
+    val screen = runCatching { Toolkit.getDefaultToolkit().screenSize }.getOrNull()
+    val deck = SteamDeck.detect(screenWidth = screen?.width ?: 0, screenHeight = screen?.height ?: 0)
+    if (deck.handheld) System.setProperty("yarmiplaytv.handheld", "true")
     application(exitProcessOnExit = false) {
-        MainWindow(app, boundsFile)
+        MainWindow(app, boundsFile, deck)
     }
     val exitError = runCatching { app.updates.onExit() }.exceptionOrNull()
     if (exitError != null) {
@@ -352,9 +363,15 @@ internal fun fileDrop(container: AppContainer, toPlaylist: () -> Boolean): DragA
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: File) {
+private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: File, deck: SteamDeckEnv) {
     val bounds = remember { WindowBounds.load(boundsFile) }
-    val state = rememberWindowState(placement = bounds.placement, position = bounds.position, size = bounds.size)
+    val startPlacement = when {
+        boundsFile.exists() -> bounds.placement
+        deck.openFullscreen -> WindowPlacement.Fullscreen
+        deck.handheld -> WindowPlacement.Maximized
+        else -> bounds.placement
+    }
+    val state = rememberWindowState(placement = startPlacement, position = bounds.position, size = bounds.size)
     val fullscreen = remember { Fullscreen(state) }
     var pipBounds by remember { mutableStateOf(bounds.mini) }
     var mainWindow by remember { mutableStateOf<java.awt.Window?>(null) }
@@ -437,6 +454,10 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
         visible = !(classic && ClassicWindows.roomHidden),
         title = "YarmiplayTV",
         icon = appLogoPainter(),
+        onPreviewKeyEvent = { event ->
+            if (event.type == KeyEventType.KeyDown) InputModality.keyboardOrPad()
+            false
+        },
         onKeyEvent = { event ->
             event.type == KeyEventType.KeyDown &&
                 handleShortcut(
@@ -449,6 +470,24 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
                 )
         },
     ) {
+        val focusManager = LocalFocusManager.current
+        DisposableEffect(focusManager) {
+            DesktopGamepad.moveFocus = { direction -> focusManager.moveFocus(direction) }
+            onDispose { DesktopGamepad.unbind() }
+        }
+        DisposableEffect(window, shortcuts) {
+            val gamepad = GamepadService(
+                playerShowing = { DesktopPlayerInput.input != null },
+                onActions = { actions ->
+                    SwingUtilities.invokeLater {
+                        InputModality.keyboardOrPad()
+                        applyPadActions(actions, shortcuts, window, container)
+                    }
+                },
+            )
+            gamepad.start()
+            onDispose { gamepad.stop() }
+        }
         LaunchedEffect(Unit) {
             DesktopPlayerInput.announce = { container.player.showText(it, 1000) }
             DesktopPlayerInput.zoomAt = { delta ->
@@ -457,6 +496,7 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
             }
             window.minimumSize = Dimension(WindowBounds.MIN_WIDTH.toInt(), WindowBounds.MIN_HEIGHT.toInt())
             fullscreen.attach(window)
+            if (startPlacement == WindowPlacement.Fullscreen) fullscreen.set(true)
             mainWindow = window
             useMainWindowForVideo(window)
             DesktopPip.toggle = { setPip(!DesktopPip.open) }
@@ -499,6 +539,7 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
         Box(
             Modifier.fillMaxSize()
                 .onPointerEvent(PointerEventType.Press) {
+                    InputModality.pointer()
                     when (it.button) {
                         PointerButton.Back -> {
                             val playing = DesktopPlayerInput.input?.value
@@ -558,4 +599,55 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
             onClose = { setPip(false) },
         )
     }
+}
+
+/** Applies mapped controller actions on the Swing thread. Failures are ignored so a pad cannot stall the UI. */
+internal fun applyPadActions(
+    actions: List<PadAction>,
+    shortcuts: ShortcutTarget,
+    window: java.awt.Window,
+    container: AppContainer,
+) {
+    for (action in actions) {
+        runCatching {
+            when (action) {
+                is PadAction.Focus -> {
+                    val direction = when {
+                        action.dx < 0 -> FocusDirection.Left
+                        action.dx > 0 -> FocusDirection.Right
+                        action.dy < 0 -> FocusDirection.Up
+                        else -> FocusDirection.Down
+                    }
+                    if (!DesktopGamepad.moveFocus(direction)) DesktopGamepad.moveFocus(FocusDirection.Next)
+                }
+                PadAction.Activate -> dispatchWindowKey(window, KeyEvent.VK_ENTER)
+                PadAction.Back -> {
+                    val player = shortcuts.player
+                    when {
+                        shortcuts.isFullscreen -> shortcuts.setFullscreen(false)
+                        player != null && player.controlsVisible -> player.toggleControls()
+                        else -> shortcuts.back()
+                    }
+                }
+                is PadAction.CycleSection -> DesktopGamepad.cycleSection(action.delta)
+                PadAction.PlayPause -> {
+                    if (shortcuts.player != null) shortcuts.perform(PlaybackAction.TogglePause)
+                    else if (container.player.state.value.fileLoaded) {
+                        container.player.setPaused(!container.player.state.value.paused)
+                    }
+                }
+                is PadAction.Seek -> shortcuts.perform(PlaybackAction.SeekBy(action.seconds))
+                is PadAction.Volume -> shortcuts.perform(PlaybackAction.Volume(action.delta))
+                PadAction.CycleSubtitles -> shortcuts.perform(PlaybackAction.CycleProperty("sid", label = "Subtitles"))
+                PadAction.CycleAudio -> shortcuts.perform(PlaybackAction.CycleProperty("aid", label = "Audio"))
+                PadAction.ToggleOverlay -> shortcuts.player?.toggleControls()
+            }
+        }
+    }
+}
+
+private fun dispatchWindowKey(window: java.awt.Window, keyCode: Int) {
+    val now = System.currentTimeMillis()
+    window.dispatchEvent(KeyEvent(window, KeyEvent.KEY_PRESSED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED))
+    window.dispatchEvent(KeyEvent(window, KeyEvent.KEY_RELEASED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED))
 }

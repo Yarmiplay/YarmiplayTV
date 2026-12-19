@@ -321,7 +321,9 @@ private fun DesktopPoster(poster: PosterModel, modifier: Modifier = Modifier) {
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(14.dp)
+    val rings = InputModality.showFocusRings
     val border = when {
+        focused && rings -> BorderStroke(3.dp, AppColors.Accent)
         focused -> BorderStroke(2.dp, AppColors.Accent)
         hovered -> BorderStroke(1.dp, AppColors.Accent.copy(alpha = 0.65f))
         else -> BorderStroke(1.dp, Color.Transparent)
@@ -385,7 +387,9 @@ private fun DesktopActionCard(
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
+    val rings = InputModality.showFocusRings
     val border = when {
+        focused && rings -> BorderStroke(3.dp, AppColors.Accent)
         focused -> BorderStroke(2.dp, AppColors.Accent)
         hovered -> BorderStroke(1.5.dp, AppColors.Accent.copy(alpha = 0.7f))
         else -> BorderStroke(1.dp, AppColors.SurfaceHigh)

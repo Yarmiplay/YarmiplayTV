@@ -184,6 +184,7 @@ UPDATE_PACKAGES = {
     "windows-portable": (".zip",),
     "macos": (".dmg", ".pkg"),
     "linux": (".deb", ".rpm", ".appimage"),
+    "linux-appimage": (".appimage",),
 }
 
 
@@ -213,13 +214,20 @@ def platforms(short_link, stores=(), play_test=False):
     run = "./gradlew :desktop:run"
     deb_step = ("Debian / Ubuntu: in the folder you downloaded it to, run "
                 "<code>sudo apt install ./YarmiplayTV.deb</code> (installs libmpv too).")
-    linux_steps = [deb_step]
+    appimage_step = (
+        "<b>Steam Deck / SteamOS and other 64-bit Linux:</b> download the AppImage, make it executable "
+        "(<code>chmod +x YarmiplayTV.AppImage</code>), then run it. No <code>.deb</code>, <code>sudo</code> "
+        "or writable system folder is needed. On a Steam Deck, switch to Desktop Mode, add the AppImage as a "
+        "non-Steam game, then launch it from Gaming Mode. The built-in controller and other standard gamepads "
+        "move focus, confirm, go back and control playback."
+    )
+    linux_steps = [appimage_step, deb_step]
     if stores:
         names = either([name for _, name, _, _ in stores])
         commands = either([f"<code>{html.escape(cmd)}</code>" for _, _, _, cmd in stores])
         keep = "keeps" if len(stores) == 1 else "keep"
         linux_steps = [f"Get it from {names}, which {keep} it up to date, or from a terminal: {commands}.",
-                       deb_step]
+                       appimage_step, deb_step]
     play_steps = (['<b>Google Play:</b> follow the testers page\'s three steps on your phone, tablet or Google TV; '
                    'Google Play then keeps it up to date.'] if play_test else [])
     return [
@@ -243,8 +251,8 @@ def platforms(short_link, stores=(), play_test=False):
             "Open the disk image and drag YarmiplayTV to Applications.",
         ], ["Install JDK 17 and mpv (<code>brew install mpv</code>), clone the repository, then:", run]),
         Platform("linux", "Linux",
-                 "64-bit." if stores else "Uses your distribution's libmpv.", linux_steps,
-                 ["Install JDK 17 and libmpv, clone the repository, then:", run], alternatives=bool(stores)),
+                 "64-bit. The AppImage includes libmpv; the .deb uses your distribution's libmpv.", linux_steps,
+                 ["Install JDK 17 and libmpv, clone the repository, then:", run], alternatives=True),
     ]
 
 
