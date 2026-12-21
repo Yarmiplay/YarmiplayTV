@@ -237,7 +237,8 @@ fun ReadyChip(ready: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /**
  * Player-bar Ready: filled green check when ready, outlined/dimmed when not.
- * 48dp touch target to match Mic and other player icons.
+ * 48dp touch target to match Mic and other player icons. [labeled] puts Ready / Not ready under the icon
+ * (desktop, while Labels under icons is on).
  */
 @Composable
 fun ReadyIconButton(
@@ -245,16 +246,30 @@ fun ReadyIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.testTag("player_ready"),
     onVideo: Boolean = false,
+    labeled: Boolean = false,
 ) {
     val tint = when {
         ready -> AppColors.Ready
         onVideo -> Color.White.copy(alpha = 0.72f)
         else -> AppColors.NotReady
     }
+    val description = com.yarmiplaytv.voice.readyControlDescription(ready)
+    if (labeled) {
+        LabeledIconButton(
+            if (ready) Icons.Filled.CheckCircle else Icons.Filled.CheckCircleOutline,
+            description,
+            onClick,
+            modifier,
+            tint = tint,
+            onVideo = onVideo,
+            shortLabel = if (ready) "Ready" else "Not ready",
+        )
+        return
+    }
     IconButton(onClick, modifier.requiredSize(48.dp)) {
         Icon(
             if (ready) Icons.Filled.CheckCircle else Icons.Filled.CheckCircleOutline,
-            contentDescription = com.yarmiplaytv.voice.readyControlDescription(ready),
+            contentDescription = description,
             tint = tint,
             modifier = Modifier.size(26.dp),
         )

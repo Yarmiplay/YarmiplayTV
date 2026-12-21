@@ -119,7 +119,7 @@ internal fun ClassicPlayerWindow(
             }
         }
         val palette = appPalette(container)
-        LaunchedEffect(palette.isLight) { useTitleBarTheme(window, dark = !palette.isLight) }
+        LaunchedEffect(palette) { useTitleBarTheme(window, palette) }
         LaunchedEffect(Unit) { showPlaybackOnTaskbar(window, container.player) }
         LaunchedEffect(Unit) {
             // Minimizing while a video plays goes on in picture-in-picture (a setting), like the regular window.

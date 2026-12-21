@@ -238,6 +238,9 @@ class DesktopSettingsTest {
         assertTrue("Phone/tablet stay connected should be on by default", phoneSettings.playback.stayConnectedMinimized)
         assertFalse("TV Player tab stays off by default", tvSettings.showPlayerTab)
         assertFalse("Phone/tablet Player tab stays off by default", phoneSettings.showPlayerTab)
+        assertTrue("Phone/tablet labels start on", phoneSettings.iconLabels)
+        assertTrue("Phone/tablet keep seek buttons", phoneSettings.playback.showSeekButtons)
+        assertTrue("Phone/tablet keep the screenshot button", phoneSettings.playback.showScreenshotButton)
 
         // Overrides persist
         tvStore.savePlayback(tvSettings.playback.copy(pictureInPicture = true, stayConnectedMinimized = true))
@@ -271,6 +274,45 @@ class DesktopSettingsTest {
         val updated = store.current().playback.copy(tvPlayerScale = 1.0f)
         store.savePlayback(updated)
         assertEquals(1.0f, store.current().playback.tvPlayerScale, 0.001f)
+    }
+
+    @Test
+    fun `desktop player buttons and labels start off and persist when turned on`() = runBlocking {
+        val folder = tmp.newFolder("desktop_controls")
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = desktopSettingsStore(folder, first)
+        val defaults = store.current()
+        assertFalse("desktop labels start off", defaults.iconLabels)
+        assertFalse(defaults.playback.showSeekButtons)
+        assertFalse(defaults.playback.showScreenshotButton)
+        assertFalse(defaults.playback.showHideControlsButton)
+        assertFalse(defaults.playback.showPipButton)
+        assertFalse(defaults.playback.showReadyOnPlayer)
+        assertFalse(defaults.playback.showVoiceOnPlayer)
+
+        store.saveIconLabels(true)
+        store.savePlayback(
+            defaults.playback.copy(
+                showSeekButtons = true,
+                showScreenshotButton = true,
+                showHideControlsButton = true,
+                showPipButton = true,
+                showReadyOnPlayer = true,
+                showVoiceOnPlayer = true,
+            ),
+        )
+        first.coroutineContext.job.cancelAndJoin()
+
+        val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val saved = desktopSettingsStore(folder, second).current()
+        assertTrue(saved.iconLabels)
+        assertTrue(saved.playback.showSeekButtons)
+        assertTrue(saved.playback.showScreenshotButton)
+        assertTrue(saved.playback.showHideControlsButton)
+        assertTrue(saved.playback.showPipButton)
+        assertTrue(saved.playback.showReadyOnPlayer)
+        assertTrue(saved.playback.showVoiceOnPlayer)
+        second.cancel()
     }
 
     @Test

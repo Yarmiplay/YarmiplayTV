@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.16" date="2026-12-21">
+      <description>
+        <p>On a computer, Classic Dark uses a matching dark title bar on every window. Labels under icons start off. The player hides seek, skip, screenshot, Hide (H) and picture-in-picture until Settings turns them on. Syncplay style keeps Ready and Voice on the room window, and those buttons show their names when labels are on.</p>
+      </description>
+    </release>
     <release version="3.7.15" date="2026-12-19">
       <description>
         <p>On Android TV, focusing a card below Continue watching or Live now in a server library scrolls that card fully into view, including its title. Search and those rows come back into view when moving up. Empty playlist keeps focus on the confirmation button, and Cancel or confirming returns focus to a control on the playlist panel.</p>

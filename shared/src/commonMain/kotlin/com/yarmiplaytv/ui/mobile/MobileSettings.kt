@@ -877,6 +877,26 @@ private fun AppearanceSettings(container: AppContainer) {
                 settings.classicCloseTogether,
                 Modifier.padding(top = 8.dp).testTag("toggle_classic_close_together"),
             ) { on -> container.scope.launch { container.settingsStore.saveClassicCloseTogether(on) } }
+            SettingsToggle(
+                SHOW_READY_ON_PLAYER_TITLE,
+                SHOW_READY_ON_PLAYER_NOTE,
+                settings.playback.showReadyOnPlayer,
+                Modifier.padding(top = 8.dp).testTag("toggle_ready_on_player"),
+            ) { on ->
+                container.scope.launch {
+                    container.settingsStore.savePlayback(container.settings.value.playback.copy(showReadyOnPlayer = on))
+                }
+            }
+            SettingsToggle(
+                SHOW_VOICE_ON_PLAYER_TITLE,
+                SHOW_VOICE_ON_PLAYER_NOTE,
+                settings.playback.showVoiceOnPlayer,
+                Modifier.padding(top = 8.dp).testTag("toggle_voice_on_player"),
+            ) { on ->
+                container.scope.launch {
+                    container.settingsStore.savePlayback(container.settings.value.playback.copy(showVoiceOnPlayer = on))
+                }
+            }
         }
     }
 }
@@ -907,6 +927,12 @@ internal const val CLASSIC_CLOSE_TOGETHER_TITLE = "Closing either window quits"
 internal const val CLASSIC_CLOSE_TOGETHER_SUBTITLE =
     "Like Syncplay: closing the room window or the player window closes both. Off, closing one only hides it: " +
         "the room window's menus bring back the player, and the player's Room window button brings back the room"
+internal const val SHOW_READY_ON_PLAYER_TITLE = "Show Ready on the player"
+internal const val SHOW_READY_ON_PLAYER_NOTE =
+    "Syncplay style keeps Ready on the room window. Turn this on to also show it on the player"
+internal const val SHOW_VOICE_ON_PLAYER_TITLE = "Show Voice on the player"
+internal const val SHOW_VOICE_ON_PLAYER_NOTE =
+    "Syncplay style keeps Join voice and Leave voice on the room window. Turn this on to also show them on the player"
 
 /** A theme in small: its background, a card, a line of text and its accent. */
 @Composable
@@ -968,6 +994,32 @@ private fun PlaybackSettings(container: AppContainer) {
             pb.pictureInPicture,
             Modifier.testTag("toggle_pip"),
         ) { on -> savePlayback { it.copy(pictureInPicture = on) } }
+    }
+    if (container.deviceKind == DeviceKind.DESKTOP) {
+        SettingsToggle(
+            "Show seek and skip buttons",
+            "Rewind, forward, previous and next in the player. Off leaves play and pause; the keyboard still seeks and skips",
+            pb.showSeekButtons,
+            Modifier.testTag("toggle_seek_buttons"),
+        ) { on -> savePlayback { it.copy(showSeekButtons = on) } }
+        SettingsToggle(
+            "Show screenshot button",
+            "The camera button in the player. Off, s and F5 still take a screenshot",
+            pb.showScreenshotButton,
+            Modifier.testTag("toggle_screenshot_button"),
+        ) { on -> savePlayback { it.copy(showScreenshotButton = on) } }
+        SettingsToggle(
+            "Show Hide (H) button",
+            "The Hide (H) button on the player. Off, H still hides and shows the controls",
+            pb.showHideControlsButton,
+            Modifier.testTag("toggle_hide_controls_button"),
+        ) { on -> savePlayback { it.copy(showHideControlsButton = on) } }
+        SettingsToggle(
+            "Show picture-in-picture button",
+            "The picture-in-picture button in the player. Off, F12 still opens picture-in-picture",
+            pb.showPipButton,
+            Modifier.testTag("toggle_pip_button"),
+        ) { on -> savePlayback { it.copy(showPipButton = on) } }
     }
     SettingsToggle(
         "Stay connected when minimized",

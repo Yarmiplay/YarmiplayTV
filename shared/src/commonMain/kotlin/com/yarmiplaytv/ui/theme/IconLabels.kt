@@ -8,7 +8,7 @@ import com.yarmiplaytv.AppContainer
 
 /**
  * Whether icon-only buttons (the player bar, the menu tabs, the playlist tools) show a short name under the icon.
- * Settings > Appearance > Labels under icons; on unless turned off.
+ * Settings > Appearance > Labels under icons. Phones, tablets and TV start with this on; a computer starts with it off.
  */
 val LocalIconLabels = staticCompositionLocalOf { true }
 
@@ -21,7 +21,7 @@ fun appIconLabels(container: AppContainer): Boolean {
 
 /** What Settings says about the labels switch. */
 const val ICON_LABELS_TITLE = "Labels under icons"
-const val ICON_LABELS_NOTE = "A short name under the player's buttons, the menu tabs and the playlist tools. Off shows only the icons."
+const val ICON_LABELS_NOTE = "A short name under the player's buttons, including Ready and Voice, the menu tabs and the playlist tools. Off shows only the icons. A computer starts with this off."
 
 /** The switch for the shared playlist's compact rows. */
 const val COMPACT_PLAYLIST_TITLE = "Compact playlist"
