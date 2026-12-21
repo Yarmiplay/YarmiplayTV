@@ -131,11 +131,19 @@ export const isPlayable = (item: MediaItem): boolean => !item.isFolder && PLAYAB
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** Display title, e.g. "S01E01 · The Goddess (Neptune) Of Planeptune". */
+/** Between parts of a file or episode title: "Show - S01E01 - Name". */
+export const TITLE_SEPARATOR = " - ";
+
+/** Display title, e.g. "S01E01 - The Goddess (Neptune) Of Planeptune". */
 export function displayTitle(item: MediaItem): string {
   if (item.type !== "EPISODE" || item.indexNumber === null) return item.name;
   const s = item.parentIndexNumber !== null ? `S${pad2(item.parentIndexNumber)}` : "";
-  return `${s}E${pad2(item.indexNumber)} · ${item.name}`;
+  return `${s}E${pad2(item.indexNumber)}${TITLE_SEPARATOR}${item.name}`;
+}
+
+/** A title shown in the player: middle dots between parts become dashes. */
+export function shownTitle(title: string): string {
+  return title.replaceAll(" · ", TITLE_SEPARATOR);
 }
 
 /** The item's file name, without its folders; null when the server didn't say where the file is. */

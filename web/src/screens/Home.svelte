@@ -142,7 +142,7 @@
 
     {#if trackers.length}
       <button class="card tile" onclick={() => go(trackers.length === 1 ? trackers[0].href : "#/anime")}>
-        <span class="tile-icon"><Icon name={trackers.length === 1 ? trackers[0].icon : "bookmarks"} size={22} /></span>
+        <span class="tile-icon"><Icon name={trackers.length === 1 ? trackers[0].icon : "fact_check"} size={22} /></span>
         <span class="label">{trackers.length === 1 ? trackers[0].name : "Anime lists"}</span>
         <span class="dim">
           {#if signedInTrackers.length}

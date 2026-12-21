@@ -66,6 +66,7 @@ import com.yarmiplaytv.player.PlaybackState
 import com.yarmiplaytv.ui.player.formatClock
 import com.yarmiplaytv.ui.player.playbackInfo
 import com.yarmiplaytv.ui.theme.AppColors
+import com.yarmiplaytv.ui.player.PlayerClockText
 import com.yarmiplaytv.ui.theme.OnVideo
 import com.yarmiplaytv.ui.theme.onVideoLabel
 import kotlin.math.roundToInt
@@ -96,6 +97,8 @@ internal fun TvSeekBar(
     segments: List<SkipSegment> = emptyList(),
     onVideo: Boolean = true,
     showStats: Boolean = false,
+    /** Dark background behind the clocks. Off leaves the time as text with a light shadow. */
+    labelBackground: Boolean = false,
     onSeek: (Double) -> Unit,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -132,13 +135,21 @@ internal fun TvSeekBar(
             pointing?.let { at -> SeekBubble(formatClock(at), chapter, frame, (at / duration).toFloat(), width) }
         }
         Row(Modifier.fillMaxWidth()) {
-            Text(formatClock(shown), color = labelColor, style = MaterialTheme.typography.bodyMedium, modifier = labelModifier)
+            if (onVideo) {
+                PlayerClockText(formatClock(shown), labelBackground, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(formatClock(shown), color = labelColor, style = MaterialTheme.typography.bodyMedium)
+            }
             Spacer(Modifier.weight(1f))
             playbackInfo(state, showStats).takeIf { it.isNotEmpty() }?.let {
                 Text(it, color = labelColor, style = MaterialTheme.typography.bodyMedium, modifier = labelModifier)
             }
             Spacer(Modifier.width(24.dp))
-            Text(formatClock(duration), color = labelColor, style = MaterialTheme.typography.bodyMedium, modifier = labelModifier)
+            if (onVideo) {
+                PlayerClockText(formatClock(duration), labelBackground, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(formatClock(duration), color = labelColor, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

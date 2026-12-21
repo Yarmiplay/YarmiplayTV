@@ -3,6 +3,8 @@
 import icon_add from "@material-design-icons/svg/filled/add.svg?raw";
 import icon_arrow_back from "@material-design-icons/svg/filled/arrow_back.svg?raw";
 import icon_audiotrack from "@material-design-icons/svg/filled/audiotrack.svg?raw";
+import icon_fact_check from "@material-design-icons/svg/filled/fact_check.svg?raw";
+import icon_graphic_eq from "@material-design-icons/svg/filled/graphic_eq.svg?raw";
 import icon_block from "@material-design-icons/svg/filled/block.svg?raw";
 import icon_bookmarks from "@material-design-icons/svg/filled/bookmarks.svg?raw";
 import icon_bug_report from "@material-design-icons/svg/filled/bug_report.svg?raw";
@@ -99,6 +101,8 @@ const RAW = {
   anilist: icon_anilist,
   arrow_back: icon_arrow_back,
   audiotrack: icon_audiotrack,
+  fact_check: icon_fact_check,
+  graphic_eq: icon_graphic_eq,
   block: icon_block,
   bookmarks: icon_bookmarks,
   bug_report: icon_bug_report,

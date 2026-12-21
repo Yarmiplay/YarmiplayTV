@@ -36,8 +36,12 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.media.FileNames
+import com.yarmiplaytv.media.TITLE_SEPARATOR
 import com.yarmiplaytv.ui.player.AudioStage
 import com.yarmiplaytv.ui.player.DebugPanel
+import com.yarmiplaytv.ui.player.PlayerClockText
+import com.yarmiplaytv.ui.player.TransientRoomStatus
+import com.yarmiplaytv.ui.player.rememberRoomStatusFlash
 import com.yarmiplaytv.playback.PlaybackAction
 import com.yarmiplaytv.playback.playbackAction
 import com.yarmiplaytv.player.PlaybackState
@@ -45,8 +49,8 @@ import com.yarmiplaytv.player.SubtitleScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
@@ -154,10 +158,10 @@ private enum class PlayerSheet(val label: String, val icon: ImageVector, val sho
     PLAYLIST("Shared playlist", Icons.AutoMirrored.Filled.PlaylistPlay, "Playlist"),
     ROOM("Room", Icons.Filled.Groups),
     CHAT("Chat", Icons.Filled.Forum),
-    AUDIO("Audio", Icons.Filled.Audiotrack),
+    AUDIO("Audio", Icons.Filled.GraphicEq),
     SUBTITLES("Subtitles", Icons.Filled.Subtitles),
     VIDEO("Video", Icons.Filled.Tune),
-    MAL("Anime list", Icons.Filled.Bookmarks, "List"),
+    MAL("Anime list", Icons.Filled.FactCheck, "List"),
 }
 
 /**
@@ -387,6 +391,15 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                 .align(if (immersive) Alignment.CenterStart else Alignment.TopStart)
                                 .padding(start = 12.dp, top = if (immersive) 0.dp else 12.dp),
                         )
+                        LiveRoomStatus(
+                            container,
+                            room,
+                            playerStreamingLabel(container, controls, state.fileLoaded),
+                            Modifier.align(Alignment.TopEnd).padding(
+                                top = if (immersive && controls) 56.dp else 12.dp,
+                                end = 12.dp,
+                            ),
+                        )
 
                         // The portrait layout keeps the strip clear: Back, picture-in-picture and full screen are on
                         // the title card below it, and the rest of the controls in the cards under that.
@@ -404,12 +417,6 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                         IconButton(nav::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
                                     }
                                     Text(nowPlaying?.let(::playerTitle) ?: "Nothing playing", color = OnVideo.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    // Status cluster (room · ready · ping · compact mic); hides with HUD — no video Mic badge.
-                                    LiveRoomStatus(
-                                        container,
-                                        room,
-                                        playerStreamingLabel(container, controls, state.fileLoaded)?.takeIf { controls },
-                                    )
                                     if (pip.supported && state.fileLoaded && showPipButton(container, settings)) {
                                         IconButton(pip.toggle, Modifier.testTag("pip")) {
                                             Icon(Icons.Filled.PictureInPictureAlt, contentDescription = pictureInPictureLabel, tint = Color.White)
@@ -571,7 +578,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                             if (state.duration > 0) formatClock(state.duration) else nowPlaying?.durationHint?.takeIf { it > 0 }?.let { formatClock(it) },
                                             nowPlaying?.sizeBytes?.takeIf { it > 0 }?.let { formatSize(it) },
                                             playbackInfo(state, showStats = settings.playback.showPlaybackStats).takeIf { it.isNotBlank() },
-                                        ).joinToString(" · ")
+                                        ).joinToString(TITLE_SEPARATOR)
                                         if (specs.isNotBlank()) {
                                             Text(
                                                 specs,
@@ -625,21 +632,20 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 )
                                                 if (inRoom) RoomPing(container)
                                             }
-                                            val subtitleText = if (inRoom) {
+                                            val showCounts = rememberRoomStatusFlash(room, settings.playback.showRoomStatus)
+                                            if (!inRoom) {
+                                                Text("Connecting…", style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1)
+                                            } else if (showCounts) {
                                                 val readyCount = room.users.count { it.isReady == true }
                                                 val streamingPeer = playerStreamingLabel(container, controlsVisible = true, state.fileLoaded)
-                                                val memberSummary = "${room.users.size} watching · $readyCount ready"
-                                                if (streamingPeer != null) "$memberSummary · $streamingPeer" else memberSummary
-                                            } else {
-                                                "Connecting…"
+                                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("${room.users.size} watching", style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1)
+                                                    Text("$readyCount ready", style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1)
+                                                    if (streamingPeer != null) {
+                                                        Text(streamingPeer, style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
                                             }
-                                            Text(
-                                                subtitleText,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = AppColors.TextDim,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
                                         }
                                         if (inRoom && showReadyOnPlayer(container, settings)) {
                                             ReadyIconButton(
@@ -960,6 +966,7 @@ private fun BottomControls(
             onInteract,
             onVideo = true,
             showStats = settings.playback.showPlaybackStats,
+            labelBackground = settings.playback.labelBackground,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlayerVolumeControl(onInteract, Modifier.padding(end = 8.dp))
@@ -1009,13 +1016,21 @@ private fun BottomControls(
     }
 }
 
-/** Room chip that follows the mic meter without recomposing the video. */
+/** Room readout that follows the mic meter without recomposing the video. Hidden until Settings turns it on. */
 @Composable
-private fun LiveRoomStatus(container: AppContainer, room: RoomState, streaming: String?) {
+private fun LiveRoomStatus(container: AppContainer, room: RoomState, streaming: String?, modifier: Modifier = Modifier) {
+    val settings by container.settings.collectAsStateWithLifecycle()
     val voiceUi by container.voice.ui.collectAsStateWithLifecycle()
     val level by container.voice.captureLevel.collectAsStateWithLifecycle()
-    val ping by container.sync.pingMillis.collectAsStateWithLifecycle()
-    RoomStatusChip(room, streaming, ping, micLive = voiceUi.micControlLive(), micLevel = level)
+    TransientRoomStatus(
+        room,
+        enabled = settings.playback.showRoomStatus,
+        pill = settings.playback.labelBackground,
+        modifier = modifier,
+        streaming = streaming,
+        micLive = voiceUi.micControlLive(),
+        micLevel = level,
+    )
 }
 
 /** Our ping, in its own composable: it changes about once a second, and the header around it shouldn't. */
@@ -1052,6 +1067,7 @@ private fun PolledSeekBar(
     onInteract: () -> Unit,
     onVideo: Boolean,
     showStats: Boolean,
+    labelBackground: Boolean = false,
 ) {
     val segments by container.skips.segments.collectAsStateWithLifecycle()
     var position by remember { mutableDoubleStateOf(container.player.currentPosition()) }
@@ -1069,6 +1085,7 @@ private fun PolledSeekBar(
         segments,
         onVideo = onVideo,
         showStats = showStats,
+        labelBackground = labelBackground,
     ) { container.player.seek(it) }
 }
 
@@ -1241,44 +1258,6 @@ private fun Chip(text: String, color: Color, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
         Text("  $text", style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun RoomStatusChip(
-    room: RoomState,
-    streaming: String? = null,
-    pingMillis: Double = 0.0,
-    micLive: Boolean = false,
-    micLevel: Float = 0f,
-) {
-    when (room.status) {
-        ConnectionStatus.CONNECTED -> {
-            val ready = room.users.count { it.isReady == true }
-            val via = streaming?.let { " · ${it.withPing(pingMillis)}" }.orEmpty()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = if (micLive) Modifier.testTag("status_mic_live") else Modifier,
-            ) {
-                Chip(
-                    "${ManagedRooms.label(room.room)} · ${room.users.size} watching · $ready ready$via",
-                    AppColors.Ready,
-                    if (streaming != null) Modifier.widthIn(max = 420.dp).testTag("relay_streaming") else Modifier,
-                )
-                if (micLive) {
-                    com.yarmiplaytv.voice.MicActivityRing(
-                        level = micLevel,
-                        active = true,
-                        color = AppColors.Ready,
-                        modifier = Modifier.padding(start = 8.dp),
-                        size = 18.dp,
-                        stroke = 1.5.dp,
-                    )
-                }
-            }
-        }
-        ConnectionStatus.CONNECTING, ConnectionStatus.RECONNECTING -> Chip("Connecting…", AppColors.NotReady)
-        ConnectionStatus.DISCONNECTED -> Chip("Not in a room", OnVideo.Text.copy(alpha = 0.6f))
     }
 }
 

@@ -4,6 +4,7 @@ import com.yarmiplaytv.media.EpisodeInfo
 import com.yarmiplaytv.media.ExternalSubtitle
 import com.yarmiplaytv.media.FileNames
 import com.yarmiplaytv.media.StoredSeekFrames
+import com.yarmiplaytv.media.TITLE_SEPARATOR
 import com.yarmiplaytv.media.isTextSubtitleCodec
 import com.yarmiplaytv.media.plexPartId
 import com.yarmiplaytv.media.FilenameIndex
@@ -128,7 +129,7 @@ class PlexSource(
             fileName = FileNames.baseName(part.file!!),
             sizeBytes = part.size ?: 0L,
             durationSeconds = millis / 1000.0,
-            title = item.seriesName?.let { "$it · ${item.displayTitle}" } ?: item.displayTitle,
+            title = item.seriesName?.let { "$it$TITLE_SEPARATOR${item.displayTitle}" } ?: item.displayTitle,
             sourceKey = key,
             episode = item.seriesName?.takeIf { meta.type == "episode" && it.isNotBlank() }?.let { series ->
                 EpisodeInfo(series, item.parentIndexNumber, item.indexNumber, meta.year, seriesKey = "$key/${meta.grandparentRatingKey ?: series}")

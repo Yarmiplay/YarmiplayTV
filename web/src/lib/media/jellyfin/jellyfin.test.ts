@@ -208,7 +208,7 @@ describe("Jellyfin", () => {
     expect(result.playable.sizeBytes).toBe(587443083);
     expect(result.playable.durationSeconds).toBeCloseTo(1420, 3);
     expect(result.playable.url).toContain("/Videos/ep1/stream?static=true&mediaSourceId=ms1&api_key=tok");
-    expect(result.playable.title).toBe("Hyperdimension Neptunia · S01E01 · The Goddess (Neptune) Of Planeptune");
+    expect(result.playable.title).toBe("Hyperdimension Neptunia - S01E01 - The Goddess (Neptune) Of Planeptune");
   });
 
   it("resolves a normalized file name", async () => {

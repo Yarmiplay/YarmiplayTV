@@ -289,6 +289,8 @@ class DesktopSettingsTest {
         assertFalse(defaults.playback.showPipButton)
         assertFalse(defaults.playback.showReadyOnPlayer)
         assertFalse(defaults.playback.showVoiceOnPlayer)
+        assertFalse(defaults.playback.showRoomStatus)
+        assertFalse(defaults.playback.labelBackground)
 
         store.saveIconLabels(true)
         store.savePlayback(
@@ -299,6 +301,8 @@ class DesktopSettingsTest {
                 showPipButton = true,
                 showReadyOnPlayer = true,
                 showVoiceOnPlayer = true,
+                showRoomStatus = true,
+                labelBackground = true,
             ),
         )
         first.coroutineContext.job.cancelAndJoin()
@@ -312,6 +316,8 @@ class DesktopSettingsTest {
         assertTrue(saved.playback.showPipButton)
         assertTrue(saved.playback.showReadyOnPlayer)
         assertTrue(saved.playback.showVoiceOnPlayer)
+        assertTrue(saved.playback.showRoomStatus)
+        assertTrue(saved.playback.labelBackground)
         second.cancel()
     }
 

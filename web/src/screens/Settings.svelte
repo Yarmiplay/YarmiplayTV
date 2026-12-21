@@ -16,7 +16,7 @@
   const CATEGORIES = [
     { key: "appearance", label: "Appearance", icon: "palette" },
     { key: "media", label: "Media", icon: "video_library" },
-    { key: "anime", label: "Anime lists", icon: "bookmarks" },
+    { key: "anime", label: "Anime lists", icon: "fact_check" },
     { key: "syncing", label: "Syncing", icon: "sync" },
     { key: "voice", label: "Voice", icon: "mic" },
     { key: "playback", label: "Playback", icon: "tune" },
@@ -336,6 +336,8 @@
             </select>
           </label>
           <label class="switch"><input type="checkbox" checked={s.playback.playerLabels} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, playerLabels: (e.target as HTMLInputElement).checked } }))} /> Show names next to the player's buttons</label>
+          <label class="switch" data-testid="toggle_room_status"><input type="checkbox" checked={s.playback.showRoomStatus} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, showRoomStatus: (e.target as HTMLInputElement).checked } }))} /> Show room status<br /><span class="dim small">Off by default. On, the room name and how many people are watching and ready appear for a few seconds when that changes</span></label>
+          <label class="switch" data-testid="toggle_label_background"><input type="checkbox" checked={s.playback.labelBackground} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, labelBackground: (e.target as HTMLInputElement).checked } }))} /> Clock and status background<br /><span class="dim small">A dark background behind the player clock and the room status. Off leaves the text on the picture</span></label>
           <label class="switch"><input type="checkbox" checked={s.playback.stayConnectedMinimized} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, stayConnectedMinimized: (e.target as HTMLInputElement).checked } }))} /> Stay connected when minimized</label>
           <h3>Openings and endings</h3>
           <label class="switch"><input type="checkbox" checked={s.playback.autoSkipAlone} onchange={(e) => set((x) => ({ ...x, playback: { ...x.playback, autoSkipAlone: (e.target as HTMLInputElement).checked } }))} /> Skip them by themselves when watching alone (in a room, the room decides)</label>

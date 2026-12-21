@@ -3,6 +3,7 @@ import { FilenameIndex, type IndexEntry } from "../filenameIndex";
 import type { Query } from "../http";
 import {
   displayTitle,
+  TITLE_SEPARATOR,
   fileNameOf,
   found,
   MediaSourceError,
@@ -238,7 +239,7 @@ export class PlexSource implements MediaSource {
       fileName: FileNames.baseName(part.file),
       sizeBytes: part.size ?? 0,
       durationSeconds: millis / 1000,
-      title: item.seriesName !== null ? `${item.seriesName} · ${displayTitle(item)}` : displayTitle(item),
+      title: item.seriesName !== null ? `${item.seriesName}${TITLE_SEPARATOR}${displayTitle(item)}` : displayTitle(item),
       sourceKey: this.key,
       episode:
         series === null
