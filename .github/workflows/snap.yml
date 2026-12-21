@@ -27,25 +27,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # One runner that reaches the store is enough (the snap job takes whichever set came through), so a runner
-      # that can't is a warning, not a failed job.
-      - name: Download content snaps from the Snap Store
+      # One runner that reaches the store is enough (the pack job takes whichever manifest came through).
+      - name: Resolve content snap CDN urls
         id: fetch
         continue-on-error: true
-        run: bash scripts/snap-fetch.sh snap-seed
+        run: bash scripts/snap-manifest.sh snap-seed/manifest.json
 
       - name: Note a runner that couldn't reach the store
         if: steps.fetch.outcome == 'failure'
-        run: echo "::warning::${{ matrix.os }} couldn't download the content snaps from the Snap Store; another runner's are used."
+        run: echo "::warning::${{ matrix.os }} couldn't read the Snap Store; another runner's urls are used."
 
       - uses: actions/upload-artifact@v7
         if: steps.fetch.outcome == 'success'
         with:
-          name: content-snaps-${{ matrix.os }}
-          path: snap-seed/
+          name: content-snaps-manifest-${{ matrix.os }}
+          path: snap-seed/manifest.json
           if-no-files-found: error
           retention-days: 1
-          compression-level: 0
 
   snap:
     needs: snap-seed
@@ -68,44 +66,27 @@ jobs:
           bash scripts/release-deb.sh
           cp deb/*.deb yarmiplaytv.deb
 
-      # One set is enough: the Arm runner's, or Windows' when Arm couldn't reach the store (each set is several
-      # hundred MB, so downloading both cost a minute or two).
-      - name: Content snaps (ubuntu-24.04-arm)
-        id: seed-arm
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: content-snaps-ubuntu-24.04-arm
-          path: snap-seeds/arm
-
-      - name: Content snaps (windows-latest)
-        if: steps.seed-arm.outcome != 'success'
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: content-snaps-windows-latest
-          path: snap-seeds/win
-
-      - name: Choose one content-snap set
+      # A few kilobytes of CDN urls. The Arm runner's, or Windows' when Arm could not reach the store.
+      # The snaps themselves are not a GitHub artifact: that one stream has no idle timeout and has hung until
+      # the job timeout.
+      - name: Content snap urls
+        id: manifest
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p snap-seed
-          found=
-          if [[ -d snap-seeds ]]; then
-            while IFS= read -r file; do
-              dir=$(dirname "$file")
-              if [[ -f "$dir/bare.snap" && -f "$dir/core24.snap" && -f "$dir/gtk-common-themes.snap" && -f "$dir/gnome-46-2404.snap" && -f "$dir/mesa-2404.snap" ]]; then
-                found=$dir
-                break
-              fi
-            done < <(find snap-seeds -name bare.snap -print)
-          fi
-          if [[ -z "$found" ]]; then
-            echo "No runner could download the content snaps."
+          if bash scripts/github-artifact.sh content-snaps-manifest-ubuntu-24.04-arm snap-manifest/arm; then
+            echo "dir=snap-manifest/arm" >> "$GITHUB_OUTPUT"
+          elif bash scripts/github-artifact.sh content-snaps-manifest-windows-latest snap-manifest/win; then
+            echo "dir=snap-manifest/win" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::No runner could read the Snap Store, so there are no content snap urls."
             exit 1
           fi
-          cp -a "$found"/*.snap snap-seed/
-          echo "Using $found"
-          ls -lh snap-seed
+
+      - name: Download content snaps
+        timeout-minutes: 12
+        run: bash scripts/snap-pull.sh "${{ steps.manifest.outputs.dir }}/manifest.json" snap-seed
 
       - name: Diagnose the Snap Store route
         run: bash scripts/snap-store-route.sh
