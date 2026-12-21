@@ -27,7 +27,7 @@ import com.yarmiplaytv.ui.theme.LocalIconLabels
 import com.yarmiplaytv.ui.theme.onVideoLabel
 
 /**
- * An icon button that, with Labels under icons on (the default), shows [label] in small type under the icon: one
+ * An icon button that, with Labels under icons on, shows [label] in small type under the icon: one
  * line, at most [LabelMaxWidth] wide, so a row of them stays about as compact as the icons alone. Off, it's a plain
  * [IconButton]. Either way [label] is what a screen reader says.
  */

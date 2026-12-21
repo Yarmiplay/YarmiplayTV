@@ -119,6 +119,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.data.AppSettings
 import com.yarmiplaytv.player.TrackType
 import com.yarmiplaytv.relay.RelayHint
 import com.yarmiplaytv.sync.FeedMessage
@@ -409,7 +410,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                         room,
                                         playerStreamingLabel(container, controls, state.fileLoaded)?.takeIf { controls },
                                     )
-                                    if (pip.supported && state.fileLoaded) {
+                                    if (pip.supported && state.fileLoaded && showPipButton(container, settings)) {
                                         IconButton(pip.toggle, Modifier.testTag("pip")) {
                                             Icon(Icons.Filled.PictureInPictureAlt, contentDescription = pictureInPictureLabel, tint = Color.White)
                                         }
@@ -419,7 +420,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                             Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit full screen", tint = Color.White)
                                         }
                                     }
-                                    if (hideControlsButton) {
+                                    if (showHideControlsButton(container, settings)) {
                                         TextButton(
                                             { controls = false },
                                             Modifier.testTag("hide_controls"),
@@ -432,7 +433,8 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                 }
 
                                 if (state.fileLoaded) {
-                                    val skips = inRoom && room.playlist.isNotEmpty()
+                                    val skips = showSeekButtons(container, settings) && inRoom && room.playlist.isNotEmpty()
+                                    val seekButtons = showSeekButtons(container, settings)
                                     Row(
                                         Modifier.align(Alignment.Center),
                                         horizontalArrangement = Arrangement.spacedBy(if (skips) 16.dp else 32.dp),
@@ -441,9 +443,13 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                         if (skips) {
                                             RoundButton(Icons.Filled.SkipPrevious, "Previous in the playlist", enabled = container.playlist.skipTarget(room, forward = false) != null, modifier = Modifier.testTag("skip_previous")) { input.skip(false) }
                                         }
-                                        RoundButton(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds") { seekBy(-step) }
+                                        if (seekButtons) {
+                                            RoundButton(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds") { seekBy(-step) }
+                                        }
                                         RoundButton(if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (state.paused) "Play" else "Pause", big = true, modifier = Modifier.testTag("play_pause")) { togglePause() }
-                                        RoundButton(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds") { seekBy(step) }
+                                        if (seekButtons) {
+                                            RoundButton(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds") { seekBy(step) }
+                                        }
                                         if (skips) {
                                             RoundButton(Icons.Filled.SkipNext, "Next in the playlist", enabled = container.playlist.skipTarget(room, forward = true) != null, modifier = Modifier.testTag("skip_next")) { input.skip(true) }
                                         }
@@ -530,7 +536,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 )
                                             }
                                         }
-                                        if (pip.supported && state.fileLoaded) {
+                                        if (pip.supported && state.fileLoaded && showPipButton(container, settings)) {
                                             IconButton(pip.toggle, Modifier.testTag("pip")) {
                                                 Icon(Icons.Filled.PictureInPictureAlt, contentDescription = pictureInPictureLabel, tint = AppColors.Text)
                                             }
@@ -635,11 +641,12 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
-                                        if (inRoom) {
+                                        if (inRoom && showReadyOnPlayer(container, settings)) {
                                             ReadyIconButton(
                                                 ready = room.isReady == true,
                                                 onClick = { container.sync.toggleReady(); touch() },
                                                 onVideo = false,
+                                                labeled = desktopIconLabels(container),
                                             )
                                         }
                                         // Mic beside Ready — full 48dp target (not crushed by the volume row).
@@ -650,12 +657,15 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                             onVideo = false,
                                             showKeyboardShortcut = false,
                                         )
-                                        PlayerVoiceMembershipButton(
-                                            portraitVoice,
-                                            onJoin = { container.voice.join(); touch() },
-                                            onLeave = { container.voice.leave(); touch() },
-                                            onVideo = false,
-                                        )
+                                        if (showVoiceOnPlayer(container, settings)) {
+                                            PlayerVoiceMembershipButton(
+                                                portraitVoice,
+                                                onJoin = { container.voice.join(); touch() },
+                                                onLeave = { container.voice.leave(); touch() },
+                                                onVideo = false,
+                                                labeled = desktopIconLabels(container),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -686,7 +696,8 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                         horizontalArrangement = Arrangement.SpaceEvenly,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        val skips = inRoom && room.playlist.isNotEmpty()
+                                        val seekButtons = showSeekButtons(container, settings)
+                                        val skips = seekButtons && inRoom && room.playlist.isNotEmpty()
                                         if (skips) {
                                             IconButton(
                                                 onClick = { input.skip(false) },
@@ -696,14 +707,16 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 Icon(Icons.Filled.SkipPrevious, "Previous in the playlist", tint = AppColors.Text)
                                             }
                                         }
-                                        Surface(
-                                            onClick = { seekBy(-step) },
-                                            shape = RoundedCornerShape(50),
-                                            color = AppColors.SurfaceHigh,
-                                            modifier = Modifier.size(48.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds", tint = AppColors.Text)
+                                        if (seekButtons) {
+                                            Surface(
+                                                onClick = { seekBy(-step) },
+                                                shape = RoundedCornerShape(50),
+                                                color = AppColors.SurfaceHigh,
+                                                modifier = Modifier.size(48.dp),
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Filled.FastRewind, "Back ${step.toInt()} seconds", tint = AppColors.Text)
+                                                }
                                             }
                                         }
                                         FilledIconButton(
@@ -718,14 +731,16 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 modifier = Modifier.size(32.dp),
                                             )
                                         }
-                                        Surface(
-                                            onClick = { seekBy(step) },
-                                            shape = RoundedCornerShape(50),
-                                            color = AppColors.SurfaceHigh,
-                                            modifier = Modifier.size(48.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds", tint = AppColors.Text)
+                                        if (seekButtons) {
+                                            Surface(
+                                                onClick = { seekBy(step) },
+                                                shape = RoundedCornerShape(50),
+                                                color = AppColors.SurfaceHigh,
+                                                modifier = Modifier.size(48.dp),
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Filled.FastForward, "Forward ${step.toInt()} seconds", tint = AppColors.Text)
+                                                }
                                             }
                                         }
                                         if (skips) {
@@ -754,12 +769,13 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                     ) {
                                         // When the room card is hidden, keep Ready/Mic/voice reachable here.
                                         if (room.status == ConnectionStatus.DISCONNECTED) {
-                                            if (inRoom) {
+                                            if (inRoom && showReadyOnPlayer(container, settings)) {
                                                 ReadyIconButton(
                                                     ready = room.isReady == true,
                                                     onClick = { container.sync.toggleReady(); touch() },
                                                     modifier = Modifier.testTag("player_ready_controls"),
                                                     onVideo = false,
+                                                    labeled = desktopIconLabels(container),
                                                 )
                                             }
                                             LiveMicButton(
@@ -769,12 +785,15 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                                 onVideo = false,
                                                 showKeyboardShortcut = false,
                                             )
-                                            PlayerVoiceMembershipButton(
-                                                portraitVoice,
-                                                onJoin = { container.voice.join(); touch() },
-                                                onLeave = { container.voice.leave(); touch() },
-                                                onVideo = false,
-                                            )
+                                            if (showVoiceOnPlayer(container, settings)) {
+                                                PlayerVoiceMembershipButton(
+                                                    portraitVoice,
+                                                    onJoin = { container.voice.join(); touch() },
+                                                    onLeave = { container.voice.leave(); touch() },
+                                                    onVideo = false,
+                                                    labeled = desktopIconLabels(container),
+                                                )
+                                            }
                                         }
                                         PlayerVolumeControl(
                                             ::touch,
@@ -782,7 +801,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                             modifier = Modifier.weight(1f),
                                         )
                                         rememberRelaySave(container)?.let { RelaySaveButton(it, ::touch, tint = AppColors.Text) }
-                                        container.screenshots?.takeIf { state.fileLoaded }?.let { screenshots ->
+                                        container.screenshots?.takeIf { state.fileLoaded && showScreenshotButton(container, settings) }?.let { screenshots ->
                                             LabeledIconButton(
                                                 Icons.Filled.PhotoCamera,
                                                 "Screenshot",
@@ -944,11 +963,12 @@ private fun BottomControls(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlayerVolumeControl(onInteract, Modifier.padding(end = 8.dp))
-            if (inRoom) {
+            if (inRoom && showReadyOnPlayer(container, settings)) {
                 ReadyIconButton(
                     ready = ready,
                     onClick = { container.sync.toggleReady(); onInteract() },
                     onVideo = true,
+                    labeled = desktopIconLabels(container),
                 )
             }
             // Beside Ready — same toggleMic() path as the Room tab (OPEN_MIC mute / TOGGLE latch).
@@ -959,15 +979,18 @@ private fun BottomControls(
                 onVideo = true,
                 showKeyboardShortcut = container.deviceKind == DeviceKind.DESKTOP,
             )
-            PlayerVoiceMembershipButton(
-                voiceUi,
-                onJoin = { container.voice.join(); onInteract() },
-                onLeave = { container.voice.leave(); onInteract() },
-                onVideo = true,
-            )
+            if (showVoiceOnPlayer(container, settings)) {
+                PlayerVoiceMembershipButton(
+                    voiceUi,
+                    onJoin = { container.voice.join(); onInteract() },
+                    onLeave = { container.voice.leave(); onInteract() },
+                    onVideo = true,
+                    labeled = desktopIconLabels(container),
+                )
+            }
             Spacer(Modifier.weight(1f))
             rememberRelaySave(container)?.let { RelaySaveButton(it, onInteract, onVideo = true) }
-            container.screenshots?.takeIf { state.fileLoaded }?.let { screenshots ->
+            container.screenshots?.takeIf { state.fileLoaded && showScreenshotButton(container, settings) }?.let { screenshots ->
                 LabeledIconButton(Icons.Filled.PhotoCamera, "Screenshot", { screenshots.take(); onInteract() }, Modifier.testTag("screenshot"), tint = Color.White, onVideo = true)
             }
             LocalShowRoomWindow.current?.let { showRoom ->
@@ -1087,6 +1110,7 @@ private fun PlayerVoiceMembershipButton(
     onLeave: () -> Unit,
     onVideo: Boolean,
     modifier: Modifier = Modifier,
+    labeled: Boolean = false,
 ) {
     if (!ui.showVoiceMembershipButton) return
     val inVoice = ui.voiceMembershipIsLeave
@@ -1096,20 +1120,61 @@ private fun PlayerVoiceMembershipButton(
         onVideo -> Color.White.copy(alpha = 0.72f)
         else -> AppColors.TextDim
     }
+    val tag = Modifier.testTag(if (inVoice) "player_voice_leave" else "player_voice_join")
+    val description = ui.voiceMembershipDescription()
+    if (labeled) {
+        LabeledIconButton(
+            if (inVoice) Icons.Filled.Headset else Icons.Filled.HeadsetOff,
+            description,
+            { if (inVoice) onLeave() else onJoin() },
+            modifier.then(tag),
+            tint = tint,
+            onVideo = onVideo,
+            shortLabel = if (inVoice) "Leave" else "Voice",
+        )
+        return
+    }
     IconButton(
         onClick = { if (inVoice) onLeave() else onJoin() },
         modifier = modifier
             .requiredSize(48.dp)
-            .testTag(if (inVoice) "player_voice_leave" else "player_voice_join"),
+            .then(tag),
     ) {
         Icon(
             if (inVoice) Icons.Filled.Headset else Icons.Filled.HeadsetOff,
-            contentDescription = ui.voiceMembershipDescription(),
+            contentDescription = description,
             tint = tint,
             modifier = Modifier.size(26.dp),
         )
     }
 }
+
+/** Desktop player buttons that start hidden until Settings turns them on. Phones, tablets and TV always show them. */
+private fun desktopPlayer(container: AppContainer) = container.deviceKind == DeviceKind.DESKTOP
+
+private fun showSeekButtons(container: AppContainer, settings: AppSettings) =
+    !desktopPlayer(container) || settings.playback.showSeekButtons
+
+private fun showScreenshotButton(container: AppContainer, settings: AppSettings) =
+    !desktopPlayer(container) || settings.playback.showScreenshotButton
+
+private fun showHideControlsButton(container: AppContainer, settings: AppSettings) =
+    hideControlsButton && (!desktopPlayer(container) || settings.playback.showHideControlsButton)
+
+private fun showPipButton(container: AppContainer, settings: AppSettings) =
+    !desktopPlayer(container) || settings.playback.showPipButton
+
+/** Syncplay-style windows keep Ready on the room window unless Settings also puts it on the player. */
+private fun showReadyOnPlayer(container: AppContainer, settings: AppSettings) =
+    !desktopPlayer(container) || !settings.classicMode || settings.playback.showReadyOnPlayer
+
+/** Syncplay-style windows keep Join / Leave voice on the room window unless Settings also puts it on the player. */
+private fun showVoiceOnPlayer(container: AppContainer, settings: AppSettings) =
+    !desktopPlayer(container) || !settings.classicMode || settings.playback.showVoiceOnPlayer
+
+@Composable
+private fun desktopIconLabels(container: AppContainer) =
+    desktopPlayer(container) && LocalIconLabels.current
 
 /** The portrait controls row is at least this wide before its icons get labels. */
 private val PortraitLabelsMinWidth = 330.dp

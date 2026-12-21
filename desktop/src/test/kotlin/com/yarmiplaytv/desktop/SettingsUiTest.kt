@@ -269,6 +269,35 @@ class SettingsUiTest {
     }
 
     @Test
+    fun `desktop player control toggles start off and save when turned on`() = runComposeUiTest {
+        app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
+        show(1280, 900)
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("toggle_icon_labels").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.iconLabels)
+        onNodeWithTag("toggle_icon_labels").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.iconLabels }
+        assertEquals(true, runBlocking { app.settingsStore.current() }.iconLabels)
+
+        onNodeWithTag("settings_category_playback").performClick()
+        onNodeWithTag("toggle_seek_buttons").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.playback.showSeekButtons)
+        onNodeWithTag("toggle_seek_buttons").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showSeekButtons }
+        onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showScreenshotButton }
+        onNodeWithTag("toggle_hide_controls_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showHideControlsButton }
+        onNodeWithTag("toggle_pip_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showPipButton }
+        val saved = runBlocking { app.settingsStore.current() }.playback
+        assertEquals(true, saved.showSeekButtons)
+        assertEquals(true, saved.showScreenshotButton)
+        assertEquals(true, saved.showHideControlsButton)
+        assertEquals(true, saved.showPipButton)
+    }
+
+    @Test
     fun `Show Player tab starts on for desktop and can be turned off`() = runComposeUiTest {
         show(1280, 800)
         onNodeWithTag("settings_category_appearance").performClick()

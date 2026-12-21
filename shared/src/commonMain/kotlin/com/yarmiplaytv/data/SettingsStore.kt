@@ -227,6 +227,27 @@ data class PlaybackPrefs(
     val lowEndPerformance: Boolean = false,
     /** Desktop: show dropped-frame / A-V offset / display-latency under the seek bar. */
     val showPlaybackStats: Boolean = false,
+    /**
+     * Desktop player: rewind, forward, previous and next. Off by default on a computer; phones, tablets and TV
+     * always show them. Keyboard seek and skip still work when the buttons are hidden.
+     */
+    val showSeekButtons: Boolean = true,
+    /** Desktop player: the screenshot camera button. Off by default on a computer; s / F5 still take a screenshot. */
+    val showScreenshotButton: Boolean = true,
+    /** Desktop player: the Hide (H) button. Off by default; H still hides and shows the controls. */
+    val showHideControlsButton: Boolean = true,
+    /** Desktop player: the picture-in-picture button. Off by default; F12 still opens picture-in-picture. */
+    val showPipButton: Boolean = true,
+    /**
+     * Desktop Syncplay-style windows: also put Ready on the player. Off by default; Ready stays on the room window.
+     * One-window layout always keeps Ready on the player.
+     */
+    val showReadyOnPlayer: Boolean = true,
+    /**
+     * Desktop Syncplay-style windows: also put Join / Leave voice on the player. Off by default; voice stays on
+     * the room window. One-window layout always keeps it on the player.
+     */
+    val showVoiceOnPlayer: Boolean = true,
     /** Opt-in online subtitle search (OpenSubtitles / Subdl). Off by default. */
     val onlineSubtitlesSearch: Boolean = false,
     /** Preferred language code for online subtitle search (default: English `"en"`). */
@@ -395,7 +416,7 @@ data class AppSettings(
     val voiceTvRemoteKeyLabel: String = "",
     /** The look: one of com.yarmiplaytv.ui.theme.AppTheme's keys, e.g. "dark", "light" or "system". */
     val theme: String = "dark",
-    /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. */
+    /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. Desktop starts with this off. */
     val iconLabels: Boolean = true,
     /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
     val compactPlaylist: Boolean = true,
@@ -605,6 +626,12 @@ class SettingsStore(
         val subOverride = stringPreferencesKey("pb_sub_override")
         val lowEndPerformance = booleanPreferencesKey("pb_low_end")
         val showPlaybackStats = booleanPreferencesKey("pb_show_stats")
+        val showSeekButtons = booleanPreferencesKey("pb_show_seek_buttons")
+        val showScreenshotButton = booleanPreferencesKey("pb_show_screenshot_button")
+        val showHideControlsButton = booleanPreferencesKey("pb_show_hide_controls")
+        val showPipButton = booleanPreferencesKey("pb_show_pip_button")
+        val showReadyOnPlayer = booleanPreferencesKey("pb_show_ready_on_player")
+        val showVoiceOnPlayer = booleanPreferencesKey("pb_show_voice_on_player")
         val debugMode = booleanPreferencesKey("pb_debug_mode")
         val onlineSubtitlesSearch = booleanPreferencesKey("pb_online_subs")
         val onlineSubtitlesLanguage = stringPreferencesKey("pb_online_subs_lang")
@@ -679,8 +706,18 @@ class SettingsStore(
 
     private fun read(p: Preferences): AppSettings {
         val defaults = AppSettings(
-            playback = PlaybackPrefs(pictureInPicture = !isTv, stayConnectedMinimized = !isTv),
+            playback = PlaybackPrefs(
+                pictureInPicture = !isTv,
+                stayConnectedMinimized = !isTv,
+                showSeekButtons = !isDesktop,
+                showScreenshotButton = !isDesktop,
+                showHideControlsButton = !isDesktop,
+                showPipButton = !isDesktop,
+                showReadyOnPlayer = !isDesktop,
+                showVoiceOnPlayer = !isDesktop,
+            ),
             showPlayerTab = isDesktop,
+            iconLabels = !isDesktop,
         )
         val jellyfinServers = (p[Keys.jfServers]?.let { decode(it, jellyfinList) } ?: listOfNotNull(legacyJellyfin(p)))
             .map { JellyfinClient.migratePreferHttps(it) }
@@ -737,6 +774,12 @@ class SettingsStore(
                     ?: defaults.playback.subtitleOverride,
                 lowEndPerformance = p[Keys.lowEndPerformance] ?: false,
                 showPlaybackStats = p[Keys.showPlaybackStats] ?: false,
+                showSeekButtons = p[Keys.showSeekButtons] ?: defaults.playback.showSeekButtons,
+                showScreenshotButton = p[Keys.showScreenshotButton] ?: defaults.playback.showScreenshotButton,
+                showHideControlsButton = p[Keys.showHideControlsButton] ?: defaults.playback.showHideControlsButton,
+                showPipButton = p[Keys.showPipButton] ?: defaults.playback.showPipButton,
+                showReadyOnPlayer = p[Keys.showReadyOnPlayer] ?: defaults.playback.showReadyOnPlayer,
+                showVoiceOnPlayer = p[Keys.showVoiceOnPlayer] ?: defaults.playback.showVoiceOnPlayer,
                 debugMode = p[Keys.debugMode] ?: false,
                 onlineSubtitlesSearch = p[Keys.onlineSubtitlesSearch] ?: false,
                 onlineSubtitlesLanguage = p[Keys.onlineSubtitlesLanguage]?.takeIf { it.isNotBlank() } ?: SubtitleLanguages.DEFAULT,
@@ -815,7 +858,7 @@ class SettingsStore(
             voiceTvMicHintShown = p[Keys.voiceTvMicHintShown] ?: false,
             voiceTvRemoteKeyLabel = p[Keys.voiceTvRemoteKeyLabel] ?: "",
             theme = p[Keys.theme] ?: defaults.theme,
-            iconLabels = p[Keys.iconLabels] ?: true,
+            iconLabels = p[Keys.iconLabels] ?: defaults.iconLabels,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
             showPlayerTab = p[Keys.showPlayerTab] ?: defaults.showPlayerTab,
             mergeRoomSidebar = p[Keys.mergeRoomSidebar] ?: false,
@@ -1308,6 +1351,12 @@ class SettingsStore(
             it[Keys.subOverride] = prefs.subtitleOverride.name
             it[Keys.lowEndPerformance] = prefs.lowEndPerformance
             it[Keys.showPlaybackStats] = prefs.showPlaybackStats
+            it[Keys.showSeekButtons] = prefs.showSeekButtons
+            it[Keys.showScreenshotButton] = prefs.showScreenshotButton
+            it[Keys.showHideControlsButton] = prefs.showHideControlsButton
+            it[Keys.showPipButton] = prefs.showPipButton
+            it[Keys.showReadyOnPlayer] = prefs.showReadyOnPlayer
+            it[Keys.showVoiceOnPlayer] = prefs.showVoiceOnPlayer
             it[Keys.debugMode] = prefs.debugMode
             it[Keys.onlineSubtitlesSearch] = prefs.onlineSubtitlesSearch
             it[Keys.onlineSubtitlesLanguage] = prefs.onlineSubtitlesLanguage.ifBlank { SubtitleLanguages.DEFAULT }

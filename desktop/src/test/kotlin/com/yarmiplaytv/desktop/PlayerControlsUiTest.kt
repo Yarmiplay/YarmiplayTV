@@ -22,7 +22,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onRoot
@@ -134,6 +136,21 @@ class PlayerControlsUiTest {
         ).also { it.deviceKind = DeviceKind.DESKTOP }
         player.state.value = PlaybackState(fileLoaded = true, duration = 600.0, paused = false)
         DesktopPlayerInput.volume = volume
+        // Existing control tests cover the buttons when they are shown; defaults stay off (see the dedicated tests).
+        runBlocking {
+            val playback = app.settingsStore.current().playback
+            app.settingsStore.savePlayback(
+                playback.copy(
+                    showSeekButtons = true,
+                    showScreenshotButton = true,
+                    showHideControlsButton = true,
+                    showPipButton = true,
+                    showReadyOnPlayer = true,
+                    showVoiceOnPlayer = true,
+                ),
+            )
+            app.settingsStore.saveIconLabels(true)
+        }
     }
 
     @After
@@ -850,6 +867,80 @@ class PlayerControlsUiTest {
         settle()
         assertEquals(1, fullscreenToggles)
         assertEquals("right-click only paused once", 1, pauses)
+    }
+
+    @Test
+    fun `desktop player hides seek, skip, screenshot, Hide, and picture-in-picture until they are turned on`() = runComposeUiTest {
+        runBlocking {
+            val playback = app.settingsStore.current().playback
+            app.settingsStore.savePlayback(
+                playback.copy(
+                    showSeekButtons = false,
+                    showScreenshotButton = false,
+                    showHideControlsButton = false,
+                    showPipButton = false,
+                ),
+            )
+        }
+        player.state.value = player.state.value.copy(paused = true)
+        showPlayer()
+        onNodeWithTag("play_pause").assertExists()
+        onNodeWithTag("hide_controls").assertDoesNotExist()
+        onNodeWithTag("pip").assertDoesNotExist()
+        onNodeWithTag("screenshot").assertDoesNotExist()
+        onNodeWithTag("skip_next").assertDoesNotExist()
+        onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        onNodeWithContentDescription("Forward 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `turning the desktop player buttons on shows them again`() = runComposeUiTest {
+        player.state.value = player.state.value.copy(paused = true)
+        showPlayer()
+        onNodeWithTag("hide_controls").assertExists()
+        onNodeWithTag("pip").assertExists()
+        onNodeWithContentDescription("Back 10 seconds").assertExists()
+        onNodeWithContentDescription("Forward 10 seconds").assertExists()
+    }
+
+    @Test
+    fun `Syncplay style keeps Ready and Voice on the room window unless the player toggles are on`() = runComposeUiTest {
+        runBlocking {
+            app.settingsStore.saveClassicMode(true)
+            val playback = app.settingsStore.current().playback
+            app.settingsStore.savePlayback(playback.copy(showReadyOnPlayer = false, showVoiceOnPlayer = false))
+            app.settingsStore.saveIconLabels(true)
+        }
+        app.sync.setTestRoom(
+            RoomState(
+                status = ConnectionStatus.CONNECTED,
+                room = "AnimeNight",
+                username = "Alice",
+                isReady = false,
+                users = listOf(RoomUser(name = "Alice", room = "AnimeNight", isReady = false)),
+                yarmiplay = YarmiplayInfo(
+                    session = true,
+                    capabilities = YarmiplayCapabilities(voice = true),
+                    voice = VoiceDescriptor(),
+                ),
+            ),
+        )
+        forceVoiceConnected()
+        player.state.value = player.state.value.copy(paused = true)
+        showPlayer()
+        onNodeWithTag("player_ready").assertDoesNotExist()
+        onNodeWithTag("player_voice_leave").assertDoesNotExist()
+        onNodeWithTag("player_voice_join").assertDoesNotExist()
+
+        runBlocking {
+            val playback = app.settingsStore.current().playback
+            app.settingsStore.savePlayback(playback.copy(showReadyOnPlayer = true, showVoiceOnPlayer = true))
+        }
+        settle()
+        onNodeWithTag("player_ready").assertExists()
+        onNodeWithText("Not ready").assertExists()
+        onNodeWithTag("player_voice_leave").assertExists()
+        onNodeWithText("Leave").assertExists()
     }
 
     /** Drive VoiceController's private UI flow so the Mic button is composed in player tests. */

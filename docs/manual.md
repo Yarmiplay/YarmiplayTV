@@ -183,6 +183,7 @@ layout** (**One window** is the default). The app then works like Syncplay with 
   in the Classic themes, and **View > Switch to the regular view** goes back to the usual layout. The
   library, search and settings open inside the room window, with a way back to the room.
 - Minimizing the player window while a video plays opens picture-in-picture, as in the regular view.
+- Ready and Join / Leave voice stay on this room window. Settings > Appearance can also put them on the player.
 
 ## The shared playlist
 
@@ -346,9 +347,10 @@ and **Undo** puts the old order back.
 
 - **Android phones, tablets and TVs:** leaving the app while a video plays keeps it playing, in sync, in a small
   window over other apps (Settings > Playback can turn this off). The picture-in-picture button does it too.
-- **Computers:** **F12**, the picture-in-picture button, or minimizing the app while a video plays (Settings >
+- **Computers:** **F12**, or minimizing the app while a video plays (Settings >
   Picture-in-picture when minimized) moves the video to a small window that stays on top while you use the rest
-  of the app. Hover over it for play, pause, seeking, the volume, the way back and close. Drag it to move it,
+  of the app. The picture-in-picture button is off until Settings > Playback > **Show picture-in-picture button**.
+  Hover over it for play, pause, seeking, the volume, the way back and close. Drag it to move it,
   drag its corner to resize it, and double-click it or press **Esc** to go back.
 
 ## Managed rooms
@@ -481,7 +483,9 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   chat and whether new messages show over the video, and your device's name.
 - **Playback:** hardware decoding, the renderer on Windows, picture-in-picture, skipping openings and
   endings when watching alone, the Skip button and finding them by listening, the seek step and the audio and
-  subtitle languages.
+  subtitle languages. On a computer, **Show seek and skip buttons**, **Show screenshot button**,
+  **Show Hide (H) button** and **Show picture-in-picture button** start off; the keyboard still seeks, skips,
+  takes screenshots, hides the controls and opens picture-in-picture.
 - **Appearance:** the theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), **Classic (Syncplay-style)**
@@ -489,10 +493,12 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   in its light look or its dark look; YarmiplayTV is not Syncplay; phones and TVs do not offer either), or **Match the system**
   (light or dark as your device is set, changing with it). Everything takes the new colours at once, the player's panels and
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
-  black, so it reads on a bright picture too. On Windows the window's title bar follows; on a Mac it does after
-  restarting the app. **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
+  black, so it reads on a bright picture too. Classic Dark uses a dark title bar on every desktop window.
+  On Windows the window's title bar follows; on a Mac it does after restarting the app. **Labels under icons**
+  starts on for phones, tablets and TV, and off on a computer. **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
   so more fit; off shows the whole name, and the thumbnail on a computer. On a computer, **Window layout**
-  is here too (see Syncplay-style windows).
+  is here too (see Syncplay-style windows). Syncplay style keeps Ready and Voice on the room window;
+  **Show Ready on the player** and **Show Voice on the player** start off.
 - **Updates:** checking for and installing new versions.
 - **About:** the version, what's new, this manual, the website, privacy, the community rules, the source code,
   reporting a problem, and open-source licenses. On a TV, these links show a QR code to open on your phone.
