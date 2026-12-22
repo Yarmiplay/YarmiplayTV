@@ -1166,24 +1166,20 @@ private fun PlayerVoiceMembershipButton(
     }
 }
 
-/** Desktop player buttons that start hidden until Settings turns them on. Android uses Simple mode. */
+/** Desktop player buttons that start hidden until Settings turns them on. */
 private fun desktopPlayer(container: AppContainer) = container.deviceKind == DeviceKind.DESKTOP
 
-private fun showSeekButtons(container: AppContainer, settings: AppSettings) =
-    if (desktopPlayer(container)) settings.playback.showSeekButtons else !settings.playback.simpleMode
+private fun showSeekButtons(container: AppContainer, settings: AppSettings) = settings.playback.showSeekButtons
 
-/** Previous and next: on a computer they follow the seek-and-skip switch; on Android they have their own. */
-private fun showPrevNextButtons(container: AppContainer, settings: AppSettings) =
-    if (desktopPlayer(container)) settings.playback.showSeekButtons else settings.playback.showPrevNextButtons
+/** Previous and next follow their own switch on every device. */
+private fun showPrevNextButtons(container: AppContainer, settings: AppSettings) = settings.playback.showPrevNextButtons
 
-private fun showScreenshotButton(container: AppContainer, settings: AppSettings) =
-    if (desktopPlayer(container)) settings.playback.showScreenshotButton else !settings.playback.simpleMode
+private fun showScreenshotButton(container: AppContainer, settings: AppSettings) = settings.playback.showScreenshotButton
 
 private fun showHideControlsButton(container: AppContainer, settings: AppSettings) =
     hideControlsButton && (!desktopPlayer(container) || settings.playback.showHideControlsButton)
 
-private fun showPipButton(container: AppContainer, settings: AppSettings) =
-    if (desktopPlayer(container)) settings.playback.showPipButton else !settings.playback.simpleMode
+private fun showPipButton(container: AppContainer, settings: AppSettings) = settings.playback.showPipButton
 
 /** Syncplay-style windows keep Ready on the room window unless Settings also puts it on the player. */
 private fun showReadyOnPlayer(container: AppContainer, settings: AppSettings) =

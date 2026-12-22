@@ -1,6 +1,7 @@
 package com.yarmiplaytv.ui.settings
 
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,22 @@ import com.yarmiplaytv.ui.shared.SKIP_BUTTON_TITLE
 import com.yarmiplaytv.ui.shared.SYNCPLAY_PLAIN_TEXT_NOTE
 import com.yarmiplaytv.ui.shared.SYNCPLAY_PLAIN_TEXT_SETTING
 import com.yarmiplaytv.ui.shared.UpdateCheckModel
+import com.yarmiplaytv.ui.player.ADVANCED_MODE_NOTE
+import com.yarmiplaytv.ui.player.ADVANCED_MODE_TITLE
+import com.yarmiplaytv.ui.player.LABEL_BACKGROUND_NOTE
+import com.yarmiplaytv.ui.player.LABEL_BACKGROUND_TITLE
+import com.yarmiplaytv.ui.player.PIP_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.PIP_BUTTON_TITLE
+import com.yarmiplaytv.ui.player.PREV_NEXT_NOTE
+import com.yarmiplaytv.ui.player.PREV_NEXT_TITLE
+import com.yarmiplaytv.ui.player.ROOM_STATUS_NOTE
+import com.yarmiplaytv.ui.player.ROOM_STATUS_TITLE
+import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_TITLE
+import com.yarmiplaytv.ui.player.SEEK_BUTTONS_NOTE
+import com.yarmiplaytv.ui.player.SEEK_BUTTONS_TITLE
+import com.yarmiplaytv.ui.player.THEMES_TITLE
+import com.yarmiplaytv.ui.player.advancedModeOn
 import com.yarmiplaytv.ui.shared.aboutLinks
 import com.yarmiplaytv.ui.shared.nextPreferred
 import com.yarmiplaytv.ui.shared.preferredOf
@@ -139,7 +156,10 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
         }
     }
     var selected by rememberSaveable { mutableStateOf(TvSettingsCategory.MEDIA) }
+    var themesOpen by rememberSaveable { mutableStateOf(false) }
     var qr by remember { mutableStateOf<AboutLink?>(null) }
+    val pipSupported = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    BackHandler(enabled = themesOpen) { themesOpen = false }
     // The categories on the left, the chosen one's settings beside them, as on wide phone and desktop windows.
     Row(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Column(Modifier.width(240.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,9 +167,9 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
             categories.forEachIndexed { i, c ->
                 ActionButton(
                     c.title,
-                    { selected = c },
+                    { selected = c; themesOpen = false },
                     // Moving through the list shows each category's settings; Right goes into them.
-                    Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) selected = c }
+                    Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) { selected = c; if (c != TvSettingsCategory.APPEARANCE) themesOpen = false } }
                         .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
                         .testTag("settings_category_${c.name.lowercase()}"),
                     icon = c.icon,
@@ -157,12 +177,12 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                 )
             }
         }
-        key(selected) {
+        key(selected, themesOpen) {
             Column(
                 Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).testTag("settings"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(selected.title, style = MaterialTheme.typography.headlineSmall)
+                Text(if (selected == TvSettingsCategory.APPEARANCE && themesOpen) THEMES_TITLE else selected.title, style = MaterialTheme.typography.headlineSmall)
                 when (selected) {
                     TvSettingsCategory.SYNCING -> {
                 ValueRow(
@@ -484,20 +504,6 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                 Text(ANIME_LISTS_DISCLAIMER, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                     }
                     TvSettingsCategory.PLAYBACK -> {
-                ToggleRow(
-                    "Simple mode",
-                    pb.simpleMode,
-                    { savePlayback(pb.copy(simpleMode = !pb.simpleMode)) },
-                    Modifier.testTag("toggle_simple_mode"),
-                    subtitle = "On by default. Hides rewind, forward, screenshot and picture-in-picture, and the names under icons. Off shows the full player controls again",
-                )
-                ToggleRow(
-                    "Previous and next buttons",
-                    pb.showPrevNextButtons,
-                    { savePlayback(pb.copy(showPrevNextButtons = !pb.showPrevNextButtons)) },
-                    Modifier.testTag("toggle_prev_next"),
-                    subtitle = "On by default, including while Simple mode is on. Media skip keys still change playlist entries when the buttons are hidden",
-                )
                 ToggleRow("Hardware decoding", pb.hardwareDecoding, { savePlayback(pb.copy(hardwareDecoding = !pb.hardwareDecoding)) }, subtitle = "MediaCodec with software fallback. Takes effect after restarting the app")
                 ToggleRow(
                     "HDMI audio passthrough",
@@ -506,21 +512,6 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     Modifier.testTag("toggle_hdmi_passthrough"),
                     subtitle = "Send AC-3, E-AC-3, DTS, TrueHD and DTS-HD directly to an HDMI receiver; off decodes to PCM. Takes effect after restarting the app",
                 )
-                ToggleRow(
-                    "Show room status",
-                    pb.showRoomStatus,
-                    { savePlayback(pb.copy(showRoomStatus = !pb.showRoomStatus)) },
-                    Modifier.testTag("toggle_room_status"),
-                    subtitle = "Off by default. On, the room name and how many people are watching and ready appear for a few seconds when that changes",
-                )
-                ToggleRow(
-                    "Clock and status background",
-                    pb.labelBackground,
-                    { savePlayback(pb.copy(labelBackground = !pb.labelBackground)) },
-                    Modifier.testTag("toggle_label_background"),
-                    subtitle = "A dark background behind the player clock and the room status. Off leaves the text on the picture",
-                )
-                ToggleRow(PLAYBACK_DETAILS_TITLE, pb.showPlaybackStats, { savePlayback(pb.copy(showPlaybackStats = !pb.showPlaybackStats)) }, Modifier.testTag("toggle_playback_stats"), subtitle = PLAYBACK_DETAILS_NOTE)
                 ToggleRow(
                     "Picture-in-picture when leaving the app",
                     pb.pictureInPicture,
@@ -549,7 +540,6 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     savePlayback(pb.copy(seekStepSeconds = steps[(steps.indexOf(pb.seekStepSeconds) + 1) % steps.size]))
                 }, subtitle = "D-pad left/right while the controls are hidden")
                 ControlsHideSetting(pb, ::savePlayback)
-                PlayerScaleSetting(pb, ::savePlayback)
                 var audio by rememberSavedText(pb.audioLanguages) { text ->
                     container.scope.launch { container.settingsStore.savePlayback(container.settings.value.playback.copy(audioLanguages = text)) }
                 }
@@ -604,18 +594,39 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     }
                     TvSettingsCategory.APPEARANCE -> {
                         val chosen = AppTheme.of(settings.theme)
-                        AppTheme.choices(desktop = false).forEach { theme ->
-                            ValueRow(
-                                theme.label, if (theme == chosen) "Chosen" else "",
-                                { container.scope.launch { container.settingsStore.saveTheme(theme.key) } },
-                                Modifier.testTag("theme_${theme.key}"),
-                                subtitle = theme.description,
+                        if (themesOpen) {
+                            ValueRow("Back to Appearance", "Back", { themesOpen = false }, Modifier.testTag("settings_themes_back"), subtitle = "Return to Appearance")
+                            AppTheme.choices(desktop = false).forEach { theme ->
+                                ValueRow(
+                                    theme.label, if (theme == chosen) "Chosen" else "",
+                                    { container.scope.launch { container.settingsStore.saveTheme(theme.key) } },
+                                    Modifier.testTag("theme_${theme.key}"),
+                                    subtitle = theme.description,
+                                )
+                            }
+                            Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            ValueRow(THEMES_TITLE, chosen.label, { themesOpen = true }, Modifier.testTag("settings_themes"), subtitle = "Colours for the app and the player")
+                            ToggleRow(
+                                ADVANCED_MODE_TITLE,
+                                advancedModeOn(pb, settings.iconLabels, pipApplies = pipSupported),
+                                { container.scope.launch { container.settingsStore.saveAdvancedMode(!advancedModeOn(pb, settings.iconLabels, pipApplies = pipSupported)) } },
+                                Modifier.testTag("toggle_advanced_mode"),
+                                subtitle = ADVANCED_MODE_NOTE,
                             )
+                            ToggleRow(SEEK_BUTTONS_TITLE, pb.showSeekButtons, { savePlayback(pb.copy(showSeekButtons = !pb.showSeekButtons)) }, Modifier.testTag("toggle_seek_buttons"), subtitle = SEEK_BUTTONS_NOTE)
+                            ToggleRow(PREV_NEXT_TITLE, pb.showPrevNextButtons, { savePlayback(pb.copy(showPrevNextButtons = !pb.showPrevNextButtons)) }, Modifier.testTag("toggle_prev_next"), subtitle = PREV_NEXT_NOTE)
+                            ToggleRow(SCREENSHOT_BUTTON_TITLE, pb.showScreenshotButton, { savePlayback(pb.copy(showScreenshotButton = !pb.showScreenshotButton)) }, Modifier.testTag("toggle_screenshot_button"), subtitle = SCREENSHOT_BUTTON_NOTE)
+                            if (pipSupported) {
+                                ToggleRow(PIP_BUTTON_TITLE, pb.showPipButton, { savePlayback(pb.copy(showPipButton = !pb.showPipButton)) }, Modifier.testTag("toggle_pip_button"), subtitle = PIP_BUTTON_NOTE)
+                            }
+                            ToggleRow(ICON_LABELS_TITLE, settings.iconLabels, { container.scope.launch { container.settingsStore.saveIconLabels(!settings.iconLabels) } }, Modifier.testTag("toggle_icon_labels"), subtitle = ICON_LABELS_NOTE)
+                            ToggleRow(ROOM_STATUS_TITLE, pb.showRoomStatus, { savePlayback(pb.copy(showRoomStatus = !pb.showRoomStatus)) }, Modifier.testTag("toggle_room_status"), subtitle = ROOM_STATUS_NOTE)
+                            ToggleRow(LABEL_BACKGROUND_TITLE, pb.labelBackground, { savePlayback(pb.copy(labelBackground = !pb.labelBackground)) }, Modifier.testTag("toggle_label_background"), subtitle = LABEL_BACKGROUND_NOTE)
+                            ToggleRow(PLAYBACK_DETAILS_TITLE, pb.showPlaybackStats, { savePlayback(pb.copy(showPlaybackStats = !pb.showPlaybackStats)) }, Modifier.testTag("toggle_playback_stats"), subtitle = PLAYBACK_DETAILS_NOTE)
+                            ToggleRow(COMPACT_PLAYLIST_TITLE, settings.compactPlaylist, { container.scope.launch { container.settingsStore.saveCompactPlaylist(!settings.compactPlaylist) } }, Modifier.testTag("toggle_compact_playlist"), subtitle = COMPACT_PLAYLIST_NOTE)
+                            PlayerScaleSetting(pb, ::savePlayback)
                         }
-                        Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
-                        ToggleRow(ICON_LABELS_TITLE, settings.iconLabels, { container.scope.launch { container.settingsStore.saveIconLabels(!settings.iconLabels) } }, Modifier.testTag("toggle_icon_labels"), subtitle = ICON_LABELS_NOTE)
-                        ToggleRow(COMPACT_PLAYLIST_TITLE, settings.compactPlaylist, { container.scope.launch { container.settingsStore.saveCompactPlaylist(!settings.compactPlaylist) } }, Modifier.testTag("toggle_compact_playlist"), subtitle = COMPACT_PLAYLIST_NOTE)
-                        PlayerScaleSetting(pb, ::savePlayback)
                     }
                     TvSettingsCategory.UPDATES -> UpdatesSection(container) { qr = it }
                     TvSettingsCategory.ABOUT -> {

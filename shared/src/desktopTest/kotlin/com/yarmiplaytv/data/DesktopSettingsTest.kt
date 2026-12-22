@@ -1,5 +1,6 @@
 package com.yarmiplaytv.data
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.yarmiplaytv.media.jellyfin.JellyfinSession
@@ -238,12 +239,12 @@ class DesktopSettingsTest {
         assertTrue("Phone/tablet stay connected should be on by default", phoneSettings.playback.stayConnectedMinimized)
         assertFalse("TV Player tab stays off by default", tvSettings.showPlayerTab)
         assertFalse("Phone/tablet Player tab stays off by default", phoneSettings.showPlayerTab)
-        assertTrue("Phone/tablet labels start on", phoneSettings.iconLabels)
-        assertTrue("Phone/tablet keep seek buttons", phoneSettings.playback.showSeekButtons)
-        assertTrue("Phone/tablet keep the screenshot button", phoneSettings.playback.showScreenshotButton)
-        assertTrue("TV Simple mode starts on", tvSettings.playback.simpleMode)
+        assertFalse("Phone/tablet labels start off", phoneSettings.iconLabels)
+        assertFalse("Phone/tablet seek buttons start off", phoneSettings.playback.showSeekButtons)
+        assertFalse("Phone/tablet screenshot button starts off", phoneSettings.playback.showScreenshotButton)
+        assertTrue("TV Advanced mode starts off", tvSettings.playback.simpleMode)
         assertTrue("TV previous and next start on", tvSettings.playback.showPrevNextButtons)
-        assertTrue("Phone/tablet Simple mode starts on", phoneSettings.playback.simpleMode)
+        assertTrue("Phone/tablet Advanced mode starts off", phoneSettings.playback.simpleMode)
         assertTrue("Phone/tablet previous and next start on", phoneSettings.playback.showPrevNextButtons)
 
         // Overrides persist
@@ -253,25 +254,92 @@ class DesktopSettingsTest {
     }
 
     @Test
-    fun `Simple mode and previous next persist independently on TV and phone`() = runBlocking {
+    fun `Advanced mode extras and previous next persist independently on TV and phone`() = runBlocking {
         for (isTv in listOf(true, false)) {
-            val folder = tmp.newFolder(if (isTv) "tv_simple_mode" else "phone_simple_mode")
+            val folder = tmp.newFolder(if (isTv) "tv_advanced_mode" else "phone_advanced_mode")
             val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
             val file = folder.resolve("settings.preferences_pb")
             val store = SettingsStore(desktopPreferencesDataStore(file, first), isTv = isTv)
             val defaults = store.current()
             assertTrue(defaults.playback.simpleMode)
+            assertFalse(defaults.playback.showSeekButtons)
             assertTrue(defaults.playback.showPrevNextButtons)
 
-            store.savePlayback(defaults.playback.copy(simpleMode = false, showPrevNextButtons = false))
+            store.saveAdvancedMode(true)
+            store.savePlayback(store.current().playback.copy(showPrevNextButtons = false, showScreenshotButton = false))
             first.coroutineContext.job.cancelAndJoin()
 
             val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
             val saved = SettingsStore(desktopPreferencesDataStore(file, second), isTv = isTv).current()
-            assertFalse(saved.playback.simpleMode)
+            assertTrue(saved.playback.showSeekButtons)
+            assertFalse(saved.playback.showScreenshotButton)
+            assertTrue(saved.playback.showPipButton)
+            assertTrue(saved.iconLabels)
             assertFalse(saved.playback.showPrevNextButtons)
             second.cancel()
         }
+    }
+
+    @Test
+    fun `older Android Simple mode on keeps extras and labels hidden`() = runBlocking {
+        val folder = tmp.newFolder("legacy_simple_on")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val dataStore = desktopPreferencesDataStore(file, scope)
+        dataStore.edit {
+            it[booleanPreferencesKey("pb_simple_mode")] = true
+            it[booleanPreferencesKey("icon_labels")] = true
+            it[booleanPreferencesKey("pb_show_prev_next")] = true
+        }
+        val settings = SettingsStore(dataStore, isTv = false).current()
+        assertFalse(settings.playback.showSeekButtons)
+        assertFalse(settings.playback.showScreenshotButton)
+        assertFalse(settings.playback.showPipButton)
+        assertFalse(settings.iconLabels)
+        assertTrue(settings.playback.showPrevNextButtons)
+        assertTrue(settings.playback.simpleMode)
+        scope.cancel()
+    }
+
+    @Test
+    fun `older Android Simple mode off restores extras and labels`() = runBlocking {
+        val folder = tmp.newFolder("legacy_simple_off")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val dataStore = desktopPreferencesDataStore(file, scope)
+        dataStore.edit {
+            it[booleanPreferencesKey("pb_simple_mode")] = false
+            it[booleanPreferencesKey("pb_show_prev_next")] = true
+        }
+        val settings = SettingsStore(dataStore, isTv = false).current()
+        assertTrue(settings.playback.showSeekButtons)
+        assertTrue(settings.playback.showScreenshotButton)
+        assertTrue(settings.playback.showPipButton)
+        assertTrue(settings.iconLabels)
+        assertTrue(settings.playback.showPrevNextButtons)
+        assertFalse(settings.playback.simpleMode)
+        scope.cancel()
+    }
+
+    @Test
+    fun `older Android Simple mode on hides extras even when unused button keys were saved on`() = runBlocking {
+        val folder = tmp.newFolder("legacy_simple_saved_extras")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val dataStore = desktopPreferencesDataStore(file, scope)
+        dataStore.edit {
+            it[booleanPreferencesKey("pb_simple_mode")] = true
+            it[booleanPreferencesKey("icon_labels")] = true
+            it[booleanPreferencesKey("pb_show_seek_buttons")] = true
+            it[booleanPreferencesKey("pb_show_screenshot_button")] = true
+            it[booleanPreferencesKey("pb_show_pip_button")] = true
+        }
+        val settings = SettingsStore(dataStore, isTv = true).current()
+        assertFalse(settings.playback.showSeekButtons)
+        assertFalse(settings.playback.showScreenshotButton)
+        assertFalse(settings.playback.showPipButton)
+        assertFalse(settings.iconLabels)
+        scope.cancel()
     }
 
     @Test
@@ -309,11 +377,12 @@ class DesktopSettingsTest {
         val store = desktopSettingsStore(folder, first)
         val defaults = store.current()
         assertFalse("desktop labels start off", defaults.iconLabels)
-        assertFalse("desktop keeps its own player switches", defaults.playback.simpleMode)
+        assertTrue("desktop Advanced mode starts off", defaults.playback.simpleMode)
         assertFalse(defaults.playback.showSeekButtons)
         assertFalse(defaults.playback.showScreenshotButton)
         assertFalse(defaults.playback.showHideControlsButton)
         assertFalse(defaults.playback.showPipButton)
+        assertFalse("desktop previous and next start off", defaults.playback.showPrevNextButtons)
         assertFalse(defaults.playback.showReadyOnPlayer)
         assertFalse(defaults.playback.showVoiceOnPlayer)
         assertFalse(defaults.playback.showRoomStatus)

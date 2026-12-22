@@ -91,12 +91,10 @@ class LocalPlaybackTest {
         restoreRoom()
     }
 
-    /** Screenshot and picture-in-picture sit behind Simple mode, which starts on. */
+    /** Screenshot and picture-in-picture sit behind Advanced mode, which starts off. */
     private fun showFullPlayerControls() {
-        runBlocking {
-            container.settingsStore.savePlayback(container.settings.value.playback.copy(simpleMode = false))
-        }
-        waitFor(5_000) { !container.settings.value.playback.simpleMode }
+        runBlocking { container.settingsStore.saveAdvancedMode(true) }
+        waitFor(5_000) { container.settings.value.playback.showScreenshotButton && container.settings.value.playback.showPipButton }
     }
 
     private fun playClipAndWaitLoaded() {
@@ -276,13 +274,9 @@ class LocalPlaybackTest {
     }
 
     @Test
-    fun simpleModeHidesScreenshotAndPictureInPicture() {
-        runBlocking {
-            container.settingsStore.savePlayback(
-                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = true),
-            )
-        }
-        waitFor(5_000) { container.settings.value.playback.simpleMode }
+    fun advancedModeOffHidesScreenshotAndPictureInPicture() {
+        runBlocking { container.settingsStore.saveAdvancedMode(false) }
+        waitFor(5_000) { !container.settings.value.playback.showScreenshotButton }
         playClipAndWaitLoaded()
         compose.runOnUiThread { container.player.setPaused(true) }
         compose.waitUntilExactlyOneExists(hasTestTag("play_pause"), 5_000)

@@ -228,16 +228,16 @@ data class PlaybackPrefs(
     /** Desktop: show dropped-frame / A-V offset / display-latency under the seek bar. */
     val showPlaybackStats: Boolean = false,
     /**
-     * Desktop player: rewind, forward, previous and next. Off by default on a computer; phones, tablets and TV
-     * always show them. Keyboard seek and skip still work when the buttons are hidden.
+     * Rewind and forward on the player. Off by default. Keyboard, gesture and bar seeking still work when the
+     * buttons are hidden. Previous and next have their own switch.
      */
-    val showSeekButtons: Boolean = true,
-    /** Desktop player: the screenshot camera button. Off by default on a computer; s / F5 still take a screenshot. */
-    val showScreenshotButton: Boolean = true,
+    val showSeekButtons: Boolean = false,
+    /** The screenshot camera button. Off by default; a screenshot shortcut still takes one where the device has it. */
+    val showScreenshotButton: Boolean = false,
     /** Desktop player: the Hide (H) button. Off by default; H still hides and shows the controls. */
-    val showHideControlsButton: Boolean = true,
-    /** Desktop player: the picture-in-picture button. Off by default; F12 still opens picture-in-picture. */
-    val showPipButton: Boolean = true,
+    val showHideControlsButton: Boolean = false,
+    /** The picture-in-picture button. Off by default; picture-in-picture can still open from a shortcut where the device has one. */
+    val showPipButton: Boolean = false,
     /**
      * Desktop Syncplay-style windows: also put Ready on the player. Off by default; Ready stays on the room window.
      * One-window layout always keeps Ready on the player.
@@ -249,14 +249,13 @@ data class PlaybackPrefs(
      */
     val showVoiceOnPlayer: Boolean = true,
     /**
-     * Android TV, phone and tablet: the simpler player. On by default. Hides rewind, forward, screenshot and
-     * picture-in-picture, and the names under icons, matching a computer's default player. Off shows the full
-     * controls again. Previous and next have their own switch. A computer keeps its own player switches.
+     * Kept so older saves still read. Advanced mode is derived from the extras it owns; this is the inverse of
+     * that preset. Off means the extras are on.
      */
     val simpleMode: Boolean = true,
     /**
-     * Android TV, phone and tablet: Previous and Next on the player. On by default, including while Simple mode
-     * is on. Skip keys still change playlist entries when the buttons are hidden.
+     * Previous and Next on the player. On by default on Android TV, phones and tablets, including while Advanced
+     * mode is off. A computer starts with them off. Skip keys still change playlist entries when the buttons are hidden.
      */
     val showPrevNextButtons: Boolean = true,
     /**
@@ -280,6 +279,17 @@ data class PlaybackPrefs(
     val debugMode: Boolean = false,
     /** ASS/SSA only. Off leaves the script's position and style. SRT placement is unchanged. */
     val subtitleOverride: SubtitleStyleOverride = SubtitleStyleOverride.OFF,
+)
+
+/** Player extras after reading a save, including migration from older Simple mode. */
+internal data class MigratedPlayerChrome(
+    val showSeekButtons: Boolean,
+    val showScreenshotButton: Boolean,
+    val showHideControlsButton: Boolean,
+    val showPipButton: Boolean,
+    val showPrevNextButtons: Boolean,
+    val iconLabels: Boolean,
+    val simpleMode: Boolean,
 )
 
 data class AppSettings(
@@ -437,8 +447,8 @@ data class AppSettings(
     val voiceTvRemoteKeyLabel: String = "",
     /** The look: one of com.yarmiplaytv.ui.theme.AppTheme's keys, e.g. "dark", "light" or "system". */
     val theme: String = "dark",
-    /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. Desktop starts with this off. */
-    val iconLabels: Boolean = true,
+    /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. Starts off; Advanced mode turns it on with the other extras. */
+    val iconLabels: Boolean = false,
     /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
     val compactPlaylist: Boolean = true,
     /**
@@ -654,6 +664,7 @@ class SettingsStore(
         val showReadyOnPlayer = booleanPreferencesKey("pb_show_ready_on_player")
         val showVoiceOnPlayer = booleanPreferencesKey("pb_show_voice_on_player")
         val simpleMode = booleanPreferencesKey("pb_simple_mode")
+        val chromeMigrated = booleanPreferencesKey("pb_chrome_v2")
         val showPrevNextButtons = booleanPreferencesKey("pb_show_prev_next")
         val showRoomStatus = booleanPreferencesKey("pb_show_room_status")
         val labelBackground = booleanPreferencesKey("pb_label_background")
@@ -734,18 +745,19 @@ class SettingsStore(
             playback = PlaybackPrefs(
                 pictureInPicture = !isTv,
                 stayConnectedMinimized = !isTv,
-                showSeekButtons = !isDesktop,
-                showScreenshotButton = !isDesktop,
-                showHideControlsButton = !isDesktop,
-                showPipButton = !isDesktop,
+                showSeekButtons = false,
+                showScreenshotButton = false,
+                showHideControlsButton = false,
+                showPipButton = false,
                 showReadyOnPlayer = !isDesktop,
                 showVoiceOnPlayer = !isDesktop,
-                simpleMode = !isDesktop,
-                showPrevNextButtons = true,
+                simpleMode = true,
+                showPrevNextButtons = !isDesktop,
             ),
             showPlayerTab = isDesktop,
-            iconLabels = !isDesktop,
+            iconLabels = false,
         )
+        val chrome = migratedPlayerChrome(p, defaults)
         val jellyfinServers = (p[Keys.jfServers]?.let { decode(it, jellyfinList) } ?: listOfNotNull(legacyJellyfin(p)))
             .map { JellyfinClient.migratePreferHttps(it) }
         val plexServers = p[Keys.pxServers]?.let { decode(it, plexList) } ?: listOfNotNull(legacyPlex(p))
@@ -801,14 +813,14 @@ class SettingsStore(
                     ?: defaults.playback.subtitleOverride,
                 lowEndPerformance = p[Keys.lowEndPerformance] ?: false,
                 showPlaybackStats = p[Keys.showPlaybackStats] ?: false,
-                showSeekButtons = p[Keys.showSeekButtons] ?: defaults.playback.showSeekButtons,
-                showScreenshotButton = p[Keys.showScreenshotButton] ?: defaults.playback.showScreenshotButton,
-                showHideControlsButton = p[Keys.showHideControlsButton] ?: defaults.playback.showHideControlsButton,
-                showPipButton = p[Keys.showPipButton] ?: defaults.playback.showPipButton,
+                showSeekButtons = chrome.showSeekButtons,
+                showScreenshotButton = chrome.showScreenshotButton,
+                showHideControlsButton = chrome.showHideControlsButton,
+                showPipButton = chrome.showPipButton,
                 showReadyOnPlayer = p[Keys.showReadyOnPlayer] ?: defaults.playback.showReadyOnPlayer,
                 showVoiceOnPlayer = p[Keys.showVoiceOnPlayer] ?: defaults.playback.showVoiceOnPlayer,
-                simpleMode = p[Keys.simpleMode] ?: defaults.playback.simpleMode,
-                showPrevNextButtons = p[Keys.showPrevNextButtons] ?: defaults.playback.showPrevNextButtons,
+                simpleMode = chrome.simpleMode,
+                showPrevNextButtons = chrome.showPrevNextButtons,
                 showRoomStatus = p[Keys.showRoomStatus] ?: false,
                 labelBackground = p[Keys.labelBackground] ?: false,
                 debugMode = p[Keys.debugMode] ?: false,
@@ -889,7 +901,7 @@ class SettingsStore(
             voiceTvMicHintShown = p[Keys.voiceTvMicHintShown] ?: false,
             voiceTvRemoteKeyLabel = p[Keys.voiceTvRemoteKeyLabel] ?: "",
             theme = p[Keys.theme] ?: defaults.theme,
-            iconLabels = p[Keys.iconLabels] ?: defaults.iconLabels,
+            iconLabels = chrome.iconLabels,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
             showPlayerTab = p[Keys.showPlayerTab] ?: defaults.showPlayerTab,
             mergeRoomSidebar = p[Keys.mergeRoomSidebar] ?: false,
@@ -1294,7 +1306,69 @@ class SettingsStore(
 
     suspend fun saveTheme(key: String) = dataStore.edit { it[Keys.theme] = key }
 
-    suspend fun saveIconLabels(on: Boolean) = dataStore.edit { it[Keys.iconLabels] = on }
+    suspend fun saveIconLabels(on: Boolean) = dataStore.edit {
+        it[Keys.iconLabels] = on
+        it[Keys.chromeMigrated] = true
+    }
+
+    /**
+     * Advanced mode turns rewind, forward, screenshot, picture-in-picture and labels under icons on or off
+     * together. Previous and next stay as they are. The switch itself is derived from those extras.
+     */
+    suspend fun saveAdvancedMode(on: Boolean) {
+        val current = current()
+        savePlayback(
+            current.playback.copy(
+                showSeekButtons = on,
+                showScreenshotButton = on,
+                showPipButton = on,
+                simpleMode = !on,
+            ),
+        )
+        saveIconLabels(on)
+    }
+
+    /**
+     * Older Android saves used Simple mode to hide extras even when the unused button keys still said on.
+     * After this version the player reads the individual keys, so those saves are rewritten in memory.
+     * A computer already stored its own button keys.
+     */
+    private fun migratedPlayerChrome(p: Preferences, defaults: AppSettings): MigratedPlayerChrome {
+        val storedSeek = p[Keys.showSeekButtons]
+        val storedScreenshot = p[Keys.showScreenshotButton]
+        val storedPip = p[Keys.showPipButton]
+        val storedHide = p[Keys.showHideControlsButton]
+        val storedPrev = p[Keys.showPrevNextButtons]
+        val storedLabels = p[Keys.iconLabels]
+        val storedSimple = p[Keys.simpleMode]
+        val chromeMigrated = p[Keys.chromeMigrated] == true
+        val extrasMissing = storedSeek == null && storedScreenshot == null && storedPip == null
+        val extrasAtOldAndroidDefaults = storedSeek != false && storedScreenshot != false && storedPip != false
+        val oldSimpleOn = storedSimple ?: true
+        val migrateAndroid = !isDesktop && !chromeMigrated && (extrasMissing || (oldSimpleOn && extrasAtOldAndroidDefaults))
+        val extrasOn = if (migrateAndroid) !oldSimpleOn else null
+        val showSeekButtons = if (migrateAndroid) extrasOn!! else storedSeek ?: defaults.playback.showSeekButtons
+        val showScreenshotButton = if (migrateAndroid) extrasOn!! else storedScreenshot ?: defaults.playback.showScreenshotButton
+        val showPipButton = if (migrateAndroid) extrasOn!! else storedPip ?: defaults.playback.showPipButton
+        val showHideControlsButton = storedHide ?: defaults.playback.showHideControlsButton
+        val showPrevNextButtons = storedPrev ?: if (isDesktop) (storedSeek ?: false) else true
+        val iconLabels = when {
+            migrateAndroid && oldSimpleOn -> false
+            storedLabels != null -> storedLabels
+            !isDesktop && !chromeMigrated && !oldSimpleOn -> true
+            else -> defaults.iconLabels
+        }
+        val advanced = showSeekButtons && showScreenshotButton && showPipButton && iconLabels
+        return MigratedPlayerChrome(
+            showSeekButtons = showSeekButtons,
+            showScreenshotButton = showScreenshotButton,
+            showHideControlsButton = showHideControlsButton,
+            showPipButton = showPipButton,
+            showPrevNextButtons = showPrevNextButtons,
+            iconLabels = iconLabels,
+            simpleMode = !advanced,
+        )
+    }
 
     suspend fun saveCompactPlaylist(on: Boolean) = dataStore.edit { it[Keys.compactPlaylist] = on }
 
@@ -1395,6 +1469,7 @@ class SettingsStore(
             it[Keys.debugMode] = prefs.debugMode
             it[Keys.onlineSubtitlesSearch] = prefs.onlineSubtitlesSearch
             it[Keys.onlineSubtitlesLanguage] = prefs.onlineSubtitlesLanguage.ifBlank { SubtitleLanguages.DEFAULT }
+            it[Keys.chromeMigrated] = true
         }
     }
 

@@ -251,6 +251,9 @@ class SettingsUiTest {
     fun `Appearance picks the theme, and the settings take its colours at once`() = runComposeUiTest {
         show(1280, 800)
         onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("settings_themes").assertIsDisplayed().assertTextContains("Dark", substring = true)
+        onNodeWithTag("theme_dark").assertDoesNotExist()
+        onNodeWithTag("settings_themes").performClick()
         onNodeWithTag("theme_dark").assertIsDisplayed()
         onNodeWithTag("theme_light").performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
@@ -266,6 +269,9 @@ class SettingsUiTest {
         waitForIdle()
         screenshot("settings_appearance_monochrome")
         assertEquals("monochrome", runBlocking { app.settingsStore.current() }.theme)
+        onNodeWithTag("settings_themes_back").performClick()
+        onNodeWithTag("settings_themes").assertIsDisplayed().assertTextContains("Monochrome", substring = true)
+        onNodeWithTag("theme_dark").assertDoesNotExist()
     }
 
     @Test
@@ -279,7 +285,6 @@ class SettingsUiTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.iconLabels }
         assertEquals(true, runBlocking { app.settingsStore.current() }.iconLabels)
 
-        onNodeWithTag("settings_category_playback").performClick()
         onNodeWithTag("toggle_seek_buttons").performScrollTo().assertIsDisplayed()
         assertEquals(false, app.settings.value.playback.showSeekButtons)
         onNodeWithTag("toggle_seek_buttons").performClick()
@@ -290,11 +295,56 @@ class SettingsUiTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showHideControlsButton }
         onNodeWithTag("toggle_pip_button").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showPipButton }
+        onNodeWithTag("toggle_prev_next").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.playback.showPrevNextButtons)
+        onNodeWithTag("toggle_prev_next").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showPrevNextButtons }
         val saved = runBlocking { app.settingsStore.current() }.playback
         assertEquals(true, saved.showSeekButtons)
         assertEquals(true, saved.showScreenshotButton)
         assertEquals(true, saved.showHideControlsButton)
         assertEquals(true, saved.showPipButton)
+        assertEquals(true, saved.showPrevNextButtons)
+        onNodeWithTag("settings_category_playback").performClick()
+        onNodeWithTag("toggle_seek_buttons").assertDoesNotExist()
+        onNodeWithTag("toggle_advanced_mode").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Advanced mode turns its extras on and off together and individual extras stay independent`() = runComposeUiTest {
+        app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
+        show(1280, 900)
+        onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("toggle_advanced_mode").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.playback.showSeekButtons)
+        assertEquals(false, app.settings.value.iconLabels)
+        onNodeWithTag("toggle_advanced_mode").performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            app.settings.value.playback.showSeekButtons &&
+                app.settings.value.playback.showScreenshotButton &&
+                app.settings.value.playback.showPipButton &&
+                app.settings.value.iconLabels
+        }
+        assertEquals(false, app.settings.value.playback.showPrevNextButtons)
+        onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { !app.settings.value.playback.showScreenshotButton }
+        assertEquals(true, app.settings.value.playback.showSeekButtons)
+        onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showScreenshotButton }
+        onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            !app.settings.value.playback.showSeekButtons &&
+                !app.settings.value.playback.showScreenshotButton &&
+                !app.settings.value.playback.showPipButton &&
+                !app.settings.value.iconLabels
+        }
+        onNodeWithTag("toggle_seek_buttons").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showSeekButtons }
+        assertEquals(false, app.settings.value.playback.showScreenshotButton)
+        val saved = runBlocking { app.settingsStore.current() }
+        assertEquals(true, saved.playback.showSeekButtons)
+        assertEquals(false, saved.playback.showScreenshotButton)
+        assertEquals(false, saved.iconLabels)
     }
 
     @Test
@@ -325,6 +375,7 @@ class SettingsUiTest {
         app.deviceKind = com.yarmiplaytv.DeviceKind.DESKTOP
         show(1280, 900)
         onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("settings_themes").performClick()
         onNodeWithTag("theme_classic").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic" }
         assertEquals("classic", runBlocking { app.settingsStore.current() }.theme)

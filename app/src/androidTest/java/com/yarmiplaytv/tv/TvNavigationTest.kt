@@ -112,23 +112,27 @@ class TvNavigationTest {
     }
 
     @Test
-    fun simpleModeAndPrevNextTogglesWithDpad() {
+    fun advancedModeAndPrevNextTogglesWithDpad() {
         launch()
         tv.awaitFocus("Join a Syncplay room")
         tv.key(KeyEvent.KEYCODE_DPAD_UP)
         tv.awaitFocus("Settings")
         tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.awaitFocus("Media")
-        tv.click("Playback")
-        tv.await("Simple mode")
-        assertEquals(true, container.settings.value.playback.simpleMode)
+        tv.click("Appearance")
+        tv.await("Advanced mode")
+        assertEquals(false, container.settings.value.playback.showSeekButtons)
         assertEquals(true, container.settings.value.playback.showPrevNextButtons)
-        tv.click("Simple mode")
-        waitUntil(5_000) { !container.settings.value.playback.simpleMode }
+        tv.click("Advanced mode")
+        waitUntil(5_000) { container.settings.value.playback.showSeekButtons && container.settings.value.iconLabels }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
-        tv.click("Simple mode")
-        waitUntil(5_000) { container.settings.value.playback.simpleMode }
+        tv.click("Show screenshot button")
+        waitUntil(5_000) { !container.settings.value.playback.showScreenshotButton }
+        tv.click("Advanced mode")
+        waitUntil(5_000) { container.settings.value.playback.showScreenshotButton }
+        tv.click("Advanced mode")
+        waitUntil(5_000) { !container.settings.value.playback.showSeekButtons && !container.settings.value.iconLabels }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
         tv.back()
@@ -136,7 +140,28 @@ class TvNavigationTest {
     }
 
     @Test
-    fun playerFocusFollowsSimpleModeAndPrevNext() {
+    fun appearanceThemesSubmenuWithDpad() {
+        launch()
+        tv.awaitFocus("Join a Syncplay room")
+        tv.key(KeyEvent.KEYCODE_DPAD_UP)
+        tv.awaitFocus("Settings")
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitFocus("Media")
+        tv.click("Appearance")
+        tv.await("Themes")
+        tv.click("Themes")
+        tv.await("Back to Appearance")
+        tv.click("Light")
+        waitUntil(5_000) { container.settings.value.theme == "light" }
+        tv.click("Appearance")
+        tv.await("Advanced mode")
+        tv.back()
+        tv.awaitFocus("Join a Syncplay room")
+        runBlocking { container.settingsStore.saveTheme("dark") }
+    }
+
+    @Test
+    fun playerFocusFollowsAdvancedModeAndPrevNext() {
         scenarios.clipPlayingInRoom()
         launch()
         waitUntil(10_000) { container.player.state.value.fileLoaded }
@@ -150,17 +175,15 @@ class TvNavigationTest {
             tv.awaitGone(HIDE_HINT)
         }
 
-        // Defaults: Simple mode on, previous and next on.
+        // Defaults: Advanced mode off, previous and next on.
         openControls()
         tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
         tv.awaitFocus("Previous in the playlist")
         hideControls()
 
-        // Simple mode off, previous and next still on: rewind and screenshot return.
-        runBlocking {
-            container.settingsStore.savePlayback(container.settings.value.playback.copy(simpleMode = false))
-        }
-        waitUntil(5_000) { !container.settings.value.playback.simpleMode }
+        // Advanced mode on, previous and next still on: rewind and screenshot return.
+        runBlocking { container.settingsStore.saveAdvancedMode(true) }
+        waitUntil(5_000) { container.settings.value.playback.showSeekButtons }
         openControls()
         for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot")) {
             tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -168,7 +191,7 @@ class TvNavigationTest {
         }
         hideControls()
 
-        // Previous and next off, Simple mode still off: rewind stays, skip buttons go.
+        // Previous and next off, Advanced mode still on: rewind stays, skip buttons go.
         runBlocking {
             container.settingsStore.savePlayback(container.settings.value.playback.copy(showPrevNextButtons = false))
         }
@@ -180,13 +203,12 @@ class TvNavigationTest {
         }
         hideControls()
 
-        // Both Simple mode on and previous/next off: play/pause goes straight to Ready.
+        // Advanced mode off and previous/next off: play/pause goes straight to Ready.
         runBlocking {
-            container.settingsStore.savePlayback(
-                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = false),
-            )
+            container.settingsStore.saveAdvancedMode(false)
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(showPrevNextButtons = false))
         }
-        waitUntil(5_000) { container.settings.value.playback.simpleMode && !container.settings.value.playback.showPrevNextButtons }
+        waitUntil(5_000) { !container.settings.value.playback.showSeekButtons && !container.settings.value.playback.showPrevNextButtons }
         openControls()
         tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
         tv.awaitFocus("Ready")
@@ -389,7 +411,7 @@ class TvNavigationTest {
 
         tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.awaitFocus("Play/pause")
-        // Simple mode starts on: rewind, forward and screenshot stay hidden. Previous and next stay on.
+        // Advanced mode starts off: rewind, forward and screenshot stay hidden. Previous and next stay on.
         for (next in listOf("Previous in the playlist", "Next in the playlist", "Ready", "Menus", "Browse")) {
             tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
             tv.awaitFocus(next)

@@ -481,14 +481,10 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 - **MyAnimeList:** opens the MyAnimeList screen.
 - **Syncing:** when you unpause, catching up and slowing down, when you're ready, remembering playlists, the
   chat and whether new messages show over the video, and your device's name.
-- **Playback:** hardware decoding, the renderer on Windows, picture-in-picture, skipping openings and
-  endings when watching alone, the Skip button and finding them by listening, the seek step and the audio and
-  subtitle languages. On a computer, **Show seek and skip buttons**, **Show screenshot button**,
-  **Show Hide (H) button** and **Show picture-in-picture button** start off; the keyboard still seeks, skips,
-  takes screenshots, hides the controls and opens picture-in-picture. On Android TV, phones and tablets,
-  **Simple mode** starts on and hides rewind, forward, screenshot, picture-in-picture and the names under icons;
-  **Previous and next buttons** start on and have their own switch. Turn Simple mode off for the full player.
-- **Appearance:** the theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
+- **Playback:** hardware decoding, the renderer on Windows, picture-in-picture when leaving or minimizing,
+  skipping openings and endings when watching alone, the Skip button and finding them by listening, the seek
+  step and the audio and subtitle languages.
+- **Appearance:** **Themes** opens its own page. The theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), **Classic (Syncplay-style)**
   and **Classic Dark (Syncplay-style)** (computers only: the Syncplay desktop client's windows, colours and controls,
@@ -496,8 +492,16 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   (light or dark as your device is set, changing with it). Everything takes the new colours at once, the player's panels and
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
   black, so it reads on a bright picture too. Classic Dark uses a dark title bar on every desktop window.
-  On Windows the window's title bar follows; on a Mac it does after restarting the app. **Labels under icons**
-  starts on for phones, tablets and TV, and off on a computer. **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
+  On Windows the window's title bar follows; on a Mac it does after restarting the app.
+  **Advanced mode** starts off: rewind, forward, screenshot, picture-in-picture and the names under icons stay
+  hidden. Turning it on shows those extras together; turning it off hides them again. Each extra also has its
+  own switch, and changing one leaves the others as they are. **Previous and next buttons** start on for
+  Android TV, phones and tablets, and off on a computer, and stay independent of Advanced mode.
+  **Show seek buttons**, **Show screenshot button** and **Show picture-in-picture button** (where the device
+  supports it) start off. On a computer, **Show Hide (H) button** starts off; the keyboard still seeks, skips,
+  takes screenshots, hides the controls and opens picture-in-picture. **Labels under icons** starts off.
+  **Show room status**, **Clock and status background** and **Show playback details** start off.
+  **Compact playlist** (on to start with) puts each shared playlist entry on one short line,
   so more fit; off shows the whole name, and the thumbnail on a computer. On a computer, **Window layout**
   is here too (see Syncplay-style windows). Syncplay style keeps Ready and Voice on the room window;
   **Show Ready on the player** and **Show Voice on the player** start off.

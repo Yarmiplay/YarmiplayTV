@@ -214,6 +214,7 @@ class ClassicThemeLiveTest {
         onNodeWithTag("classic_menu_view").performClick()
         onNodeWithText("Settings…").performClick()
         onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("settings_themes").performClick()
         onNodeWithTag("theme_dark").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "dark" }
         onNodeWithTag("classic_back").performClick()
@@ -228,6 +229,7 @@ class ClassicThemeLiveTest {
         onNodeWithTag("classic_menu_view").performClick()
         onNodeWithText("Settings…").performClick()
         onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("settings_themes").performClick()
         onNodeWithTag("theme_classic").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic" }
         onNodeWithTag("classic_back").performClick()
@@ -236,6 +238,7 @@ class ClassicThemeLiveTest {
         onNodeWithTag("classic_menu_view").performClick()
         onNodeWithText("Settings…").performClick()
         onNodeWithTag("settings_category_appearance").performClick()
+        onNodeWithTag("settings_themes").performClick()
         onNodeWithTag("theme_classic-dark").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "classic-dark" }
         onNodeWithTag("classic_back").performClick()

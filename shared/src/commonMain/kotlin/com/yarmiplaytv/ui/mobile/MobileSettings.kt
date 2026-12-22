@@ -98,6 +98,24 @@ import com.yarmiplaytv.ui.shared.SKIP_BUTTON_SUBTITLE
 import com.yarmiplaytv.ui.shared.SKIP_BUTTON_TITLE
 import com.yarmiplaytv.ui.shared.SYNCPLAY_PLAIN_TEXT_NOTE
 import com.yarmiplaytv.ui.shared.SYNCPLAY_PLAIN_TEXT_SETTING
+import com.yarmiplaytv.ui.player.ADVANCED_MODE_NOTE
+import com.yarmiplaytv.ui.player.ADVANCED_MODE_TITLE
+import com.yarmiplaytv.ui.player.HIDE_CONTROLS_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.HIDE_CONTROLS_BUTTON_TITLE
+import com.yarmiplaytv.ui.player.LABEL_BACKGROUND_NOTE
+import com.yarmiplaytv.ui.player.LABEL_BACKGROUND_TITLE
+import com.yarmiplaytv.ui.player.PIP_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.PIP_BUTTON_TITLE
+import com.yarmiplaytv.ui.player.PREV_NEXT_NOTE
+import com.yarmiplaytv.ui.player.PREV_NEXT_TITLE
+import com.yarmiplaytv.ui.player.ROOM_STATUS_NOTE
+import com.yarmiplaytv.ui.player.ROOM_STATUS_TITLE
+import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_TITLE
+import com.yarmiplaytv.ui.player.SEEK_BUTTONS_NOTE
+import com.yarmiplaytv.ui.player.SEEK_BUTTONS_TITLE
+import com.yarmiplaytv.ui.player.THEMES_TITLE
+import com.yarmiplaytv.ui.player.advancedModeOn
 import com.yarmiplaytv.ui.shared.aboutLinks
 import com.yarmiplaytv.ui.shared.nextPreferred
 import com.yarmiplaytv.ui.shared.preferredOf
@@ -136,7 +154,7 @@ internal enum class SettingsCategory(val title: String, val icon: ImageVector, v
     SYNCING("Syncing", Icons.Filled.Sync, "Unpausing, catching up, readiness, playlists, chat, your device's name"),
     VOICE("Voice", Icons.Filled.Mic, "Room voice, auto-join, auto-mute, devices, volume, mic test, join/leave sounds"),
     PLAYBACK("Playback", Icons.Filled.PlayCircle, "Decoding, picture-in-picture, openings and endings, seeking, languages"),
-    APPEARANCE("Appearance", Icons.Filled.Palette, "Theme and colours, labels under icons, the Player tab"),
+    APPEARANCE("Appearance", Icons.Filled.Palette, "Themes, Advanced mode, player buttons, labels, the Player tab"),
     UPDATES("Updates", Icons.Filled.SystemUpdate, "Checking for and installing new versions"),
     ABOUT("About", Icons.Filled.Info, "Version, what's new, the manual, privacy, licenses"),
 }
@@ -156,12 +174,17 @@ fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
     var selected by rememberSaveable { mutableStateOf(SettingsCategory.MEDIA.name) }
     /** Phones: the category whose page is open, or null for the list of categories. */
     var page by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Appearance's Themes page, on phones and on wide windows. */
+    var themesOpen by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= TWO_PANES_WIDTH
         val open = categories.firstOrNull { it.name == page }?.takeIf { !wide }
-        PlatformBackHandler(enabled = open != null) { page = null }
+        PlatformBackHandler(enabled = themesOpen || open != null) {
+            if (themesOpen) themesOpen = false else page = null
+        }
         Column(Modifier.fillMaxSize()) {
-            if (open != null) MobileTopBar(open.title, nav, showBack = true, onBack = { page = null })
+            if (open != null && themesOpen) MobileTopBar(THEMES_TITLE, nav, showBack = true, onBack = { themesOpen = false })
+            else if (open != null) MobileTopBar(open.title, nav, showBack = true, onBack = { page = null; themesOpen = false })
             else MobileTopBar(
                 "Settings",
                 nav,
@@ -178,20 +201,20 @@ fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
                 Row(Modifier.fillMaxSize().testTag("settings_two_panes")) {
                     Column(Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) {
                         categories.forEach { c ->
-                            SideNavItem(c.title, c.icon, c == category, { selected = c.name }, Modifier.testTag("settings_category_${c.name.lowercase()}"))
+                            SideNavItem(c.title, c.icon, c == category, { selected = c.name; themesOpen = false }, Modifier.testTag("settings_category_${c.name.lowercase()}"))
                         }
                         Spacer(Modifier.height(16.dp))
                         ExitAppRow(container)
                     }
                     VerticalDivider(color = AppColors.SurfaceHigh)
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                        key(category) {
+                        key(category, themesOpen) {
                             Column(
                                 Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
                                     .padding(top = 12.dp, bottom = 24.dp).testTag("settings"),
                             ) {
-                                Text(category.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                                CategorySettings(category, container, nav)
+                                Text(if (themesOpen && category == SettingsCategory.APPEARANCE) THEMES_TITLE else category.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                CategorySettings(category, container, nav, themesOpen, { themesOpen = it })
                             }
                         }
                     }
@@ -199,7 +222,7 @@ fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
             } else if (open != null) {
                 key(open) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(top = 4.dp, bottom = 24.dp).testTag("settings")) {
-                        CategorySettings(open, container, nav)
+                        CategorySettings(open, container, nav, themesOpen, { themesOpen = it })
                     }
                 }
             } else {
@@ -209,7 +232,7 @@ fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
                         .padding(start = HomeCardSidePadding, end = HomeCardSidePadding, top = 4.dp, bottom = 24.dp).testTag("settings"),
                     verticalArrangement = Arrangement.spacedBy(HomeCardGap),
                 ) {
-                    categories.forEach { c -> CategoryRow(c, { page = c.name }, Modifier.testTag("settings_category_${c.name.lowercase()}")) }
+                    categories.forEach { c -> CategoryRow(c, { page = c.name; themesOpen = false }, Modifier.testTag("settings_category_${c.name.lowercase()}")) }
                     Spacer(Modifier.height(6.dp))
                     ExitAppRow(container)
                 }
@@ -269,14 +292,20 @@ private fun MenuCard(
 }
 
 @Composable
-internal fun ColumnScope.CategorySettings(category: SettingsCategory, container: AppContainer, nav: Navigator) {
+internal fun ColumnScope.CategorySettings(
+    category: SettingsCategory,
+    container: AppContainer,
+    nav: Navigator,
+    themesOpen: Boolean = false,
+    onThemesOpen: (Boolean) -> Unit = {},
+) {
     when (category) {
         SettingsCategory.MEDIA -> MediaSettings(container, nav)
         SettingsCategory.ANIME -> AnimeListSettings(container, nav)
         SettingsCategory.SYNCING -> SyncingSettings(container)
         SettingsCategory.VOICE -> VoiceSettings(container)
         SettingsCategory.PLAYBACK -> PlaybackSettings(container)
-        SettingsCategory.APPEARANCE -> AppearanceSettings(container)
+        SettingsCategory.APPEARANCE -> AppearanceSettings(container, themesOpen, onThemesOpen, showThemesBack = themesOpen)
         SettingsCategory.UPDATES -> UpdatesSettings(container, nav)
         SettingsCategory.ABOUT -> AboutSettings(container, nav)
     }
@@ -811,35 +840,94 @@ internal fun <T> SettingsDropdownPicker(
     }
 }
 
-/** The theme: each with a little picture of its colours, the chosen one marked. */
+/** Appearance: Themes opens its own page; player extras each have a switch, and Advanced mode presets them. */
 @Composable
-private fun AppearanceSettings(container: AppContainer) {
+private fun AppearanceSettings(
+    container: AppContainer,
+    themesOpen: Boolean,
+    onThemesOpen: (Boolean) -> Unit,
+    showThemesBack: Boolean = false,
+) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val chosen = AppTheme.of(settings.theme)
-    val systemDark = isSystemInDarkTheme()
-    AppTheme.choices(desktop = container.deviceKind == DeviceKind.DESKTOP).forEach { theme ->
-        Row(
-            Modifier.fillMaxWidth().selectable(theme == chosen, role = Role.RadioButton) {
-                container.scope.launch { container.settingsStore.saveTheme(theme.key) }
-            }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("theme_${theme.key}"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            ThemeSwatch(theme.palette(systemDark))
-            Column(Modifier.weight(1f)) {
-                Text(theme.label, style = MaterialTheme.typography.bodyLarge)
-                Text(theme.description, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
-            }
-            RadioButton(theme == chosen, onClick = null)
+    if (themesOpen) {
+        if (showThemesBack) {
+            MenuCard("Appearance", "Back to Appearance", Modifier.testTag("settings_themes_back")) { onThemesOpen(false) }
         }
+        ThemeChoices(container)
+        return
     }
-    Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    MenuCard(
+        THEMES_TITLE,
+        chosen.label,
+        Modifier.padding(top = 4.dp).testTag("settings_themes"),
+        icon = Icons.Filled.Palette,
+    ) { onThemesOpen(true) }
+    val pb = settings.playback
+    fun savePlayback(change: (PlaybackPrefs) -> PlaybackPrefs) =
+        container.scope.launch { container.settingsStore.savePlayback(change(container.settings.value.playback)) }
+    SettingsToggle(
+        ADVANCED_MODE_TITLE,
+        ADVANCED_MODE_NOTE,
+        advancedModeOn(pb, settings.iconLabels),
+        Modifier.padding(top = 8.dp).testTag("toggle_advanced_mode"),
+    ) { on -> container.scope.launch { container.settingsStore.saveAdvancedMode(on) } }
+    SettingsToggle(
+        SEEK_BUTTONS_TITLE,
+        SEEK_BUTTONS_NOTE,
+        pb.showSeekButtons,
+        Modifier.padding(top = 8.dp).testTag("toggle_seek_buttons"),
+    ) { on -> savePlayback { it.copy(showSeekButtons = on) } }
+    SettingsToggle(
+        PREV_NEXT_TITLE,
+        PREV_NEXT_NOTE,
+        pb.showPrevNextButtons,
+        Modifier.padding(top = 8.dp).testTag("toggle_prev_next"),
+    ) { on -> savePlayback { it.copy(showPrevNextButtons = on) } }
+    SettingsToggle(
+        SCREENSHOT_BUTTON_TITLE,
+        SCREENSHOT_BUTTON_NOTE,
+        pb.showScreenshotButton,
+        Modifier.padding(top = 8.dp).testTag("toggle_screenshot_button"),
+    ) { on -> savePlayback { it.copy(showScreenshotButton = on) } }
+    SettingsToggle(
+        PIP_BUTTON_TITLE,
+        PIP_BUTTON_NOTE,
+        pb.showPipButton,
+        Modifier.padding(top = 8.dp).testTag("toggle_pip_button"),
+    ) { on -> savePlayback { it.copy(showPipButton = on) } }
+    if (container.deviceKind == DeviceKind.DESKTOP) {
+        SettingsToggle(
+            HIDE_CONTROLS_BUTTON_TITLE,
+            HIDE_CONTROLS_BUTTON_NOTE,
+            pb.showHideControlsButton,
+            Modifier.padding(top = 8.dp).testTag("toggle_hide_controls_button"),
+        ) { on -> savePlayback { it.copy(showHideControlsButton = on) } }
+    }
     SettingsToggle(
         ICON_LABELS_TITLE,
         ICON_LABELS_NOTE,
         settings.iconLabels,
         Modifier.padding(top = 8.dp).testTag("toggle_icon_labels"),
     ) { on -> container.scope.launch { container.settingsStore.saveIconLabels(on) } }
+    SettingsToggle(
+        ROOM_STATUS_TITLE,
+        ROOM_STATUS_NOTE,
+        pb.showRoomStatus,
+        Modifier.padding(top = 8.dp).testTag("toggle_room_status"),
+    ) { on -> savePlayback { it.copy(showRoomStatus = on) } }
+    SettingsToggle(
+        LABEL_BACKGROUND_TITLE,
+        LABEL_BACKGROUND_NOTE,
+        pb.labelBackground,
+        Modifier.padding(top = 8.dp).testTag("toggle_label_background"),
+    ) { on -> savePlayback { it.copy(labelBackground = on) } }
+    SettingsToggle(
+        PLAYBACK_DETAILS_TITLE,
+        if (container.deviceKind == DeviceKind.DESKTOP) "$PLAYBACK_DETAILS_NOTE, dropped frames, A/V offset and display latency" else PLAYBACK_DETAILS_NOTE,
+        pb.showPlaybackStats,
+        Modifier.padding(top = 8.dp).testTag("toggle_playback_stats"),
+    ) { on -> savePlayback { it.copy(showPlaybackStats = on) } }
     SettingsToggle(
         COMPACT_PLAYLIST_TITLE,
         COMPACT_PLAYLIST_NOTE,
@@ -859,8 +947,6 @@ private fun AppearanceSettings(container: AppContainer) {
             settings.mergeRoomSidebar,
             Modifier.padding(top = 8.dp).testTag("toggle_merge_room_sidebar"),
         ) { on -> container.scope.launch { container.settingsStore.saveMergeRoomSidebar(on) } }
-    }
-    if (container.deviceKind == DeviceKind.DESKTOP) {
         SettingsDropdownPicker(
             WINDOW_LAYOUT_TITLE,
             WINDOW_LAYOUT_SUBTITLE,
@@ -899,6 +985,31 @@ private fun AppearanceSettings(container: AppContainer) {
             }
         }
     }
+}
+
+/** The theme: each with a little picture of its colours, the chosen one marked. */
+@Composable
+private fun ThemeChoices(container: AppContainer) {
+    val settings by container.settings.collectAsStateWithLifecycle()
+    val chosen = AppTheme.of(settings.theme)
+    val systemDark = isSystemInDarkTheme()
+    AppTheme.choices(desktop = container.deviceKind == DeviceKind.DESKTOP).forEach { theme ->
+        Row(
+            Modifier.fillMaxWidth().selectable(theme == chosen, role = Role.RadioButton) {
+                container.scope.launch { container.settingsStore.saveTheme(theme.key) }
+            }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("theme_${theme.key}"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ThemeSwatch(theme.palette(systemDark))
+            Column(Modifier.weight(1f)) {
+                Text(theme.label, style = MaterialTheme.typography.bodyLarge)
+                Text(theme.description, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
+            }
+            RadioButton(theme == chosen, onClick = null)
+        }
+    }
+    Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 /** The desktop's window layouts, picked in Settings > Appearance. */
@@ -953,20 +1064,6 @@ private fun PlaybackSettings(container: AppContainer) {
     fun savePlayback(change: (PlaybackPrefs) -> PlaybackPrefs) =
         container.scope.launch { container.settingsStore.savePlayback(change(container.settings.value.playback)) }
     val pb = settings.playback
-    if (container.deviceKind != DeviceKind.DESKTOP) {
-        SettingsToggle(
-            "Simple mode",
-            "On by default. Hides rewind, forward, screenshot and picture-in-picture, and the names under icons. Off shows the full player controls again",
-            pb.simpleMode,
-            Modifier.testTag("toggle_simple_mode"),
-        ) { on -> savePlayback { it.copy(simpleMode = on) } }
-        SettingsToggle(
-            "Previous and next buttons",
-            "On by default, including while Simple mode is on. Skip still changes playlist entries when the buttons are hidden",
-            pb.showPrevNextButtons,
-            Modifier.testTag("toggle_prev_next"),
-        ) { on -> savePlayback { it.copy(showPrevNextButtons = on) } }
-    }
     SettingsToggle(
         "Hardware decoding",
         if (container.deviceKind == DeviceKind.DESKTOP) {
@@ -995,24 +1092,6 @@ private fun PlaybackSettings(container: AppContainer) {
             Modifier.testTag("toggle_low_end"),
         ) { on -> savePlayback { it.copy(lowEndPerformance = on) } }
     }
-    SettingsToggle(
-        "Show room status",
-        "Off by default. On, the room name and how many people are watching and ready appear for a few seconds when that changes",
-        pb.showRoomStatus,
-        Modifier.testTag("toggle_room_status"),
-    ) { on -> savePlayback { it.copy(showRoomStatus = on) } }
-    SettingsToggle(
-        "Clock and status background",
-        "A dark background behind the player clock and the room status. Off leaves the text on the picture",
-        pb.labelBackground,
-        Modifier.testTag("toggle_label_background"),
-    ) { on -> savePlayback { it.copy(labelBackground = on) } }
-    SettingsToggle(
-        PLAYBACK_DETAILS_TITLE,
-        if (container.deviceKind == DeviceKind.DESKTOP) "$PLAYBACK_DETAILS_NOTE, dropped frames, A/V offset and display latency" else PLAYBACK_DETAILS_NOTE,
-        pb.showPlaybackStats,
-        Modifier.testTag("toggle_playback_stats"),
-    ) { on -> savePlayback { it.copy(showPlaybackStats = on) } }
     if (autoPictureInPictureSetting) {
         SettingsToggle(
             autoPictureInPictureTitle,
@@ -1020,32 +1099,6 @@ private fun PlaybackSettings(container: AppContainer) {
             pb.pictureInPicture,
             Modifier.testTag("toggle_pip"),
         ) { on -> savePlayback { it.copy(pictureInPicture = on) } }
-    }
-    if (container.deviceKind == DeviceKind.DESKTOP) {
-        SettingsToggle(
-            "Show seek and skip buttons",
-            "Rewind, forward, previous and next in the player. Off leaves play and pause; the keyboard still seeks and skips",
-            pb.showSeekButtons,
-            Modifier.testTag("toggle_seek_buttons"),
-        ) { on -> savePlayback { it.copy(showSeekButtons = on) } }
-        SettingsToggle(
-            "Show screenshot button",
-            "The camera button in the player. Off, s and F5 still take a screenshot",
-            pb.showScreenshotButton,
-            Modifier.testTag("toggle_screenshot_button"),
-        ) { on -> savePlayback { it.copy(showScreenshotButton = on) } }
-        SettingsToggle(
-            "Show Hide (H) button",
-            "The Hide (H) button on the player. Off, H still hides and shows the controls",
-            pb.showHideControlsButton,
-            Modifier.testTag("toggle_hide_controls_button"),
-        ) { on -> savePlayback { it.copy(showHideControlsButton = on) } }
-        SettingsToggle(
-            "Show picture-in-picture button",
-            "The picture-in-picture button in the player. Off, F12 still opens picture-in-picture",
-            pb.showPipButton,
-            Modifier.testTag("toggle_pip_button"),
-        ) { on -> savePlayback { it.copy(showPipButton = on) } }
     }
     SettingsToggle(
         "Stay connected when minimized",

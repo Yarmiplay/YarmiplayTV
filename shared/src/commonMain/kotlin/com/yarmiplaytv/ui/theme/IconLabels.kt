@@ -5,14 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
-import com.yarmiplaytv.ui.player.simpleShowsIconLabels
 
 /**
  * Whether icon-only buttons (the player bar, the menu tabs, the playlist tools) show a short name under the icon.
- * Settings > Appearance > Labels under icons. Phones, tablets and TV start with this on; a computer starts with it off.
- * On Android, Simple mode also hides the names until that switch is turned off.
+ * Settings > Appearance > Labels under icons. Off by default on every device; Advanced mode turns it on with the
+ * other extras.
  */
-val LocalIconLabels = staticCompositionLocalOf { true }
+val LocalIconLabels = staticCompositionLocalOf { false }
 
 /** The Labels under icons setting, for a theme to provide as [LocalIconLabels]. */
 @Composable
@@ -21,20 +20,17 @@ fun appIconLabels(container: AppContainer): Boolean {
     return settings.iconLabels
 }
 
-/** Android labels: off while Simple mode is on; otherwise the Labels under icons setting. */
+/** Android labels follow Labels under icons. */
 @Composable
-fun simpleIconLabels(container: AppContainer): Boolean {
-    val settings by container.settings.collectAsStateWithLifecycle()
-    return simpleShowsIconLabels(settings)
-}
+fun simpleIconLabels(container: AppContainer): Boolean = appIconLabels(container)
 
-/** TV labels: off while Simple mode is on; otherwise the Labels under icons setting. */
+/** TV labels follow Labels under icons. */
 @Composable
-fun tvIconLabels(container: AppContainer): Boolean = simpleIconLabels(container)
+fun tvIconLabels(container: AppContainer): Boolean = appIconLabels(container)
 
 /** What Settings says about the labels switch. */
 const val ICON_LABELS_TITLE = "Labels under icons"
-const val ICON_LABELS_NOTE = "A short name under the player's buttons, including Ready and Voice, the menu tabs and the playlist tools. Off shows only the icons. A computer starts with this off."
+const val ICON_LABELS_NOTE = "A short name under the player's buttons, including Ready and Voice, the menu tabs and the playlist tools. Off shows only the icons. Starts off; Advanced mode turns it on with the other extras."
 
 /** The switch for the shared playlist's compact rows. */
 const val COMPACT_PLAYLIST_TITLE = "Compact playlist"
