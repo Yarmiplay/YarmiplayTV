@@ -141,24 +141,47 @@ class MobileUiTest {
     }
 
     @Test
-    fun simpleModeAndPrevNextTogglesArePersisted() {
-        runBlocking {
-            container.settingsStore.savePlayback(
-                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = true),
-            )
-        }
+    fun advancedModeAndPrevNextTogglesArePersisted() {
+        runBlocking { container.settingsStore.saveAdvancedMode(false) }
         compose.waitUntil(5_000) {
-            container.settings.value.playback.simpleMode && container.settings.value.playback.showPrevNextButtons
+            !container.settings.value.playback.showSeekButtons && container.settings.value.playback.showPrevNextButtons
         }
-        openSettings("playback")
-        compose.onNodeWithTag("toggle_simple_mode").performScrollTo().performClick()
-        compose.waitUntil(5_000) { !container.settings.value.playback.simpleMode }
+        openSettings("appearance")
+        compose.onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            container.settings.value.playback.showSeekButtons &&
+                container.settings.value.playback.showScreenshotButton &&
+                container.settings.value.playback.showPipButton &&
+                container.settings.value.iconLabels
+        }
         compose.onNodeWithTag("toggle_prev_next").performScrollTo().performClick()
         compose.waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
-        compose.onNodeWithTag("toggle_simple_mode").performClick()
-        compose.waitUntil(5_000) { container.settings.value.playback.simpleMode }
+        compose.onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !container.settings.value.playback.showScreenshotButton }
+        compose.onNodeWithTag("toggle_seek_buttons").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
+        compose.waitUntil(5_000) { container.settings.value.playback.showScreenshotButton }
+        compose.onNodeWithTag("toggle_advanced_mode").performClick()
+        compose.waitUntil(5_000) {
+            !container.settings.value.playback.showSeekButtons && !container.settings.value.iconLabels
+        }
         compose.onNodeWithTag("toggle_prev_next").performClick()
         compose.waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
+    }
+
+    @Test
+    fun appearanceThemesSubmenuShowsTheCurrentTheme() {
+        openSettings("appearance")
+        compose.onNodeWithTag("settings_themes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("theme_dark").assertDoesNotExist()
+        compose.onNodeWithTag("settings_themes").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("theme_dark"), 5_000)
+        compose.onNodeWithTag("theme_light").performClick()
+        compose.waitUntil(5_000) { container.settings.value.theme == "light" }
+        compose.onNodeWithTag("settings_themes_back").performClick()
+        compose.onNodeWithTag("settings_themes").assertIsDisplayed()
+        compose.onNodeWithTag("theme_light").assertDoesNotExist()
+        runBlocking { container.settingsStore.saveTheme("dark") }
     }
 
     @Test

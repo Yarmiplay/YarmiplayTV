@@ -2,7 +2,10 @@ package com.yarmiplaytv.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -142,6 +145,7 @@ class PlayerControlsUiTest {
             app.settingsStore.savePlayback(
                 playback.copy(
                     showSeekButtons = true,
+                    showPrevNextButtons = true,
                     showScreenshotButton = true,
                     showHideControlsButton = true,
                     showPipButton = true,
@@ -172,6 +176,13 @@ class PlayerControlsUiTest {
         )
     }
 
+    /** Player tests follow Labels under icons, the same way the desktop window does. */
+    @Composable
+    private fun PlayerTestTheme(content: @Composable () -> Unit) {
+        val settings by app.settings.collectAsState()
+        MobileTheme(iconLabels = settings.iconLabels, content = content)
+    }
+
     private fun ComposeUiTest.showPlayer() {
         // A window provides a lifecycle; this bare composition needs its own.
         val lifecycle = object : LifecycleOwner {
@@ -181,7 +192,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(960.dp, 540.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(960.dp, 540.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -387,7 +398,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme {
+                PlayerTestTheme {
                     Box(Modifier.size(400.dp, 225.dp)) {
                         PipContent(app, onBack = { back++ }, onClose = { closed++ }, onMove = { _, _ -> }, onResize = { _, _ -> })
                     }
@@ -483,7 +494,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -516,7 +527,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -557,7 +568,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(412.dp, 892.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -612,7 +623,7 @@ class PlayerControlsUiTest {
             densityDpi = LocalDensity.current.density
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
                 // Narrow phone portrait — the regression that crushed Mic and clipped Menus.
-                MobileTheme { Box(Modifier.size(360.dp, 800.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(360.dp, 800.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -667,7 +678,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(800.dp, 1280.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(800.dp, 1280.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -690,7 +701,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(800.dp, 360.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(800.dp, 360.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -752,7 +763,7 @@ class PlayerControlsUiTest {
             density = LocalDensity.current.density
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
                 // The width that crushed "13%" once mute, save, screenshot and menu shared the row.
-                MobileTheme { Box(Modifier.size(360.dp, 800.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(360.dp, 800.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
@@ -836,7 +847,7 @@ class PlayerControlsUiTest {
         )
         mainClock.autoAdvance = false
         setContent {
-            MobileTheme {
+            PlayerTestTheme {
                 Box(Modifier.size(400.dp, 225.dp).testTag("player_gestures").videoGestures(input))
             }
         }
@@ -870,8 +881,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `phone Simple mode hides seek, screenshot and pip but keeps previous and next`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = true, showPrevNextButtons = true)
+    fun `phone Advanced mode off hides seek, screenshot and pip but keeps previous and next`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = false, showPrevNextButtons = true)
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("skip_next").assertExists()
         onNodeWithTag("skip_previous").assertExists()
@@ -882,8 +893,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `phone Simple mode off restores seek, screenshot and picture-in-picture`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = false, showPrevNextButtons = true)
+    fun `phone Advanced mode on restores seek, screenshot and picture-in-picture`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = true, showPrevNextButtons = true)
         onNodeWithTag("skip_next").assertExists()
         onNodeWithTag("screenshot").assertExists()
         onNodeWithTag("pip").assertExists()
@@ -892,8 +903,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `tablet Simple mode hides seek and screenshot while previous and next stay on`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = true, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
+    fun `tablet Advanced mode off hides seek and screenshot while previous and next stay on`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = false, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("skip_next").assertExists()
         onNodeWithTag("screenshot").assertDoesNotExist()
@@ -902,8 +913,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `phone previous and next can hide while Simple mode stays on`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = true, showPrevNextButtons = false)
+    fun `phone previous and next can hide while Advanced mode stays off`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = false, showPrevNextButtons = false)
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("skip_next").assertDoesNotExist()
         onNodeWithTag("skip_previous").assertDoesNotExist()
@@ -911,8 +922,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `phone landscape Simple mode hides seek and screenshot`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = true, showPrevNextButtons = true, width = 800, height = 360)
+    fun `phone landscape Advanced mode off hides seek and screenshot`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = false, showPrevNextButtons = true, width = 800, height = 360)
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("skip_next").assertExists()
         onNodeWithTag("screenshot").assertDoesNotExist()
@@ -921,8 +932,8 @@ class PlayerControlsUiTest {
     }
 
     @Test
-    fun `tablet Simple mode off restores seek and screenshot`() = runComposeUiTest {
-        showPhonePlayer(simpleMode = false, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
+    fun `tablet Advanced mode on restores seek and screenshot`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = true, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
         onNodeWithTag("skip_next").assertExists()
         onNodeWithTag("screenshot").assertExists()
         onNodeWithContentDescription("Back 10 seconds").assertExists()
@@ -930,7 +941,7 @@ class PlayerControlsUiTest {
     }
 
     private fun ComposeUiTest.showPhonePlayer(
-        simpleMode: Boolean,
+        advancedMode: Boolean,
         showPrevNextButtons: Boolean,
         kind: DeviceKind = DeviceKind.PHONE,
         width: Int = 360,
@@ -938,7 +949,7 @@ class PlayerControlsUiTest {
     ) {
         val store = app.settingsStore
         runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
-        val pictures = File(tmp.root, "pictures-${kind.name}-$simpleMode-$showPrevNextButtons").apply { mkdirs() }
+        val pictures = File(tmp.root, "pictures-${kind.name}-$advancedMode-$showPrevNextButtons").apply { mkdirs() }
         app = AppContainer(
             settingsStore = store,
             deviceName = "test",
@@ -950,8 +961,8 @@ class PlayerControlsUiTest {
             seekFrames = frames,
         ).also { it.deviceKind = kind }
         runBlocking {
-            val playback = app.settingsStore.current().playback
-            app.settingsStore.savePlayback(playback.copy(simpleMode = simpleMode, showPrevNextButtons = showPrevNextButtons))
+            app.settingsStore.saveAdvancedMode(advancedMode)
+            app.settingsStore.savePlayback(app.settingsStore.current().playback.copy(showPrevNextButtons = showPrevNextButtons))
         }
         player.state.value = PlaybackState(fileLoaded = true, duration = 600.0, paused = true)
         app.sync.setTestRoom(
@@ -972,7 +983,7 @@ class PlayerControlsUiTest {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
-                MobileTheme { Box(Modifier.size(width.dp, height.dp)) { MobilePlayerScreen(app, nav) } }
+                PlayerTestTheme { Box(Modifier.size(width.dp, height.dp)) { MobilePlayerScreen(app, nav) } }
             }
         }
         settle()
