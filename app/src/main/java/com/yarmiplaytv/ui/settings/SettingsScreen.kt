@@ -486,8 +486,8 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     TvSettingsCategory.PLAYBACK -> {
                 ToggleRow(
                     "Simple mode",
-                    pb.tvSimpleMode,
-                    { savePlayback(pb.copy(tvSimpleMode = !pb.tvSimpleMode)) },
+                    pb.simpleMode,
+                    { savePlayback(pb.copy(simpleMode = !pb.simpleMode)) },
                     Modifier.testTag("toggle_simple_mode"),
                     subtitle = "On by default. Hides rewind, forward, screenshot and picture-in-picture, and the names under icons. Off shows the full player controls again",
                 )

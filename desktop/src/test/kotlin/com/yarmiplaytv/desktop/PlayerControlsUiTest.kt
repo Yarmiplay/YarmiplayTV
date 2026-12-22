@@ -870,6 +870,115 @@ class PlayerControlsUiTest {
     }
 
     @Test
+    fun `phone Simple mode hides seek, screenshot and pip but keeps previous and next`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = true, showPrevNextButtons = true)
+        onNodeWithTag("play_pause").assertExists()
+        onNodeWithTag("skip_next").assertExists()
+        onNodeWithTag("skip_previous").assertExists()
+        onNodeWithTag("screenshot").assertDoesNotExist()
+        onNodeWithTag("pip").assertDoesNotExist()
+        onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        onNodeWithContentDescription("Forward 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `phone Simple mode off restores seek, screenshot and picture-in-picture`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = false, showPrevNextButtons = true)
+        onNodeWithTag("skip_next").assertExists()
+        onNodeWithTag("screenshot").assertExists()
+        onNodeWithTag("pip").assertExists()
+        onNodeWithContentDescription("Back 10 seconds").assertExists()
+        onNodeWithContentDescription("Forward 10 seconds").assertExists()
+    }
+
+    @Test
+    fun `tablet Simple mode hides seek and screenshot while previous and next stay on`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = true, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
+        onNodeWithTag("play_pause").assertExists()
+        onNodeWithTag("skip_next").assertExists()
+        onNodeWithTag("screenshot").assertDoesNotExist()
+        onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        onNodeWithContentDescription("Forward 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `phone previous and next can hide while Simple mode stays on`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = true, showPrevNextButtons = false)
+        onNodeWithTag("play_pause").assertExists()
+        onNodeWithTag("skip_next").assertDoesNotExist()
+        onNodeWithTag("skip_previous").assertDoesNotExist()
+        onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `phone landscape Simple mode hides seek and screenshot`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = true, showPrevNextButtons = true, width = 800, height = 360)
+        onNodeWithTag("play_pause").assertExists()
+        onNodeWithTag("skip_next").assertExists()
+        onNodeWithTag("screenshot").assertDoesNotExist()
+        onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        onNodeWithContentDescription("Forward 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `tablet Simple mode off restores seek and screenshot`() = runComposeUiTest {
+        showPhonePlayer(simpleMode = false, showPrevNextButtons = true, kind = DeviceKind.TABLET, width = 1280, height = 800)
+        onNodeWithTag("skip_next").assertExists()
+        onNodeWithTag("screenshot").assertExists()
+        onNodeWithContentDescription("Back 10 seconds").assertExists()
+        onNodeWithContentDescription("Forward 10 seconds").assertExists()
+    }
+
+    private fun ComposeUiTest.showPhonePlayer(
+        simpleMode: Boolean,
+        showPrevNextButtons: Boolean,
+        kind: DeviceKind = DeviceKind.PHONE,
+        width: Int = 360,
+        height: Int = 800,
+    ) {
+        val store = app.settingsStore
+        runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
+        val pictures = File(tmp.root, "pictures-${kind.name}-$simpleMode-$showPrevNextButtons").apply { mkdirs() }
+        app = AppContainer(
+            settingsStore = store,
+            deviceName = "test",
+            appVersion = "test",
+            createPlayer = { player },
+            createLocalLibrary = { s, scope, folders -> FileLocalLibrary(s, scope, folders, watchForChanges = false) },
+            cacheDir = tmp.root,
+            screenshotStore = FolderScreenshotStore(File(tmp.root, "scratch-${kind.name}").apply { mkdirs() }, { pictures }),
+            seekFrames = frames,
+        ).also { it.deviceKind = kind }
+        runBlocking {
+            val playback = app.settingsStore.current().playback
+            app.settingsStore.savePlayback(playback.copy(simpleMode = simpleMode, showPrevNextButtons = showPrevNextButtons))
+        }
+        player.state.value = PlaybackState(fileLoaded = true, duration = 600.0, paused = true)
+        app.sync.setTestRoom(
+            RoomState(
+                status = ConnectionStatus.CONNECTED,
+                room = "AnimeNight",
+                username = "Alice",
+                isReady = false,
+                users = listOf(RoomUser(name = "Alice", room = "AnimeNight", isReady = false)),
+                playlist = listOf("one.mkv", "two.mkv", "three.mkv"),
+                playlistIndex = 1,
+            ),
+        )
+        val lifecycle = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        }
+        val nav = Navigator(mutableStateListOf(Screen.Home, Screen.Player))
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MobileTheme { Box(Modifier.size(width.dp, height.dp)) { MobilePlayerScreen(app, nav) } }
+            }
+        }
+        settle()
+    }
+
+    @Test
     fun `desktop player hides seek, skip, screenshot, Hide, and picture-in-picture until they are turned on`() = runComposeUiTest {
         runBlocking {
             val playback = app.settingsStore.current().playback

@@ -249,14 +249,14 @@ data class PlaybackPrefs(
      */
     val showVoiceOnPlayer: Boolean = true,
     /**
-     * TV: the simpler player. On by default. Hides rewind, forward, screenshot and picture-in-picture, and the
-     * names under icons, matching a computer's default player. Off shows the full TV controls again.
-     * Previous and next have their own switch.
+     * Android TV, phone and tablet: the simpler player. On by default. Hides rewind, forward, screenshot and
+     * picture-in-picture, and the names under icons, matching a computer's default player. Off shows the full
+     * controls again. Previous and next have their own switch. A computer keeps its own player switches.
      */
-    val tvSimpleMode: Boolean = DevicePlatform.isTv,
+    val simpleMode: Boolean = true,
     /**
-     * TV: Previous and Next on the player. On by default, including while Simple mode is on. Media skip keys
-     * still change playlist entries when the buttons are hidden.
+     * Android TV, phone and tablet: Previous and Next on the player. On by default, including while Simple mode
+     * is on. Skip keys still change playlist entries when the buttons are hidden.
      */
     val showPrevNextButtons: Boolean = true,
     /**
@@ -653,7 +653,7 @@ class SettingsStore(
         val showPipButton = booleanPreferencesKey("pb_show_pip_button")
         val showReadyOnPlayer = booleanPreferencesKey("pb_show_ready_on_player")
         val showVoiceOnPlayer = booleanPreferencesKey("pb_show_voice_on_player")
-        val tvSimpleMode = booleanPreferencesKey("pb_tv_simple_mode")
+        val simpleMode = booleanPreferencesKey("pb_simple_mode")
         val showPrevNextButtons = booleanPreferencesKey("pb_show_prev_next")
         val showRoomStatus = booleanPreferencesKey("pb_show_room_status")
         val labelBackground = booleanPreferencesKey("pb_label_background")
@@ -740,7 +740,7 @@ class SettingsStore(
                 showPipButton = !isDesktop,
                 showReadyOnPlayer = !isDesktop,
                 showVoiceOnPlayer = !isDesktop,
-                tvSimpleMode = isTv,
+                simpleMode = !isDesktop,
                 showPrevNextButtons = true,
             ),
             showPlayerTab = isDesktop,
@@ -807,7 +807,7 @@ class SettingsStore(
                 showPipButton = p[Keys.showPipButton] ?: defaults.playback.showPipButton,
                 showReadyOnPlayer = p[Keys.showReadyOnPlayer] ?: defaults.playback.showReadyOnPlayer,
                 showVoiceOnPlayer = p[Keys.showVoiceOnPlayer] ?: defaults.playback.showVoiceOnPlayer,
-                tvSimpleMode = p[Keys.tvSimpleMode] ?: defaults.playback.tvSimpleMode,
+                simpleMode = p[Keys.simpleMode] ?: defaults.playback.simpleMode,
                 showPrevNextButtons = p[Keys.showPrevNextButtons] ?: defaults.playback.showPrevNextButtons,
                 showRoomStatus = p[Keys.showRoomStatus] ?: false,
                 labelBackground = p[Keys.labelBackground] ?: false,
@@ -1388,7 +1388,7 @@ class SettingsStore(
             it[Keys.showPipButton] = prefs.showPipButton
             it[Keys.showReadyOnPlayer] = prefs.showReadyOnPlayer
             it[Keys.showVoiceOnPlayer] = prefs.showVoiceOnPlayer
-            it[Keys.tvSimpleMode] = prefs.tvSimpleMode
+            it[Keys.simpleMode] = prefs.simpleMode
             it[Keys.showPrevNextButtons] = prefs.showPrevNextButtons
             it[Keys.showRoomStatus] = prefs.showRoomStatus
             it[Keys.labelBackground] = prefs.labelBackground

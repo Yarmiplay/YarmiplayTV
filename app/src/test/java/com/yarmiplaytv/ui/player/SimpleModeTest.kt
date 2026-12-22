@@ -5,11 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** TV Simple mode and the Previous/Next switch, without a device. */
-class TvSimpleModeTest {
+/** Simple mode and the Previous/Next switch on Android TV, phone and tablet, without a device. */
+class SimpleModeTest {
     @Test
-    fun defaultsMatchTheTvPlayer() {
-        val chrome = tvPlayerChrome(PlaybackPrefs(tvSimpleMode = true, showPrevNextButtons = true))
+    fun defaultsMatchTheSimplifiedPlayer() {
+        val chrome = simplePlayerChrome(PlaybackPrefs(simpleMode = true, showPrevNextButtons = true))
         assertFalse(chrome.showSeekButtons)
         assertFalse(chrome.showScreenshotButton)
         assertFalse(chrome.showPipButton)
@@ -19,8 +19,8 @@ class TvSimpleModeTest {
 
     @Test
     fun turningSimpleModeOffRestoresSeekAndScreenshot() {
-        val chrome = tvPlayerChrome(
-            PlaybackPrefs(tvSimpleMode = false, showPrevNextButtons = true),
+        val chrome = simplePlayerChrome(
+            PlaybackPrefs(simpleMode = false, showPrevNextButtons = true),
             iconLabels = true,
         )
         assertTrue(chrome.showSeekButtons)
@@ -31,7 +31,7 @@ class TvSimpleModeTest {
 
     @Test
     fun previousAndNextCanBeHiddenWhileSimpleModeStaysOn() {
-        val chrome = tvPlayerChrome(PlaybackPrefs(tvSimpleMode = true, showPrevNextButtons = false))
+        val chrome = simplePlayerChrome(PlaybackPrefs(simpleMode = true, showPrevNextButtons = false))
         assertFalse(chrome.showPrevNextButtons)
         assertFalse(chrome.showSeekButtons)
     }

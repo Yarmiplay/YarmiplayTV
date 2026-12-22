@@ -241,10 +241,10 @@ class DesktopSettingsTest {
         assertTrue("Phone/tablet labels start on", phoneSettings.iconLabels)
         assertTrue("Phone/tablet keep seek buttons", phoneSettings.playback.showSeekButtons)
         assertTrue("Phone/tablet keep the screenshot button", phoneSettings.playback.showScreenshotButton)
-        assertTrue("TV Simple mode starts on", tvSettings.playback.tvSimpleMode)
+        assertTrue("TV Simple mode starts on", tvSettings.playback.simpleMode)
         assertTrue("TV previous and next start on", tvSettings.playback.showPrevNextButtons)
-        assertFalse("Phone/tablet Simple mode stays off", phoneSettings.playback.tvSimpleMode)
-        assertTrue("Phone/tablet previous and next stay on", phoneSettings.playback.showPrevNextButtons)
+        assertTrue("Phone/tablet Simple mode starts on", phoneSettings.playback.simpleMode)
+        assertTrue("Phone/tablet previous and next start on", phoneSettings.playback.showPrevNextButtons)
 
         // Overrides persist
         tvStore.savePlayback(tvSettings.playback.copy(pictureInPicture = true, stayConnectedMinimized = true))
@@ -253,23 +253,25 @@ class DesktopSettingsTest {
     }
 
     @Test
-    fun `TV Simple mode and previous next persist independently`() = runBlocking {
-        val folder = tmp.newFolder("tv_simple_mode")
-        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val file = folder.resolve("settings.preferences_pb")
-        val store = SettingsStore(desktopPreferencesDataStore(file, first), isTv = true)
-        val defaults = store.current()
-        assertTrue(defaults.playback.tvSimpleMode)
-        assertTrue(defaults.playback.showPrevNextButtons)
+    fun `Simple mode and previous next persist independently on TV and phone`() = runBlocking {
+        for (isTv in listOf(true, false)) {
+            val folder = tmp.newFolder(if (isTv) "tv_simple_mode" else "phone_simple_mode")
+            val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val file = folder.resolve("settings.preferences_pb")
+            val store = SettingsStore(desktopPreferencesDataStore(file, first), isTv = isTv)
+            val defaults = store.current()
+            assertTrue(defaults.playback.simpleMode)
+            assertTrue(defaults.playback.showPrevNextButtons)
 
-        store.savePlayback(defaults.playback.copy(tvSimpleMode = false, showPrevNextButtons = false))
-        first.coroutineContext.job.cancelAndJoin()
+            store.savePlayback(defaults.playback.copy(simpleMode = false, showPrevNextButtons = false))
+            first.coroutineContext.job.cancelAndJoin()
 
-        val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val saved = SettingsStore(desktopPreferencesDataStore(file, second), isTv = true).current()
-        assertFalse(saved.playback.tvSimpleMode)
-        assertFalse(saved.playback.showPrevNextButtons)
-        second.cancel()
+            val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val saved = SettingsStore(desktopPreferencesDataStore(file, second), isTv = isTv).current()
+            assertFalse(saved.playback.simpleMode)
+            assertFalse(saved.playback.showPrevNextButtons)
+            second.cancel()
+        }
     }
 
     @Test
@@ -307,6 +309,7 @@ class DesktopSettingsTest {
         val store = desktopSettingsStore(folder, first)
         val defaults = store.current()
         assertFalse("desktop labels start off", defaults.iconLabels)
+        assertFalse("desktop keeps its own player switches", defaults.playback.simpleMode)
         assertFalse(defaults.playback.showSeekButtons)
         assertFalse(defaults.playback.showScreenshotButton)
         assertFalse(defaults.playback.showHideControlsButton)

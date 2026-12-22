@@ -1,7 +1,6 @@
 package com.yarmiplaytv
 
-import com.yarmiplaytv.ui.theme.appIconLabels
-import com.yarmiplaytv.ui.theme.tvIconLabels
+import com.yarmiplaytv.ui.theme.simpleIconLabels
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -204,7 +203,7 @@ class MainActivity : ComponentActivity() {
         if (deviceKind == DeviceKind.TV) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             setContent {
-                YarmiplayTvTheme(appPalette(container), tvIconLabels(container)) {
+                YarmiplayTvTheme(appPalette(container), simpleIconLabels(container)) {
                     Box(Modifier.fillMaxSize()) {
                         TvRoot(container, screens)
                         if (launchSplashActive) LaunchSplash(splashForm(deviceKind)) { launchSplashActive = false }
@@ -224,7 +223,7 @@ class MainActivity : ComponentActivity() {
                     // What shows before the first frame and around it, e.g. while the keyboard animates.
                     window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background.toArgb()))
                 }
-                MobileTheme(palette, appIconLabels(container)) {
+                MobileTheme(palette, simpleIconLabels(container)) {
                     Box(Modifier.fillMaxSize()) {
                         MobileRoot(container, deviceKind, screens)
                         if (launchSplashActive) LaunchSplash(splashForm(deviceKind)) { launchSplashActive = false }

@@ -88,7 +88,7 @@
   <releases>
     <release version="3.7.18" date="2026-12-22">
       <description>
-        <p>On Android TV, Simple mode starts on and hides rewind, forward, screenshot, picture-in-picture and the names under icons. Previous and Next have their own switch and start on. Turning Simple mode off shows the full player controls again.</p>
+        <p>On Android TV, phones and tablets, Simple mode starts on and uses the simpler player: rewind, forward, screenshot, picture-in-picture and the names under icons stay hidden. Previous and Next have their own switch and start on. Turning Simple mode off shows the full player controls again.</p>
       </description>
     </release>
     <release version="3.7.17" date="2026-12-21">

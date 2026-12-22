@@ -121,14 +121,14 @@ class TvNavigationTest {
         tv.awaitFocus("Media")
         tv.click("Playback")
         tv.await("Simple mode")
-        assertEquals(true, container.settings.value.playback.tvSimpleMode)
+        assertEquals(true, container.settings.value.playback.simpleMode)
         assertEquals(true, container.settings.value.playback.showPrevNextButtons)
         tv.click("Simple mode")
-        waitUntil(5_000) { !container.settings.value.playback.tvSimpleMode }
+        waitUntil(5_000) { !container.settings.value.playback.simpleMode }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
         tv.click("Simple mode")
-        waitUntil(5_000) { container.settings.value.playback.tvSimpleMode }
+        waitUntil(5_000) { container.settings.value.playback.simpleMode }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
         tv.back()
@@ -158,9 +158,9 @@ class TvNavigationTest {
 
         // Simple mode off, previous and next still on: rewind and screenshot return.
         runBlocking {
-            container.settingsStore.savePlayback(container.settings.value.playback.copy(tvSimpleMode = false))
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(simpleMode = false))
         }
-        waitUntil(5_000) { !container.settings.value.playback.tvSimpleMode }
+        waitUntil(5_000) { !container.settings.value.playback.simpleMode }
         openControls()
         for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot")) {
             tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -183,10 +183,10 @@ class TvNavigationTest {
         // Both Simple mode on and previous/next off: play/pause goes straight to Ready.
         runBlocking {
             container.settingsStore.savePlayback(
-                container.settings.value.playback.copy(tvSimpleMode = true, showPrevNextButtons = false),
+                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = false),
             )
         }
-        waitUntil(5_000) { container.settings.value.playback.tvSimpleMode && !container.settings.value.playback.showPrevNextButtons }
+        waitUntil(5_000) { container.settings.value.playback.simpleMode && !container.settings.value.playback.showPrevNextButtons }
         openControls()
         tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
         tv.awaitFocus("Ready")

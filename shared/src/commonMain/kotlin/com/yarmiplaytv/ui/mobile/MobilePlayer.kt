@@ -440,7 +440,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                 }
 
                                 if (state.fileLoaded) {
-                                    val skips = showSeekButtons(container, settings) && inRoom && room.playlist.isNotEmpty()
+                                    val skips = showPrevNextButtons(container, settings) && inRoom && room.playlist.isNotEmpty()
                                     val seekButtons = showSeekButtons(container, settings)
                                     Row(
                                         Modifier.align(Alignment.Center),
@@ -703,7 +703,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         val seekButtons = showSeekButtons(container, settings)
-                                        val skips = seekButtons && inRoom && room.playlist.isNotEmpty()
+                                        val skips = showPrevNextButtons(container, settings) && inRoom && room.playlist.isNotEmpty()
                                         if (skips) {
                                             IconButton(
                                                 onClick = { input.skip(false) },
@@ -1166,20 +1166,24 @@ private fun PlayerVoiceMembershipButton(
     }
 }
 
-/** Desktop player buttons that start hidden until Settings turns them on. Phones, tablets and TV always show them. */
+/** Desktop player buttons that start hidden until Settings turns them on. Android uses Simple mode. */
 private fun desktopPlayer(container: AppContainer) = container.deviceKind == DeviceKind.DESKTOP
 
 private fun showSeekButtons(container: AppContainer, settings: AppSettings) =
-    !desktopPlayer(container) || settings.playback.showSeekButtons
+    if (desktopPlayer(container)) settings.playback.showSeekButtons else !settings.playback.simpleMode
+
+/** Previous and next: on a computer they follow the seek-and-skip switch; on Android they have their own. */
+private fun showPrevNextButtons(container: AppContainer, settings: AppSettings) =
+    if (desktopPlayer(container)) settings.playback.showSeekButtons else settings.playback.showPrevNextButtons
 
 private fun showScreenshotButton(container: AppContainer, settings: AppSettings) =
-    !desktopPlayer(container) || settings.playback.showScreenshotButton
+    if (desktopPlayer(container)) settings.playback.showScreenshotButton else !settings.playback.simpleMode
 
 private fun showHideControlsButton(container: AppContainer, settings: AppSettings) =
     hideControlsButton && (!desktopPlayer(container) || settings.playback.showHideControlsButton)
 
 private fun showPipButton(container: AppContainer, settings: AppSettings) =
-    !desktopPlayer(container) || settings.playback.showPipButton
+    if (desktopPlayer(container)) settings.playback.showPipButton else !settings.playback.simpleMode
 
 /** Syncplay-style windows keep Ready on the room window unless Settings also puts it on the player. */
 private fun showReadyOnPlayer(container: AppContainer, settings: AppSettings) =

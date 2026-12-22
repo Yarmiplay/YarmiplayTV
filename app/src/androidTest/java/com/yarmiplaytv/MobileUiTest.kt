@@ -141,6 +141,27 @@ class MobileUiTest {
     }
 
     @Test
+    fun simpleModeAndPrevNextTogglesArePersisted() {
+        runBlocking {
+            container.settingsStore.savePlayback(
+                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = true),
+            )
+        }
+        compose.waitUntil(5_000) {
+            container.settings.value.playback.simpleMode && container.settings.value.playback.showPrevNextButtons
+        }
+        openSettings("playback")
+        compose.onNodeWithTag("toggle_simple_mode").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !container.settings.value.playback.simpleMode }
+        compose.onNodeWithTag("toggle_prev_next").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
+        compose.onNodeWithTag("toggle_simple_mode").performClick()
+        compose.waitUntil(5_000) { container.settings.value.playback.simpleMode }
+        compose.onNodeWithTag("toggle_prev_next").performClick()
+        compose.waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
+    }
+
+    @Test
     fun reportingToggleIsPersisted() {
         openSettings("media")
         val before = container.settings.value.reportPlayback

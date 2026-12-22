@@ -141,7 +141,7 @@ import com.yarmiplaytv.ui.mobile.chapterBoundaries
 import com.yarmiplaytv.ui.mobile.chapterTitleAt
 import com.yarmiplaytv.ui.mobile.collectStateWithoutClock
 import com.yarmiplaytv.ui.mobile.LocalTvPlaybackControls
-import com.yarmiplaytv.ui.player.tvPlayerChrome
+import com.yarmiplaytv.ui.player.simplePlayerChrome
 import com.yarmiplaytv.ui.mobile.pictureInPictureLabel
 import com.yarmiplaytv.ui.mobile.rememberPictureInPicture
 import com.yarmiplaytv.ui.mobile.rememberRelaySave
@@ -924,7 +924,7 @@ private fun ControlsBar(
     val labelBackground by remember(container) { container.settings.map { it.playback.labelBackground }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(container.settings.value.playback.labelBackground)
     val settings by container.settings.collectAsStateWithLifecycle()
-    val chrome = tvPlayerChrome(settings)
+    val chrome = simplePlayerChrome(settings)
     val inRoom = room.status == ConnectionStatus.CONNECTED
     // Re-read the extrapolated position a few times a second while visible.
     var position by remember { mutableStateOf(container.player.currentPosition()) }

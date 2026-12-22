@@ -953,6 +953,20 @@ private fun PlaybackSettings(container: AppContainer) {
     fun savePlayback(change: (PlaybackPrefs) -> PlaybackPrefs) =
         container.scope.launch { container.settingsStore.savePlayback(change(container.settings.value.playback)) }
     val pb = settings.playback
+    if (container.deviceKind != DeviceKind.DESKTOP) {
+        SettingsToggle(
+            "Simple mode",
+            "On by default. Hides rewind, forward, screenshot and picture-in-picture, and the names under icons. Off shows the full player controls again",
+            pb.simpleMode,
+            Modifier.testTag("toggle_simple_mode"),
+        ) { on -> savePlayback { it.copy(simpleMode = on) } }
+        SettingsToggle(
+            "Previous and next buttons",
+            "On by default, including while Simple mode is on. Skip still changes playlist entries when the buttons are hidden",
+            pb.showPrevNextButtons,
+            Modifier.testTag("toggle_prev_next"),
+        ) { on -> savePlayback { it.copy(showPrevNextButtons = on) } }
+    }
     SettingsToggle(
         "Hardware decoding",
         if (container.deviceKind == DeviceKind.DESKTOP) {
