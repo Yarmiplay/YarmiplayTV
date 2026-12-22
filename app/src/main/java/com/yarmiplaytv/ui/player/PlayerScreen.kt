@@ -141,6 +141,7 @@ import com.yarmiplaytv.ui.mobile.chapterBoundaries
 import com.yarmiplaytv.ui.mobile.chapterTitleAt
 import com.yarmiplaytv.ui.mobile.collectStateWithoutClock
 import com.yarmiplaytv.ui.mobile.LocalTvPlaybackControls
+import com.yarmiplaytv.ui.player.simplePlayerChrome
 import com.yarmiplaytv.ui.mobile.pictureInPictureLabel
 import com.yarmiplaytv.ui.mobile.rememberPictureInPicture
 import com.yarmiplaytv.ui.mobile.rememberRelaySave
@@ -922,6 +923,8 @@ private fun ControlsBar(
         .collectAsStateWithLifecycle(container.settings.value.playback.showPlaybackStats)
     val labelBackground by remember(container) { container.settings.map { it.playback.labelBackground }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(container.settings.value.playback.labelBackground)
+    val settings by container.settings.collectAsStateWithLifecycle()
+    val chrome = simplePlayerChrome(settings)
     val inRoom = room.status == ConnectionStatus.CONNECTED
     // Re-read the extrapolated position a few times a second while visible.
     var position by remember { mutableStateOf(container.player.currentPosition()) }
@@ -968,10 +971,12 @@ private fun ControlsBar(
         }
         ButtonRow(Modifier.padding(top = 12.dp), start = {
             LabeledIconAction(if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, "Play/pause", onTogglePause, Modifier.focusRequester(controlsFocus), tint = OnVideo.Text, label = if (state.paused) "Play" else "Pause", onVideo = true)
-            LabeledIconAction(Icons.Filled.Replay10, "Back", { onSeek(-10.0) }, tint = OnVideo.Text, onVideo = true)
-            LabeledIconAction(Icons.Filled.Forward10, "Forward", { onSeek(10.0) }, tint = OnVideo.Text, onVideo = true)
-            // The room playlist's previous and next entry, when there is one to go to.
-            if (inRoom && room.playlist.isNotEmpty()) {
+            if (chrome.showSeekButtons) {
+                LabeledIconAction(Icons.Filled.Replay10, "Back", { onSeek(-10.0) }, tint = OnVideo.Text, onVideo = true)
+                LabeledIconAction(Icons.Filled.Forward10, "Forward", { onSeek(10.0) }, tint = OnVideo.Text, onVideo = true)
+            }
+            // The room playlist's previous and next entry, when there is one to go to. Their own switch, on by default.
+            if (chrome.showPrevNextButtons && inRoom && room.playlist.isNotEmpty()) {
                 val previous = container.playlist.skipTarget(room, forward = false)
                 val next = container.playlist.skipTarget(room, forward = true)
                 LabeledIconAction(Icons.Filled.SkipPrevious, "Previous in the playlist", { container.playlist.skip(false) }, Modifier.testTag("skip_previous"), enabled = previous != null, tint = OnVideo.Text, label = "Previous", onVideo = true)
@@ -1015,10 +1020,10 @@ private fun ControlsBar(
                     onVideo = true,
                 )
             }
-            container.screenshots?.takeIf { state.fileLoaded }?.let { screenshots ->
+            container.screenshots?.takeIf { state.fileLoaded && chrome.showScreenshotButton }?.let { screenshots ->
                 LabeledIconAction(Icons.Filled.PhotoCamera, "Screenshot", screenshots::take, Modifier.testTag("screenshot"), tint = OnVideo.Text, onVideo = true)
             }
-            if (pip.supported && state.fileLoaded) {
+            if (chrome.showPipButton && pip.supported && state.fileLoaded) {
                 LabeledIconAction(Icons.Filled.PictureInPictureAlt, pictureInPictureLabel, pip.toggle, Modifier.testTag("pip"), tint = OnVideo.Text, label = "Mini player", onVideo = true)
             }
             // With Labels under icons off these are icon only; IconAction's accent focus ring shows the D-pad's place.

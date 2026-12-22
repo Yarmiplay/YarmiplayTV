@@ -34,7 +34,7 @@ import com.yarmiplaytv.ui.mobile.appPalette
 import com.yarmiplaytv.ui.nav.Navigator
 import com.yarmiplaytv.ui.nav.Screen
 import com.yarmiplaytv.ui.theme.YarmiplayTvTheme
-import com.yarmiplaytv.ui.theme.appIconLabels
+import com.yarmiplaytv.ui.theme.simpleIconLabels
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -129,7 +129,7 @@ class TvServerLibraryFocusTest {
     private fun show(screen: Screen.ServerLibraries, api: ServerLibraryApi) {
         val nav = Navigator(mutableStateListOf(screen))
         compose.setContent {
-            YarmiplayTvTheme(appPalette(TestSupport.container), appIconLabels(TestSupport.container)) {
+            YarmiplayTvTheme(appPalette(TestSupport.container), simpleIconLabels(TestSupport.container)) {
                 Box(Modifier.fillMaxSize()) {
                     TvServerLibrariesScreen(TestSupport.container, nav, screen, api)
                 }

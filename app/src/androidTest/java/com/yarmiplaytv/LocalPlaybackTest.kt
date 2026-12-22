@@ -22,6 +22,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yarmiplaytv.data.PlaybackPrefs
 import com.yarmiplaytv.local.AndroidFrameGrabber
 import com.yarmiplaytv.local.LocalFile
 import com.yarmiplaytv.support.Screenshots
@@ -56,12 +57,14 @@ class LocalPlaybackTest {
 
     private val container get() = TestSupport.container
     private lateinit var restoreRoom: () -> Unit
+    private lateinit var savedPlayback: PlaybackPrefs
     private var clip: Uri? = null
     private val clipName = "YarmiplayTV Instrumented Clip - ${System.currentTimeMillis() % 100000}.mp4"
 
     @Before
     fun setUp() {
         restoreRoom = TestSupport.isolateFromRoom()
+        savedPlayback = container.settings.value.playback
         compose.runOnUiThread {
             if (TestSupport.app.screens.lastOrNull() != Screen.Home) {
                 TestSupport.app.screens.apply {
@@ -84,7 +87,16 @@ class LocalPlaybackTest {
             }
         }
         clip?.let(TestSupport::delete)
+        runBlocking { container.settingsStore.savePlayback(savedPlayback) }
         restoreRoom()
+    }
+
+    /** Screenshot and picture-in-picture sit behind Simple mode, which starts on. */
+    private fun showFullPlayerControls() {
+        runBlocking {
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(simpleMode = false))
+        }
+        waitFor(5_000) { !container.settings.value.playback.simpleMode }
     }
 
     private fun playClipAndWaitLoaded() {
@@ -264,7 +276,23 @@ class LocalPlaybackTest {
     }
 
     @Test
+    fun simpleModeHidesScreenshotAndPictureInPicture() {
+        runBlocking {
+            container.settingsStore.savePlayback(
+                container.settings.value.playback.copy(simpleMode = true, showPrevNextButtons = true),
+            )
+        }
+        waitFor(5_000) { container.settings.value.playback.simpleMode }
+        playClipAndWaitLoaded()
+        compose.runOnUiThread { container.player.setPaused(true) }
+        compose.waitUntilExactlyOneExists(hasTestTag("play_pause"), 5_000)
+        compose.onNodeWithTag("screenshot").assertDoesNotExist()
+        compose.onNodeWithTag("pip").assertDoesNotExist()
+    }
+
+    @Test
     fun screenshotButtonSavesTheFrameToPictures() {
+        showFullPlayerControls()
         playClipAndWaitLoaded()
         compose.runOnUiThread {
             container.player.seek(0.5)
@@ -361,6 +389,7 @@ class LocalPlaybackTest {
     @Test
     fun pipButtonShrinksThePlayerToAWindowThatKeepsTheVideo() {
         assumeTrue("no picture-in-picture on this device", pipSupported)
+        showFullPlayerControls()
         playClipAndWaitLoaded()
         compose.runOnUiThread { container.player.setPaused(true) }
         val activity = compose.activity

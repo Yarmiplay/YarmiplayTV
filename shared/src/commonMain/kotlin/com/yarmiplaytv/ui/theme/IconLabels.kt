@@ -5,10 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.ui.player.simpleShowsIconLabels
 
 /**
  * Whether icon-only buttons (the player bar, the menu tabs, the playlist tools) show a short name under the icon.
  * Settings > Appearance > Labels under icons. Phones, tablets and TV start with this on; a computer starts with it off.
+ * On Android, Simple mode also hides the names until that switch is turned off.
  */
 val LocalIconLabels = staticCompositionLocalOf { true }
 
@@ -18,6 +20,17 @@ fun appIconLabels(container: AppContainer): Boolean {
     val settings by container.settings.collectAsStateWithLifecycle()
     return settings.iconLabels
 }
+
+/** Android labels: off while Simple mode is on; otherwise the Labels under icons setting. */
+@Composable
+fun simpleIconLabels(container: AppContainer): Boolean {
+    val settings by container.settings.collectAsStateWithLifecycle()
+    return simpleShowsIconLabels(settings)
+}
+
+/** TV labels: off while Simple mode is on; otherwise the Labels under icons setting. */
+@Composable
+fun tvIconLabels(container: AppContainer): Boolean = simpleIconLabels(container)
 
 /** What Settings says about the labels switch. */
 const val ICON_LABELS_TITLE = "Labels under icons"
