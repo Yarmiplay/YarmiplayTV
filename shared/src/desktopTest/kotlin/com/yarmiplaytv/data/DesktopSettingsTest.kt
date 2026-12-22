@@ -241,11 +241,35 @@ class DesktopSettingsTest {
         assertTrue("Phone/tablet labels start on", phoneSettings.iconLabels)
         assertTrue("Phone/tablet keep seek buttons", phoneSettings.playback.showSeekButtons)
         assertTrue("Phone/tablet keep the screenshot button", phoneSettings.playback.showScreenshotButton)
+        assertTrue("TV Simple mode starts on", tvSettings.playback.tvSimpleMode)
+        assertTrue("TV previous and next start on", tvSettings.playback.showPrevNextButtons)
+        assertFalse("Phone/tablet Simple mode stays off", phoneSettings.playback.tvSimpleMode)
+        assertTrue("Phone/tablet previous and next stay on", phoneSettings.playback.showPrevNextButtons)
 
         // Overrides persist
         tvStore.savePlayback(tvSettings.playback.copy(pictureInPicture = true, stayConnectedMinimized = true))
         assertTrue("TV PiP override persisted", tvStore.current().playback.pictureInPicture)
         assertTrue("TV stay connected override persisted", tvStore.current().playback.stayConnectedMinimized)
+    }
+
+    @Test
+    fun `TV Simple mode and previous next persist independently`() = runBlocking {
+        val folder = tmp.newFolder("tv_simple_mode")
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val store = SettingsStore(desktopPreferencesDataStore(file, first), isTv = true)
+        val defaults = store.current()
+        assertTrue(defaults.playback.tvSimpleMode)
+        assertTrue(defaults.playback.showPrevNextButtons)
+
+        store.savePlayback(defaults.playback.copy(tvSimpleMode = false, showPrevNextButtons = false))
+        first.coroutineContext.job.cancelAndJoin()
+
+        val second = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val saved = SettingsStore(desktopPreferencesDataStore(file, second), isTv = true).current()
+        assertFalse(saved.playback.tvSimpleMode)
+        assertFalse(saved.playback.showPrevNextButtons)
+        second.cancel()
     }
 
     @Test

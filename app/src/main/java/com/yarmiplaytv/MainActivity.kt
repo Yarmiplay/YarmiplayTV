@@ -1,6 +1,7 @@
 package com.yarmiplaytv
 
 import com.yarmiplaytv.ui.theme.appIconLabels
+import com.yarmiplaytv.ui.theme.tvIconLabels
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -203,7 +204,7 @@ class MainActivity : ComponentActivity() {
         if (deviceKind == DeviceKind.TV) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             setContent {
-                YarmiplayTvTheme(appPalette(container), appIconLabels(container)) {
+                YarmiplayTvTheme(appPalette(container), tvIconLabels(container)) {
                     Box(Modifier.fillMaxSize()) {
                         TvRoot(container, screens)
                         if (launchSplashActive) LaunchSplash(splashForm(deviceKind)) { launchSplashActive = false }

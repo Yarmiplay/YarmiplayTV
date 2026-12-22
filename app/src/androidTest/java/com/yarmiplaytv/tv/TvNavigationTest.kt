@@ -25,6 +25,7 @@ import com.yarmiplaytv.support.Screenshots
 import com.yarmiplaytv.support.TvUi
 import com.yarmiplaytv.ui.shared.openSourceComponents
 import com.yarmiplaytv.update.Update
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -108,6 +109,88 @@ class TvNavigationTest {
         waitUntil(5_000) { container.settings.value.sync.rewindOnDesync == before }
         tv.back()
         tv.awaitFocus("Join a Syncplay room")
+    }
+
+    @Test
+    fun simpleModeAndPrevNextTogglesWithDpad() {
+        launch()
+        tv.awaitFocus("Join a Syncplay room")
+        tv.key(KeyEvent.KEYCODE_DPAD_UP)
+        tv.awaitFocus("Settings")
+        tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.awaitFocus("Media")
+        tv.click("Playback")
+        tv.await("Simple mode")
+        assertEquals(true, container.settings.value.playback.tvSimpleMode)
+        assertEquals(true, container.settings.value.playback.showPrevNextButtons)
+        tv.click("Simple mode")
+        waitUntil(5_000) { !container.settings.value.playback.tvSimpleMode }
+        tv.click("Previous and next buttons")
+        waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
+        tv.click("Simple mode")
+        waitUntil(5_000) { container.settings.value.playback.tvSimpleMode }
+        tv.click("Previous and next buttons")
+        waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
+        tv.back()
+        tv.awaitFocus("Join a Syncplay room")
+    }
+
+    @Test
+    fun playerFocusFollowsSimpleModeAndPrevNext() {
+        scenarios.clipPlayingInRoom()
+        launch()
+        waitUntil(10_000) { container.player.state.value.fileLoaded }
+
+        fun openControls() {
+            tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.awaitFocus("Play/pause")
+        }
+        fun hideControls() {
+            tv.key(KeyEvent.KEYCODE_DPAD_DOWN)
+            tv.awaitGone(HIDE_HINT)
+        }
+
+        // Defaults: Simple mode on, previous and next on.
+        openControls()
+        tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        tv.awaitFocus("Previous in the playlist")
+        hideControls()
+
+        // Simple mode off, previous and next still on: rewind and screenshot return.
+        runBlocking {
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(tvSimpleMode = false))
+        }
+        waitUntil(5_000) { !container.settings.value.playback.tvSimpleMode }
+        openControls()
+        for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot")) {
+            tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            tv.awaitFocus(next)
+        }
+        hideControls()
+
+        // Previous and next off, Simple mode still off: rewind stays, skip buttons go.
+        runBlocking {
+            container.settingsStore.savePlayback(container.settings.value.playback.copy(showPrevNextButtons = false))
+        }
+        waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
+        openControls()
+        for (next in listOf("Back", "Forward", "Ready")) {
+            tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            tv.awaitFocus(next)
+        }
+        hideControls()
+
+        // Both Simple mode on and previous/next off: play/pause goes straight to Ready.
+        runBlocking {
+            container.settingsStore.savePlayback(
+                container.settings.value.playback.copy(tvSimpleMode = true, showPrevNextButtons = false),
+            )
+        }
+        waitUntil(5_000) { container.settings.value.playback.tvSimpleMode && !container.settings.value.playback.showPrevNextButtons }
+        openControls()
+        tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        tv.awaitFocus("Ready")
+        hideControls()
     }
 
     @Test
@@ -306,9 +389,8 @@ class TvNavigationTest {
 
         tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.awaitFocus("Play/pause")
-        // Left to right, all in one row: play/pause, back 10 s, forward 10 s, the playlist's previous and next entry,
-        // ready, screenshot, the menus, browse.
-        for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot", "Menus", "Browse")) {
+        // Simple mode starts on: rewind, forward and screenshot stay hidden. Previous and next stay on.
+        for (next in listOf("Previous in the playlist", "Next in the playlist", "Ready", "Menus", "Browse")) {
             tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
             tv.awaitFocus(next)
         }
@@ -395,7 +477,7 @@ class TvNavigationTest {
         waitUntil(5_000) { container.sync.room.value.playlist.size == 3 }
         tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.awaitFocus("Play/pause")
-        for (next in listOf("Back", "Forward", "Previous in the playlist", "Next in the playlist", "Ready", "Screenshot", "Menus")) {
+        for (next in listOf("Previous in the playlist", "Next in the playlist", "Ready", "Menus")) {
             tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
             tv.awaitFocus(next)
         }

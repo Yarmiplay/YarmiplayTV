@@ -485,7 +485,9 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   endings when watching alone, the Skip button and finding them by listening, the seek step and the audio and
   subtitle languages. On a computer, **Show seek and skip buttons**, **Show screenshot button**,
   **Show Hide (H) button** and **Show picture-in-picture button** start off; the keyboard still seeks, skips,
-  takes screenshots, hides the controls and opens picture-in-picture.
+  takes screenshots, hides the controls and opens picture-in-picture. On a TV, **Simple mode** starts on and
+  hides rewind, forward, screenshot, picture-in-picture and the names under icons; **Previous and next buttons**
+  start on and have their own switch. Turn Simple mode off for the full TV player.
 - **Appearance:** the theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), **Classic (Syncplay-style)**

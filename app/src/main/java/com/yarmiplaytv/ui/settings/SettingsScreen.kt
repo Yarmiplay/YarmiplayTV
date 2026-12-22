@@ -484,6 +484,20 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                 Text(ANIME_LISTS_DISCLAIMER, color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                     }
                     TvSettingsCategory.PLAYBACK -> {
+                ToggleRow(
+                    "Simple mode",
+                    pb.tvSimpleMode,
+                    { savePlayback(pb.copy(tvSimpleMode = !pb.tvSimpleMode)) },
+                    Modifier.testTag("toggle_simple_mode"),
+                    subtitle = "On by default. Hides rewind, forward, screenshot and picture-in-picture, and the names under icons. Off shows the full player controls again",
+                )
+                ToggleRow(
+                    "Previous and next buttons",
+                    pb.showPrevNextButtons,
+                    { savePlayback(pb.copy(showPrevNextButtons = !pb.showPrevNextButtons)) },
+                    Modifier.testTag("toggle_prev_next"),
+                    subtitle = "On by default, including while Simple mode is on. Media skip keys still change playlist entries when the buttons are hidden",
+                )
                 ToggleRow("Hardware decoding", pb.hardwareDecoding, { savePlayback(pb.copy(hardwareDecoding = !pb.hardwareDecoding)) }, subtitle = "MediaCodec with software fallback. Takes effect after restarting the app")
                 ToggleRow(
                     "HDMI audio passthrough",
