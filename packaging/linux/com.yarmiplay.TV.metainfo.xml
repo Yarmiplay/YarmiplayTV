@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.17" date="2026-12-21">
+      <description>
+        <p>Episode titles separate the show, episode and name with dashes. Room status stays hidden until Settings turns it on, and then only appears for a few seconds when the room, the number of viewers or the ready count changes. A dark background behind the player clock and that status stays off until Settings turns it on. The audio and MyAnimeList or AniList buttons use clearer icons.</p>
+      </description>
+    </release>
     <release version="3.7.16" date="2026-12-21">
       <description>
         <p>On a computer, Classic Dark uses a matching dark title bar on every window. Labels under icons start off. The player hides seek, skip, screenshot, Hide (H) and picture-in-picture until Settings turns them on. Syncplay style keeps Ready and Voice on the room window, and those buttons show their names when labels are on.</p>

@@ -4,6 +4,7 @@ import com.yarmiplaytv.media.EpisodeInfo
 import com.yarmiplaytv.media.ExternalSubtitle
 import com.yarmiplaytv.media.FileNames
 import com.yarmiplaytv.media.StoredSeekFrames
+import com.yarmiplaytv.media.TITLE_SEPARATOR
 import com.yarmiplaytv.media.TrickplaySet
 import com.yarmiplaytv.media.isTextSubtitleCodec
 import com.yarmiplaytv.media.trickplayWidth
@@ -286,8 +287,8 @@ class JellyfinSource(
         val isAudio = dto.type == "Audio"
         val item = dto.toMediaItem()
         val title = when {
-            item.artistName != null && item.type == MediaItemType.TRACK -> "${item.artistName} · ${item.name}"
-            item.seriesName != null -> "${item.seriesName} · ${item.displayTitle}"
+            item.artistName != null && item.type == MediaItemType.TRACK -> "${item.artistName}$TITLE_SEPARATOR${item.name}"
+            item.seriesName != null -> "${item.seriesName}$TITLE_SEPARATOR${item.displayTitle}"
             else -> item.displayTitle
         }
         return PlayableMedia(

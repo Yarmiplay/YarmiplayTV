@@ -3,6 +3,7 @@ import { FilenameIndex, type IndexEntry } from "../filenameIndex";
 import type { Query } from "../http";
 import {
   displayTitle,
+  TITLE_SEPARATOR,
   found,
   MediaSourceError,
   mediaItem,
@@ -391,7 +392,7 @@ export class JellyfinSource implements MediaSource {
     this.rememberStreams(dto.Id, source);
     const isAudio = dto.Type === "Audio";
     const m = this.toMediaItem(dto);
-    const title = m.artistName !== null && m.type === "TRACK" ? `${m.artistName} · ${m.name}` : m.seriesName !== null ? `${m.seriesName} · ${displayTitle(m)}` : displayTitle(m);
+    const title = m.artistName !== null && m.type === "TRACK" ? `${m.artistName}${TITLE_SEPARATOR}${m.name}` : m.seriesName !== null ? `${m.seriesName}${TITLE_SEPARATOR}${displayTitle(m)}` : displayTitle(m);
     return {
       itemId: dto.Id,
       url: this.streamUrl(dto.Id, source?.Id ?? null, isAudio),

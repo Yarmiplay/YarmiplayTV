@@ -79,6 +79,9 @@ data class PlaybackReport(
 
 enum class MediaItemType { LIBRARY, FOLDER, SERIES, SEASON, EPISODE, MOVIE, VIDEO, ARTIST, ALBUM, TRACK, OTHER }
 
+/** Between parts of a file or episode title: "Show - S01E01 - Name". */
+const val TITLE_SEPARATOR = " - "
+
 data class MediaItem(
     val id: String,
     val name: String,
@@ -106,11 +109,11 @@ data class MediaItem(
 
     val isPlayable: Boolean get() = !isFolder && type in setOf(MediaItemType.EPISODE, MediaItemType.MOVIE, MediaItemType.VIDEO, MediaItemType.TRACK)
 
-    /** Display title, e.g. "S01E01 · The Goddess (Neptune) Of Planeptune". */
+    /** Display title, e.g. "S01E01 - The Goddess (Neptune) Of Planeptune". */
     val displayTitle: String
         get() = if (type == MediaItemType.EPISODE && indexNumber != null) {
             val s = parentIndexNumber?.let { "S%02d".format(it) } ?: ""
-            "${s}E%02d · $name".format(indexNumber)
+            "${s}E%02d$TITLE_SEPARATOR$name".format(indexNumber)
         } else name
 
     val fileName: String? get() = path?.let(FileNames::baseName)

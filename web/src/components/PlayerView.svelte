@@ -18,6 +18,8 @@
   import type { SkipSegment } from "../lib/skip/segment";
   import type { IconName } from "../lib/ui/icons";
   import * as FileNames from "../lib/media/fileNames";
+  import { shownTitle } from "../lib/media";
+  import { roomStatusKey, roomStatusStep } from "../lib/player/roomStatus";
   import ChatPanel from "./ChatPanel.svelte";
   import Icon from "./Icon.svelte";
   import MalPanel from "./MalPanel.svelte";
@@ -99,6 +101,30 @@
   const session = $derived($sessionStore);
   const inRoom = $derived(room?.status === "CONNECTED");
   const readyCount = $derived(room?.users.filter((u) => u.isReady).length ?? 0);
+  const roomCue = $derived(room ? roomStatusKey(room.status, room.room, room.users.length, readyCount) : null);
+  let roomSeen: string | null = null;
+  let roomUntil = 0;
+  let roomStatusShown = $state(false);
+  let roomStatusTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const enabled = $settings.playback.showRoomStatus;
+    const key = roomCue;
+    if (!enabled || key === null) {
+      roomStatusShown = false;
+      return () => clearTimeout(roomStatusTimer);
+    }
+    const now = Date.now();
+    const step = roomStatusStep(roomSeen, key, now, roomUntil);
+    roomSeen = step.seen;
+    roomUntil = step.until;
+    roomStatusShown = step.show;
+    if (step.show) {
+      roomStatusTimer = setTimeout(() => {
+        roomStatusShown = Date.now() < roomUntil;
+      }, Math.max(1, step.until - now));
+    }
+    return () => clearTimeout(roomStatusTimer);
+  });
   const seekStep = $derived($settings.playback.seekStepSeconds);
   let voiceMicLive = $state(false);
   let voiceAvailable = $state(false);
@@ -238,7 +264,7 @@
   // The system's media controls (keyboard media keys, lock screen, the taskbar's controls): Media Session.
   // Only what they show is read here, not the player's state, which changes five times a second while playing.
   const sessionLoaded = $derived(!!s?.loaded);
-  const sessionTitle = $derived(s ? s.mediaTitle || s.name : "");
+  const sessionTitle = $derived(s ? shownTitle(s.mediaTitle || s.name) : "");
   const sessionArtist = $derived(s?.mediaArtist || (room && inRoom ? `YarmiplayTV · ${ManagedRooms.display(room.room)}` : "YarmiplayTV"));
   const sessionCover = $derived(s?.coverUrl ?? null);
   $effect(() => {
@@ -515,9 +541,9 @@
     { key: "playlist", label: "Playlist", icon: "queue_music" },
     { key: "room", label: "Room", icon: "groups" },
     { key: "chat", label: "Chat", icon: "forum" },
-    { key: "audio", label: "Audio", icon: "audiotrack" },
+    { key: "audio", label: "Audio", icon: "graphic_eq" },
     { key: "subtitles", label: "Subtitles", icon: "subtitles" },
-    { key: "mal", label: "MyAnimeList", icon: "bookmarks" },
+    { key: "mal", label: "MyAnimeList", icon: "fact_check" },
   ];
 
   async function toggleFullscreen() {
@@ -673,6 +699,24 @@
     <canvas bind:this={subtitleCanvas} class="subs"></canvas>
     <canvas bind:this={pictureSubtitleCanvas} class="subs"></canvas>
 
+    {#if roomStatusShown && room}
+      <button
+        class="room-status"
+        class:pill={$settings.playback.labelBackground}
+        data-testid={voiceMicLive ? "status_mic_live" : "room_status"}
+        onclick={() => (panel = panel === "room" ? null : "room")}
+      >
+        {#if inRoom}
+          <span class="name"><span class="dot"></span>{ManagedRooms.label(room.room)}</span>
+          <span class="count"><Icon name="groups" size={14} />{room.users.length} watching</span>
+          <span class="count"><Icon name="check" size={14} />{readyCount} ready</span>
+          {#if voiceMicLive}<span class="status-mic-ring" style={`--mic-ring:${0.35 + 0.55 * voiceMicLevel}`} aria-hidden="true"></span>{/if}
+        {:else}
+          <span class="name"><span class="dot wait"></span>{room.status === "DISCONNECTED" ? "Not in a room" : "Connecting…"}</span>
+        {/if}
+      </button>
+    {/if}
+
     {#if s && showSpectrum(s.loaded, !!s.video, s.audioTrack != null)}
       <div class="audio-backdrop">
         <canvas bind:this={vizCanvas} class="viz"></canvas>
@@ -684,7 +728,7 @@
           {/if}
         </div>
         <div class="audio-meta">
-          <h2>{s.mediaTitle || session?.nowPlaying.value?.title || s.name}</h2>
+          <h2>{shownTitle(s.mediaTitle || session?.nowPlaying.value?.title || s.name)}</h2>
           {#if s.mediaArtist}
             <p>{s.mediaArtist}</p>
           {:else if session?.nowPlaying.value?.episode?.seriesName}
@@ -781,12 +825,7 @@
       <div class="controls" class:shown={controlsShown || s.paused || panel !== null} class:labelled={$settings.playback.playerLabels}>
         <div class="top">
           <button class="tool" onclick={() => go(inRoom ? "#/room" : "#/")} aria-label="Back" title="Back"><Icon name="arrow_back" size={24} /></button>
-          <span class="title">{s.name}</span>
-          {#if room && inRoom}
-            <button class="chip room-chip" data-testid={voiceMicLive ? "status_mic_live" : undefined} onclick={() => (panel = panel === "room" ? null : "room")}>
-              {ManagedRooms.label(room.room)} · {room.users.length} · {readyCount} ready{#if voiceMicLive}<span class="status-mic-ring" style={`--mic-ring:${0.35 + 0.55 * voiceMicLevel}`} aria-hidden="true"></span>{/if}
-            </button>
-          {/if}
+          <span class="title">{shownTitle(s.name)}</span>
           <button class="tool" onclick={pictureInPicture} aria-label="Picture-in-picture (P)" title="Picture-in-picture (P)"><Icon name="picture_in_picture_alt" size={24} /><span class="tool-label">Picture-in-picture</span></button>
           <button class="tool" onclick={toggleFullscreen} aria-label="Full screen (F)" title="Full screen (F)"><Icon name={fullscreen ? "fullscreen_exit" : "fullscreen"} size={24} /><span class="tool-label">{fullscreen ? "Exit full screen" : "Full screen"}</span></button>
         </div>
@@ -849,7 +888,7 @@
             {/if}
           </div>
           <div class="row">
-            <span class="mono time">{formatTime(dragging ?? s.position)} / {formatTime(s.duration)}{#if chapterName(dragging ?? s.position)}<span class="playing-chapter">{chapterName(dragging ?? s.position)}</span>{/if}</span>
+            <span class="mono time" class:pill={$settings.playback.labelBackground}>{formatTime(dragging ?? s.position)} / {formatTime(s.duration)}{#if chapterName(dragging ?? s.position)}<span class="playing-chapter">{chapterName(dragging ?? s.position)}</span>{/if}</span>
             <button class="tool" onclick={() => player?.setVolume(s?.volume ?? 1, !s?.muted)} aria-label={s.muted ? "Unmute (M)" : "Mute (M)"} title={s.muted ? "Unmute (M)" : "Mute (M)"}>
               <Icon name={s.muted || s.volume === 0 ? "volume_off" : "volume_up"} size={22} />
             </button>
@@ -1128,15 +1167,6 @@
     font-size: 14px;
     cursor: pointer;
   }
-  .chip .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--not-ready);
-  }
-  .chip.ready .dot {
-    background: var(--ready);
-  }
   .top-left {
     position: absolute;
     top: 64px;
@@ -1365,6 +1395,63 @@
   .time {
     font-size: 14px;
     min-width: 14ch;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
+  }
+  .time.pill {
+    text-shadow: none;
+    background: rgb(0 0 0 / 0.55);
+    border-radius: 6px;
+    padding: 2px 8px;
+  }
+  .room-status {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(92%, 520px);
+    border: 0;
+    background: none;
+    color: #fff;
+    font-size: 14px;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
+    cursor: pointer;
+  }
+  .room-status.pill {
+    text-shadow: none;
+    background: rgb(0 0 0 / 0.55);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+  .room-status .name,
+  .room-status .count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .room-status .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .room-status .count {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+  }
+  .room-status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ready);
+    flex: none;
+  }
+  .room-status .dot.wait {
+    background: var(--not-ready);
   }
   .volume {
     width: 90px;

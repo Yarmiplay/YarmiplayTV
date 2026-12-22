@@ -3,9 +3,9 @@
 # base, so this does not install LXD or Snapcraft from the Snap Store.
 #
 # GitHub-hosted Ubuntu cannot open api.snapcraft.io (the 185.125.188.54-60 addresses: TCP times out,
-# and from other cloud networks the TLS handshake never completes). Content snaps are downloaded by
-# scripts/snap-fetch.sh on a runner that can reach the API and unpacked here, so packing does not
-# talk to the store. With no seed directory, this probes the store and skips only after that fails.
+# and from other cloud networks the TLS handshake never completes). Another runner records the CDN
+# urls and this host downloads them (scripts/snap-pull.sh) into snap-seed before packing, so packing
+# does not talk to the store. With no seed directory, this probes the store and skips only after that fails.
 # A snapcraft error in the project exits non-zero.
 set -euo pipefail
 

@@ -40,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Forum
@@ -334,7 +334,7 @@ private fun SegmentedTabItem(
         RoomPanelTab.ROOM -> Icons.Filled.Groups
         RoomPanelTab.PLAYLIST -> Icons.AutoMirrored.Filled.PlaylistPlay
         RoomPanelTab.CHAT -> Icons.Filled.Forum
-        RoomPanelTab.MAL -> Icons.Filled.Bookmarks
+        RoomPanelTab.MAL -> Icons.Filled.FactCheck
     }
 
     Box(

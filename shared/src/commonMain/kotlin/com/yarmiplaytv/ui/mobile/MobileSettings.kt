@@ -35,7 +35,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Slider
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -132,7 +132,7 @@ import kotlinx.coroutines.launch
  */
 internal enum class SettingsCategory(val title: String, val icon: ImageVector, val summary: String) {
     MEDIA("Media", Icons.Filled.VideoLibrary, "Media servers, media folders, sharing your files, pre-downloading, where files are saved"),
-    ANIME("Anime lists", Icons.Filled.Bookmarks, "MyAnimeList and AniList: your accounts and list updates"),
+    ANIME("Anime lists", Icons.Filled.FactCheck, "MyAnimeList and AniList: your accounts and list updates"),
     SYNCING("Syncing", Icons.Filled.Sync, "Unpausing, catching up, readiness, playlists, chat, your device's name"),
     VOICE("Voice", Icons.Filled.Mic, "Room voice, auto-join, auto-mute, devices, volume, mic test, join/leave sounds"),
     PLAYBACK("Playback", Icons.Filled.PlayCircle, "Decoding, picture-in-picture, openings and endings, seeking, languages"),
@@ -981,6 +981,18 @@ private fun PlaybackSettings(container: AppContainer) {
             Modifier.testTag("toggle_low_end"),
         ) { on -> savePlayback { it.copy(lowEndPerformance = on) } }
     }
+    SettingsToggle(
+        "Show room status",
+        "Off by default. On, the room name and how many people are watching and ready appear for a few seconds when that changes",
+        pb.showRoomStatus,
+        Modifier.testTag("toggle_room_status"),
+    ) { on -> savePlayback { it.copy(showRoomStatus = on) } }
+    SettingsToggle(
+        "Clock and status background",
+        "A dark background behind the player clock and the room status. Off leaves the text on the picture",
+        pb.labelBackground,
+        Modifier.testTag("toggle_label_background"),
+    ) { on -> savePlayback { it.copy(labelBackground = on) } }
     SettingsToggle(
         PLAYBACK_DETAILS_TITLE,
         if (container.deviceKind == DeviceKind.DESKTOP) "$PLAYBACK_DETAILS_NOTE, dropped frames, A/V offset and display latency" else PLAYBACK_DETAILS_NOTE,

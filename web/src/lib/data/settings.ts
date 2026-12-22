@@ -63,6 +63,10 @@ export interface PlaybackPrefs {
   detectOnAnyNetwork: boolean;
   /** The browser version's own: names beside the player's icons. */
   playerLabels: boolean;
+  /** Room name, viewers and ready count. Off until turned on; then only for a few seconds after a change. */
+  showRoomStatus: boolean;
+  /** Dark background behind the player clock and the room status. Off leaves the text on the picture. */
+  labelBackground: boolean;
   /** Opt-in online subtitle search (off by default). */
   onlineSubtitlesSearch: boolean;
   /** Preferred language code for online subtitle search (default: English `"en"`). */
@@ -214,6 +218,8 @@ export function load(): Settings {
       detectSkips: bool("pb_detect_skips", true),
       detectOnAnyNetwork: bool("pb_detect_any_network", false),
       playerLabels: bool("pb_player_labels", false),
+      showRoomStatus: bool("pb_show_room_status", false),
+      labelBackground: bool("pb_label_background", false),
       onlineSubtitlesSearch: bool("pb_online_subs", false),
       onlineSubtitlesLanguage: text("pb_online_subs_lang", "en") || "en",
       subtitleOverride: assOverrideOf(read("pb_sub_override")),
@@ -279,6 +285,8 @@ export function save(settings: Settings) {
   write("pb_detect_skips", String(p.detectSkips));
   write("pb_detect_any_network", String(p.detectOnAnyNetwork));
   write("pb_player_labels", String(p.playerLabels));
+  write("pb_show_room_status", String(p.showRoomStatus));
+  write("pb_label_background", String(p.labelBackground));
   write("pb_online_subs", String(p.onlineSubtitlesSearch));
   write("pb_online_subs_lang", p.onlineSubtitlesLanguage || "en");
   write("pb_sub_override", p.subtitleOverride || "off");

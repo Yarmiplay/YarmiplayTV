@@ -32,8 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Download
@@ -120,7 +120,6 @@ import com.yarmiplaytv.sync.PlaylistController
 import com.yarmiplaytv.sync.PlaylistStatus
 import com.yarmiplaytv.syncplay.ConnectionStatus
 import com.yarmiplaytv.syncplay.RoomState
-import com.yarmiplaytv.syncplay.ManagedRooms
 import com.yarmiplaytv.tracking.SkipService
 import com.yarmiplaytv.ui.components.ActionButton
 import com.yarmiplaytv.ui.components.Dot
@@ -152,7 +151,6 @@ import com.yarmiplaytv.ui.theme.LocalIconLabels
 import com.yarmiplaytv.ui.theme.OnVideo
 import com.yarmiplaytv.ui.theme.onVideoLabel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -161,10 +159,10 @@ internal enum class PanelKind(val label: String, val icon: ImageVector, val shor
     PLAYLIST("Shared playlist", Icons.AutoMirrored.Filled.PlaylistPlay, "Playlist"),
     ROOM("Room", Icons.Filled.Groups),
     CHAT("Chat", Icons.Filled.Forum),
-    AUDIO("Audio", Icons.Filled.Audiotrack),
+    AUDIO("Audio", Icons.Filled.GraphicEq),
     SUBTITLES("Subtitles", Icons.Filled.Subtitles),
     VIDEO("Video", Icons.Filled.Tune),
-    MAL("Anime list", Icons.Filled.Bookmarks, "List"),
+    MAL("Anime list", Icons.Filled.FactCheck, "List"),
 }
 
 internal sealed interface Overlay {
@@ -426,7 +424,12 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
                 val toasts = remember(container) { container.sync.toasts.filter { it.showsOnVideo(container.settings.value.chatOnVideo) } }
                 ToastHost(toasts, Modifier.align(Alignment.TopStart).padding(32.dp))
                 TvMalNotice(container, Modifier.align(Alignment.TopEnd).padding(32.dp))
-                // Mic live sits on RoomChip (status cluster) while HUD is up — no video overlay badge.
+                TvRoomStatus(
+                    container,
+                    room,
+                    state.fileLoaded,
+                    Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 32.dp),
+                )
                 VoiceSpeakingOverlay(
                     voiceUi.audibleSpeakingNames(settings),
                     Modifier.align(Alignment.CenterStart).padding(start = 24.dp),
@@ -455,7 +458,7 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
                 val flashVisible = remember(seekFlash) { mutableStateOf(seekFlash != 0L) }
                 LaunchedEffect(seekFlash) { delay(1800); flashVisible.value = false }
                 if (overlay == Overlay.Hidden && flashVisible.value && state.duration > 0) {
-                    SeekFlash(player, skipSegments)
+                    SeekFlash(player, skipSegments, settings.playback.labelBackground)
                 }
 
                 if (overlay == Overlay.Controls) {
@@ -471,13 +474,6 @@ fun PlayerScreen(container: AppContainer, nav: Navigator) {
                         onOpenMenus = { openPanel(lastPanel) },
                         onHome = { nav.push(Screen.LocalFiles) },
                         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { tvControlsHeight = with(scaledDensity) { it.height.toDp() } },
-                    )
-                    RoomChip(
-                        room,
-                        playerStreamingLabel(container, controlsVisible = true, state.fileLoaded),
-                        Modifier.align(Alignment.TopEnd).padding(32.dp),
-                        micLive = voiceUi.micControlLive(),
-                        micLevel = container.voice.captureLevel,
                     )
                 }
 
@@ -924,6 +920,8 @@ private fun ControlsBar(
     val room by container.sync.room.collectAsStateWithLifecycle()
     val showDetails by remember(container) { container.settings.map { it.playback.showPlaybackStats }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(container.settings.value.playback.showPlaybackStats)
+    val labelBackground by remember(container) { container.settings.map { it.playback.labelBackground }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(container.settings.value.playback.labelBackground)
     val inRoom = room.status == ConnectionStatus.CONNECTED
     // Re-read the extrapolated position a few times a second while visible.
     var position by remember { mutableStateOf(container.player.currentPosition()) }
@@ -950,7 +948,7 @@ private fun ControlsBar(
         val chapter = chapterTitleAt(chapterBoundaries(state.chapters, state.duration), position)
         ProgressBar(position, state.duration, state.cacheSeconds, segments = segments, chapters = state.chapters)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(formatClock(position), color = OnVideo.Text, modifier = Modifier.onVideoLabel())
+            PlayerClockText(formatClock(position), labelBackground)
             if (chapter != null) {
                 Text(
                     chapter,
@@ -966,7 +964,7 @@ private fun ControlsBar(
             }
             playbackInfo(state, showStats = showDetails).takeIf { it.isNotEmpty() }?.let { Text(it, color = OnVideo.Text, modifier = Modifier.onVideoLabel()) }
             Spacer(Modifier.width(24.dp))
-            Text(formatClock(state.duration), color = OnVideo.Text, modifier = Modifier.onVideoLabel())
+            PlayerClockText(formatClock(state.duration), labelBackground)
         }
         ButtonRow(Modifier.padding(top = 12.dp), start = {
             LabeledIconAction(if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, "Play/pause", onTogglePause, Modifier.focusRequester(controlsFocus), tint = OnVideo.Text, label = if (state.paused) "Play" else "Pause", onVideo = true)
@@ -1103,53 +1101,26 @@ private fun PanelTabs(
     }
 }
 
+/** Room readout that follows the mic meter without recomposing the rest of the player. Hidden until Settings turns it on. */
 @Composable
-private fun RoomChip(
+private fun TvRoomStatus(
+    container: AppContainer,
     room: com.yarmiplaytv.syncplay.RoomState,
-    streaming: String? = null,
+    fileLoaded: Boolean,
     modifier: Modifier = Modifier,
-    micLive: Boolean = false,
-    micLevel: StateFlow<Float>,
 ) {
-    val text: String
-    val color: Color
-    when (room.status) {
-        ConnectionStatus.CONNECTED -> {
-            val ready = room.users.count { it.isReady == true }
-            val ping = if (room.rttMillis > 0) " · %.0f ms".format(room.rttMillis) else ""
-            text = "${ManagedRooms.label(room.room)} · ${room.users.size} watching · $ready ready$ping" +
-                (streaming?.let { " · $it" } ?: "")
-            color = AppColors.Ready
-        }
-        ConnectionStatus.CONNECTING, ConnectionStatus.RECONNECTING -> { text = "Connecting to Syncplay…"; color = AppColors.NotReady }
-        ConnectionStatus.DISCONNECTED -> { text = "Not in a room"; color = OnVideo.Text.copy(alpha = 0.6f) }
-    }
-    val tag = when {
-        streaming != null && room.status == ConnectionStatus.CONNECTED -> modifier.testTag("relay_streaming")
-        micLive -> modifier.testTag("status_mic_live")
-        else -> modifier
-    }
-    Row(tag, verticalAlignment = Alignment.CenterVertically) {
-        if (streaming != null && room.status == ConnectionStatus.CONNECTED) {
-            StreamingChip(text, Modifier)
-        } else {
-            VideoChip(text, color, Modifier)
-        }
-        if (micLive) LiveMicRing(micLevel)
-    }
-}
-
-/** The chip's mic ring, following the capture meter without recomposing the chip. */
-@Composable
-private fun LiveMicRing(micLevel: StateFlow<Float>) {
-    val level by micLevel.collectAsStateWithLifecycle()
-    com.yarmiplaytv.voice.MicActivityRing(
-        level = level,
-        active = true,
-        color = AppColors.Ready,
-        modifier = Modifier.padding(start = 8.dp),
-        size = 18.dp,
-        stroke = 1.5.dp,
+    val settings by container.settings.collectAsStateWithLifecycle()
+    val voiceUi by container.voice.ui.collectAsStateWithLifecycle()
+    val level by container.voice.captureLevel.collectAsStateWithLifecycle()
+    val streaming = playerStreamingLabel(container, controlsVisible = true, fileLoaded)
+    TransientRoomStatus(
+        room,
+        enabled = settings.playback.showRoomStatus,
+        pill = settings.playback.labelBackground,
+        modifier = modifier,
+        streaming = streaming,
+        micLive = voiceUi.micControlLive(),
+        micLevel = level,
     )
 }
 
@@ -1165,21 +1136,19 @@ private fun LiveTvMicButton(container: AppContainer, voiceUi: com.yarmiplaytv.vo
  * (clock included) here rather than rebuilding the whole screen on each tick.
  */
 @Composable
-private fun BoxScope.SeekFlash(player: SurfacePlayer, skipSegments: List<SkipSegment>) {
+private fun BoxScope.SeekFlash(player: SurfacePlayer, skipSegments: List<SkipSegment>, labelBackground: Boolean) {
     val state by player.state.collectAsStateWithLifecycle()
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 64.dp, vertical = 40.dp)) {
         ProgressBar(player.currentPosition(), state.duration, state.cacheSeconds, segments = skipSegments, chapters = state.chapters)
         val seekChapter = chapterTitleAt(chapterBoundaries(state.chapters, state.duration), player.currentPosition())
-        Text(
+        PlayerClockText(
             buildString {
                 append(formatClock(player.currentPosition()))
                 if (seekChapter != null) append("  ").append(seekChapter)
                 append(" / ").append(formatClock(state.duration))
             },
-            color = OnVideo.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp).onVideoLabel(),
+            labelBackground,
+            Modifier.padding(top = 8.dp),
         )
     }
 }

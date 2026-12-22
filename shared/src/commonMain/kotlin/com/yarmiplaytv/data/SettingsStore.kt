@@ -248,6 +248,16 @@ data class PlaybackPrefs(
      * the room window. One-window layout always keeps it on the player.
      */
     val showVoiceOnPlayer: Boolean = true,
+    /**
+     * The player's room readout (room name, who's watching, who's ready). Off by default. On, it appears for a few
+     * seconds when the connection, the room, the viewers, or the ready count changes.
+     */
+    val showRoomStatus: Boolean = false,
+    /**
+     * A dark background behind the player clock and the room readout. Off by default: the text sits on the picture
+     * with a light shadow.
+     */
+    val labelBackground: Boolean = false,
     /** Opt-in online subtitle search (OpenSubtitles / Subdl). Off by default. */
     val onlineSubtitlesSearch: Boolean = false,
     /** Preferred language code for online subtitle search (default: English `"en"`). */
@@ -632,6 +642,8 @@ class SettingsStore(
         val showPipButton = booleanPreferencesKey("pb_show_pip_button")
         val showReadyOnPlayer = booleanPreferencesKey("pb_show_ready_on_player")
         val showVoiceOnPlayer = booleanPreferencesKey("pb_show_voice_on_player")
+        val showRoomStatus = booleanPreferencesKey("pb_show_room_status")
+        val labelBackground = booleanPreferencesKey("pb_label_background")
         val debugMode = booleanPreferencesKey("pb_debug_mode")
         val onlineSubtitlesSearch = booleanPreferencesKey("pb_online_subs")
         val onlineSubtitlesLanguage = stringPreferencesKey("pb_online_subs_lang")
@@ -780,6 +792,8 @@ class SettingsStore(
                 showPipButton = p[Keys.showPipButton] ?: defaults.playback.showPipButton,
                 showReadyOnPlayer = p[Keys.showReadyOnPlayer] ?: defaults.playback.showReadyOnPlayer,
                 showVoiceOnPlayer = p[Keys.showVoiceOnPlayer] ?: defaults.playback.showVoiceOnPlayer,
+                showRoomStatus = p[Keys.showRoomStatus] ?: false,
+                labelBackground = p[Keys.labelBackground] ?: false,
                 debugMode = p[Keys.debugMode] ?: false,
                 onlineSubtitlesSearch = p[Keys.onlineSubtitlesSearch] ?: false,
                 onlineSubtitlesLanguage = p[Keys.onlineSubtitlesLanguage]?.takeIf { it.isNotBlank() } ?: SubtitleLanguages.DEFAULT,
@@ -1357,6 +1371,8 @@ class SettingsStore(
             it[Keys.showPipButton] = prefs.showPipButton
             it[Keys.showReadyOnPlayer] = prefs.showReadyOnPlayer
             it[Keys.showVoiceOnPlayer] = prefs.showVoiceOnPlayer
+            it[Keys.showRoomStatus] = prefs.showRoomStatus
+            it[Keys.labelBackground] = prefs.labelBackground
             it[Keys.debugMode] = prefs.debugMode
             it[Keys.onlineSubtitlesSearch] = prefs.onlineSubtitlesSearch
             it[Keys.onlineSubtitlesLanguage] = prefs.onlineSubtitlesLanguage.ifBlank { SubtitleLanguages.DEFAULT }

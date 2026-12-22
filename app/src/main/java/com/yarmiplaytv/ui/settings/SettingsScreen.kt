@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -492,6 +492,20 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     Modifier.testTag("toggle_hdmi_passthrough"),
                     subtitle = "Send AC-3, E-AC-3, DTS, TrueHD and DTS-HD directly to an HDMI receiver; off decodes to PCM. Takes effect after restarting the app",
                 )
+                ToggleRow(
+                    "Show room status",
+                    pb.showRoomStatus,
+                    { savePlayback(pb.copy(showRoomStatus = !pb.showRoomStatus)) },
+                    Modifier.testTag("toggle_room_status"),
+                    subtitle = "Off by default. On, the room name and how many people are watching and ready appear for a few seconds when that changes",
+                )
+                ToggleRow(
+                    "Clock and status background",
+                    pb.labelBackground,
+                    { savePlayback(pb.copy(labelBackground = !pb.labelBackground)) },
+                    Modifier.testTag("toggle_label_background"),
+                    subtitle = "A dark background behind the player clock and the room status. Off leaves the text on the picture",
+                )
                 ToggleRow(PLAYBACK_DETAILS_TITLE, pb.showPlaybackStats, { savePlayback(pb.copy(showPlaybackStats = !pb.showPlaybackStats)) }, Modifier.testTag("toggle_playback_stats"), subtitle = PLAYBACK_DETAILS_NOTE)
                 ToggleRow(
                     "Picture-in-picture when leaving the app",
@@ -609,7 +623,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
 /** The groups of settings on TV, in the same order as on phones and desktop. */
 private enum class TvSettingsCategory(val title: String, val icon: ImageVector) {
     MEDIA("Media", Icons.Filled.VideoLibrary),
-    ANIME("Anime lists", Icons.Filled.Bookmarks),
+    ANIME("Anime lists", Icons.Filled.FactCheck),
     SYNCING("Syncing", Icons.Filled.Sync),
     VOICE("Voice", Icons.Filled.Mic),
     PLAYBACK("Playback", Icons.Filled.PlayCircle),

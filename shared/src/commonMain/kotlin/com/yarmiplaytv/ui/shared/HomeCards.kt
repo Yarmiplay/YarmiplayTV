@@ -2,7 +2,7 @@ package com.yarmiplaytv.ui.shared
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Groups
@@ -144,7 +144,7 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean, showServerLi
             add(
                 HomeCard(
                     HomeCardKind.ANIME,
-                    if (trackers.size == 1) trackers.single().icon else Icons.Filled.Bookmarks,
+                    if (trackers.size == 1) trackers.single().icon else Icons.Filled.FactCheck,
                     if (trackers.size == 1) trackers.single().title else "Anime lists",
                     when {
                         trackers.size == 1 -> trackers.single().detail

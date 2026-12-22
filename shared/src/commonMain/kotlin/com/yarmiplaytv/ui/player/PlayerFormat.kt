@@ -1,6 +1,7 @@
 package com.yarmiplaytv.ui.player
 
 import com.yarmiplaytv.media.FileNames
+import com.yarmiplaytv.media.TITLE_SEPARATOR
 import com.yarmiplaytv.player.PlaybackState
 import com.yarmiplaytv.syncplay.FileDifference
 import com.yarmiplaytv.syncplay.FileInfo
@@ -15,9 +16,13 @@ import com.yarmiplaytv.ui.mobile.formatSize
  * ("Orbit Station S01E02" for "Orbit Station S01E02.mp4"); the full file name stays under the expanded title.
  */
 fun playerTitle(np: com.yarmiplaytv.sync.NowPlaying): String {
-    if (np.title != np.fileName) return np.title
-    val ext = np.title.substringAfterLast('.', "")
-    return if (ext.length in 2..4 && ext.all { it.isLetterOrDigit() }) np.title.substringBeforeLast('.').ifBlank { np.title } else np.title
+    val raw = if (np.title != np.fileName) {
+        np.title
+    } else {
+        val ext = np.title.substringAfterLast('.', "")
+        if (ext.length in 2..4 && ext.all { it.isLetterOrDigit() }) np.title.substringBeforeLast('.').ifBlank { np.title } else np.title
+    }
+    return raw.replace(" · ", TITLE_SEPARATOR)
 }
 
 fun formatClock(seconds: Double): String {
