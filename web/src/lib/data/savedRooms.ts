@@ -37,6 +37,12 @@ export const room = (r: Partial<SavedRoom> & Pick<SavedRoom, "host" | "port" | "
 /** Identifies the room: the same room on the same server is one entry. */
 export const keyOf = (r: Pick<SavedRoom, "host" | "port" | "room">): string => `${r.host.trim().toLowerCase()}:${r.port}/${r.room}`;
 
+/** "host:port", with IPv6 in brackets, so the same room name on two servers stays distinct. */
+export const serverLabel = (host: string, port: number): string => {
+  const h = host.trim();
+  return `${h.includes(":") && !h.startsWith("[") ? `[${h}]` : h}:${port}`;
+};
+
 const clean = (value: string) => value.replace(/[\t\n]/g, " ");
 
 /**

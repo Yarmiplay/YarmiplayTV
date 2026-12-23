@@ -14,8 +14,9 @@ name: Release
 #   submitted to Partner Center for certification;
 # - with the variable WINGET_PACKAGE_ID and the secret WINGET_TOKEN, a pull request to microsoft/winget-pkgs
 #   with the release's .msi;
-# - the macOS disk image (.dmg), attached to the release (Apple Silicon; needs Homebrew mpv). The download page
-#   takes it from the release the same way as the Windows and Linux installers;
+# - the macOS disk image (.dmg), attached to the release (Intel, also runs on Apple Silicon under Rosetta;
+#   needs Homebrew mpv). The download page takes it from the release the same way as the Windows and Linux
+#   installers;
 # - the Linux .deb (yarmiplaytv_<desktop version>_amd64.deb and its .sha256) and the portable AppImage
 #   (YarmiplayTV-<version>-x86_64.AppImage, bundled libmpv, for Steam Deck / SteamOS), attached to the release. The
 #   metainfo (packaging/linux) needs a <release> for the desktop version (scripts/bump-version.py adds it). From
@@ -530,9 +531,10 @@ jobs:
           FLATHUB_REPO: ${{ vars.FLATHUB_REPO }}
         run: bash scripts/publish-release.sh linux/*
 
-  # The macOS .dmg (Apple Silicon), attached to the tag's release for the download page.
+  # The macOS .dmg (Intel, built on macos-15-intel), attached to the tag's release for the download page.
+  # Apple Silicon runs it under Rosetta. Homebrew on this image is /usr/local; the app also looks in /opt/homebrew.
   macos-installers:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 40
     permissions:
       contents: write

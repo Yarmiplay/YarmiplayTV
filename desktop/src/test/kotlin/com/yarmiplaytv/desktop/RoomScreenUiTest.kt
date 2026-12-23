@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -53,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -119,11 +121,13 @@ class RoomScreenUiTest {
         // Saved rooms arrive on a flow; waitForIdle alone can race on Windows CI.
         waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithTag("join_two_panes").fetchSemanticsNodes().isNotEmpty() &&
-                onAllNodesWithTag("known_room_anime-club").fetchSemanticsNodes().isNotEmpty()
+                onAllNodesWithTag("known_room_myname.duckdns.org:8999/anime-club").fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag("join_two_panes").assertIsDisplayed()
-        onNodeWithTag("known_room_anime-club").assertIsDisplayed()
-        onNodeWithTag("known_room_movie-night").assertIsDisplayed()
+        onNodeWithTag("known_room_myname.duckdns.org:8999/anime-club").assertIsDisplayed()
+        onNodeWithTag("known_room_syncplay.pl:8997/movie-night").assertIsDisplayed()
+        assertTrue(onAllNodesWithText("myname.duckdns.org:8999", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithText("syncplay.pl:8997", substring = true).fetchSemanticsNodes().isNotEmpty())
         screenshot("join_wide")
 
         onNodeWithTag("public_servers").performClick()
@@ -133,6 +137,23 @@ class RoomScreenUiTest {
 
         onNodeWithTag("more_options").performClick()
         onNodeWithTag("field_server_password").assertIsDisplayed()
+    }
+
+    @Test
+    fun `rooms with the same name on two servers show each server`() = runComposeUiTest {
+        runBlocking {
+            app.settingsStore.saveRoom(SavedRoom("one.example", 8999, true, "Sam", "club", label = "Club", lastUsedMillis = 4))
+            app.settingsStore.saveRoom(SavedRoom("two.example", 8998, true, "Sam", "club", label = "Club", lastUsedMillis = 3))
+        }
+        show(1280, 800)
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithTag("known_room_one.example:8999/club").fetchSemanticsNodes().isNotEmpty() &&
+                onAllNodesWithTag("known_room_two.example:8998/club").fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag("known_room_one.example:8999/club").assertIsDisplayed()
+        onNodeWithTag("known_room_two.example:8998/club").assertIsDisplayed()
+        assertTrue(onAllNodesWithText("one.example:8999", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithText("two.example:8998", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

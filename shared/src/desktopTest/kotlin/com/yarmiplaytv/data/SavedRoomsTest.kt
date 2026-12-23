@@ -88,4 +88,36 @@ class SavedRoomsTest {
         store.forgetSavedRoom(a.key)
         assertTrue(store.current().savedRooms.none { it.room == "a" })
     }
+
+    @Test
+    fun `the same room name on two servers stays two rooms`() = runBlocking {
+        val store = desktopSettingsStore(tmp.newFolder("config"), scope)
+        store.saveRoom(room("club", 1, host = "one.example", saved = true, label = "Club"))
+        store.saveRoom(room("club", 2, host = "two.example", saved = true, label = "Club"))
+        var rooms = store.current().savedRooms
+        assertEquals(2, rooms.size)
+        assertEquals(setOf("one.example:8999/club", "two.example:8999/club"), rooms.map { it.key }.toSet())
+
+        val first = rooms.first { it.host == "one.example" }
+        store.setRoomSaved(first.key, false)
+        rooms = store.current().savedRooms
+        assertFalse(rooms.first { it.host == "one.example" }.saved)
+        assertTrue(rooms.first { it.host == "two.example" }.saved)
+
+        store.forgetSavedRoom(first.key)
+        rooms = store.current().savedRooms
+        assertEquals(listOf("two.example"), rooms.map { it.host })
+        assertEquals("club", rooms.single().room)
+        assertTrue(rooms.single().saved)
+    }
+
+    @Test
+    fun `rejoining one server does not overwrite the same room name on another`() {
+        var rooms = listOf(room("club", 1, host = "one.example", saved = true, label = "Club"))
+        rooms = SavedRooms.visited(rooms, room("club", 9, host = "two.example"))
+        assertEquals(2, rooms.size)
+        assertEquals("Club" to true, rooms.first { it.host == "one.example" }.let { it.label to it.saved })
+        assertEquals("club", rooms.first { it.host == "two.example" }.room)
+        assertFalse(rooms.first { it.host == "two.example" }.saved)
+    }
 }

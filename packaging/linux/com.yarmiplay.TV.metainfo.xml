@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.21" date="2026-12-23">
+      <description>
+        <p>Saved and recent Syncplay rooms now show the server next to the room name, so the same room name on two servers is easy to tell apart. Saving, starring or forgetting one of those rooms leaves the other as it was.</p>
+      </description>
+    </release>
     <release version="3.7.20" date="2026-12-23">
       <description>
         <p>The player's download button starts hidden. Settings &gt; Appearance has its own switch for it, and Advanced mode turns it on with the other extras.</p>

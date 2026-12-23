@@ -130,6 +130,8 @@ fun ActionButton(
     container: Color = if (primary) AppColors.Accent.copy(alpha = 0.25f) else AppColors.SurfaceHigh,
     /** Keeps the label on one line. A button that is narrower than its label ends with an ellipsis. */
     singleLine: Boolean = false,
+    /** A second line under the label, e.g. the Syncplay server of a saved room. */
+    subtitle: String? = null,
 ) {
     TvTile(
         onClick = onClick,
@@ -145,14 +147,25 @@ fun ActionButton(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (icon != null) Icon(icon, contentDescription = null, tint = tint ?: LocalContentColor.current, modifier = Modifier.size(24.dp))
-            Text(
-                text,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (enabled) AppColors.Text else AppColors.TextDim,
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                softWrap = !singleLine,
-                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
-            )
+            Column {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (enabled) AppColors.Text else AppColors.TextDim,
+                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    softWrap = !singleLine,
+                    overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppColors.TextDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

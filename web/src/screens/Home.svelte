@@ -4,6 +4,7 @@
   import type { PlayerState } from "../lib/player/mediaPlayer";
   import type { RoomState } from "../lib/syncplay/client";
   import * as ManagedRooms from "../lib/syncplay/managedRooms";
+  import { serverLabel } from "../lib/data/savedRooms";
   import { keepsFolders } from "../lib/local/library";
   import { sources } from "../app/media";
   import Icon from "../components/Icon.svelte";
@@ -106,7 +107,7 @@
       >
         <span class="tile-icon"><Icon name="meeting_room" size={22} /></span>
         <span class="label">Rejoin {lastRoom.label || ManagedRooms.display(lastRoom.room)}</span>
-        <span class="dim">{lastRoom.host}:{lastRoom.port} as {lastRoom.username}</span>
+        <span class="dim">{serverLabel(lastRoom.host, lastRoom.port)} as {lastRoom.username}</span>
       </button>
     {/if}
 
