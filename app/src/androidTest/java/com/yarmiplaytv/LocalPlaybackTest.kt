@@ -94,7 +94,11 @@ class LocalPlaybackTest {
     /** Screenshot and picture-in-picture sit behind Advanced mode, which starts off. */
     private fun showFullPlayerControls() {
         runBlocking { container.settingsStore.saveAdvancedMode(true) }
-        waitFor(5_000) { container.settings.value.playback.showScreenshotButton && container.settings.value.playback.showPipButton }
+        waitFor(5_000) {
+            container.settings.value.playback.showScreenshotButton &&
+                container.settings.value.playback.showDownloadButton &&
+                container.settings.value.playback.showPipButton
+        }
     }
 
     private fun playClipAndWaitLoaded() {

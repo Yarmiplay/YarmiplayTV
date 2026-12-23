@@ -97,6 +97,8 @@ import com.yarmiplaytv.ui.player.PREV_NEXT_NOTE
 import com.yarmiplaytv.ui.player.PREV_NEXT_TITLE
 import com.yarmiplaytv.ui.player.ROOM_STATUS_NOTE
 import com.yarmiplaytv.ui.player.ROOM_STATUS_TITLE
+import com.yarmiplaytv.ui.player.DOWNLOAD_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.DOWNLOAD_BUTTON_TITLE
 import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_NOTE
 import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_TITLE
 import com.yarmiplaytv.ui.player.SEEK_BUTTONS_NOTE
@@ -617,6 +619,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                             ToggleRow(SEEK_BUTTONS_TITLE, pb.showSeekButtons, { savePlayback(pb.copy(showSeekButtons = !pb.showSeekButtons)) }, Modifier.testTag("toggle_seek_buttons"), subtitle = SEEK_BUTTONS_NOTE)
                             ToggleRow(PREV_NEXT_TITLE, pb.showPrevNextButtons, { savePlayback(pb.copy(showPrevNextButtons = !pb.showPrevNextButtons)) }, Modifier.testTag("toggle_prev_next"), subtitle = PREV_NEXT_NOTE)
                             ToggleRow(SCREENSHOT_BUTTON_TITLE, pb.showScreenshotButton, { savePlayback(pb.copy(showScreenshotButton = !pb.showScreenshotButton)) }, Modifier.testTag("toggle_screenshot_button"), subtitle = SCREENSHOT_BUTTON_NOTE)
+                            ToggleRow(DOWNLOAD_BUTTON_TITLE, pb.showDownloadButton, { savePlayback(pb.copy(showDownloadButton = !pb.showDownloadButton)) }, Modifier.testTag("toggle_download_button"), subtitle = DOWNLOAD_BUTTON_NOTE)
                             if (pipSupported) {
                                 ToggleRow(PIP_BUTTON_TITLE, pb.showPipButton, { savePlayback(pb.copy(showPipButton = !pb.showPipButton)) }, Modifier.testTag("toggle_pip_button"), subtitle = PIP_BUTTON_NOTE)
                             }

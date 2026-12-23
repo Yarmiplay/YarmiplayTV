@@ -110,6 +110,8 @@ import com.yarmiplaytv.ui.player.PREV_NEXT_NOTE
 import com.yarmiplaytv.ui.player.PREV_NEXT_TITLE
 import com.yarmiplaytv.ui.player.ROOM_STATUS_NOTE
 import com.yarmiplaytv.ui.player.ROOM_STATUS_TITLE
+import com.yarmiplaytv.ui.player.DOWNLOAD_BUTTON_NOTE
+import com.yarmiplaytv.ui.player.DOWNLOAD_BUTTON_TITLE
 import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_NOTE
 import com.yarmiplaytv.ui.player.SCREENSHOT_BUTTON_TITLE
 import com.yarmiplaytv.ui.player.SEEK_BUTTONS_NOTE
@@ -890,6 +892,12 @@ private fun AppearanceSettings(
         pb.showScreenshotButton,
         Modifier.padding(top = 8.dp).testTag("toggle_screenshot_button"),
     ) { on -> savePlayback { it.copy(showScreenshotButton = on) } }
+    SettingsToggle(
+        DOWNLOAD_BUTTON_TITLE,
+        DOWNLOAD_BUTTON_NOTE,
+        pb.showDownloadButton,
+        Modifier.padding(top = 8.dp).testTag("toggle_download_button"),
+    ) { on -> savePlayback { it.copy(showDownloadButton = on) } }
     SettingsToggle(
         PIP_BUTTON_TITLE,
         PIP_BUTTON_NOTE,

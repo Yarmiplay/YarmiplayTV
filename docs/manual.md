@@ -493,12 +493,13 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
   black, so it reads on a bright picture too. Classic Dark uses a dark title bar on every desktop window.
   On Windows the window's title bar follows; on a Mac it does after restarting the app.
-  **Advanced mode** starts off: rewind, forward, screenshot, picture-in-picture and the names under icons stay
+  **Advanced mode** starts off: rewind, forward, screenshot, download, picture-in-picture and the names under icons stay
   hidden. Turning it on shows those extras together; turning it off hides them again. Each extra also has its
   own switch, and changing one leaves the others as they are. **Previous and next buttons** start on for
   Android TV, phones and tablets, and off on a computer, and stay independent of Advanced mode.
-  **Show seek buttons**, **Show screenshot button** and **Show picture-in-picture button** (where the device
-  supports it) start off. On a computer, **Show Hide (H) button** starts off; the keyboard still seeks, skips,
+  **Show seek buttons**, **Show screenshot button**, **Show download button** and **Show picture-in-picture button** (where the device
+  supports it) start off. The download button saves a copy of a file playing through the room's file relay.
+  On a computer, **Show Hide (H) button** starts off; the keyboard still seeks, skips,
   takes screenshots, hides the controls and opens picture-in-picture. **Labels under icons** starts off.
   **Show room status**, **Clock and status background** and **Show playback details** start off.
   **Compact playlist** (on to start with) puts each shared playlist entry on one short line,

@@ -122,17 +122,30 @@ class TvNavigationTest {
         tv.click("Appearance")
         tv.await("Advanced mode")
         assertEquals(false, container.settings.value.playback.showSeekButtons)
+        assertEquals(false, container.settings.value.playback.showDownloadButton)
         assertEquals(true, container.settings.value.playback.showPrevNextButtons)
         tv.click("Advanced mode")
-        waitUntil(5_000) { container.settings.value.playback.showSeekButtons && container.settings.value.iconLabels }
+        waitUntil(5_000) {
+            container.settings.value.playback.showSeekButtons &&
+                container.settings.value.playback.showDownloadButton &&
+                container.settings.value.iconLabels
+        }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
+        tv.click("Show download button")
+        waitUntil(5_000) { !container.settings.value.playback.showDownloadButton }
         tv.click("Show screenshot button")
         waitUntil(5_000) { !container.settings.value.playback.showScreenshotButton }
         tv.click("Advanced mode")
-        waitUntil(5_000) { container.settings.value.playback.showScreenshotButton }
+        waitUntil(5_000) {
+            container.settings.value.playback.showScreenshotButton && container.settings.value.playback.showDownloadButton
+        }
         tv.click("Advanced mode")
-        waitUntil(5_000) { !container.settings.value.playback.showSeekButtons && !container.settings.value.iconLabels }
+        waitUntil(5_000) {
+            !container.settings.value.playback.showSeekButtons &&
+                !container.settings.value.playback.showDownloadButton &&
+                !container.settings.value.iconLabels
+        }
         tv.click("Previous and next buttons")
         waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }
         tv.back()

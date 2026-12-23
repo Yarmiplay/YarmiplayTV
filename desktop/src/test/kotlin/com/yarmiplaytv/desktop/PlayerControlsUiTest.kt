@@ -147,6 +147,7 @@ class PlayerControlsUiTest {
                     showSeekButtons = true,
                     showPrevNextButtons = true,
                     showScreenshotButton = true,
+                    showDownloadButton = true,
                     showHideControlsButton = true,
                     showPipButton = true,
                     showReadyOnPlayer = true,
@@ -989,6 +990,64 @@ class PlayerControlsUiTest {
         settle()
     }
 
+    /** Relay needs a cache directory; the default player fixture has none. */
+    private fun withRelayCache() {
+        val store = app.settingsStore
+        runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
+        app = AppContainer(
+            settingsStore = store,
+            deviceName = "test",
+            appVersion = "test",
+            createPlayer = { player },
+            createLocalLibrary = { s, scope, folders -> FileLocalLibrary(s, scope, folders, watchForChanges = false) },
+            cacheDir = tmp.root,
+            screenshotStore = FolderScreenshotStore(File(tmp.root, "scratch-desktop").apply { mkdirs() }, { File(tmp.root, "pictures-desktop").apply { mkdirs() } }),
+            seekFrames = frames,
+        ).also { it.deviceKind = DeviceKind.DESKTOP }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun showRelayFile() {
+        val status = app.relay!!.javaClass.getDeclaredField("_status").apply { isAccessible = true }
+            .get(app.relay) as MutableStateFlow<RelayStatus?>
+        status.value = RelayStatus(
+            fileName = "episode.mkv",
+            seeders = emptyList(),
+            downloading = false,
+            haveBytes = 1,
+            size = 1,
+            bytesPerSecond = null,
+            etaSeconds = null,
+            waitingToPlay = false,
+            complete = true,
+            error = null,
+        )
+    }
+
+    @Test
+    fun `phone download button stays hidden until Advanced mode or its own switch turns it on`() = runComposeUiTest {
+        showPhonePlayer(advancedMode = false, showPrevNextButtons = true)
+        showRelayFile()
+        settle()
+        onNodeWithTag("relay_save").assertDoesNotExist()
+        runBlocking { app.settingsStore.saveAdvancedMode(true) }
+        settle()
+        onNodeWithTag("relay_save").assertExists()
+        runBlocking {
+            app.settingsStore.savePlayback(app.settingsStore.current().playback.copy(showDownloadButton = false))
+        }
+        settle()
+        onNodeWithTag("relay_save").assertDoesNotExist()
+        onNodeWithTag("screenshot").assertExists()
+        runBlocking {
+            app.settingsStore.saveAdvancedMode(false)
+            app.settingsStore.savePlayback(app.settingsStore.current().playback.copy(showDownloadButton = true))
+        }
+        settle()
+        onNodeWithTag("relay_save").assertExists()
+        onNodeWithTag("screenshot").assertDoesNotExist()
+    }
+
     @Test
     fun `desktop player hides seek, skip, screenshot, Hide, and picture-in-picture until they are turned on`() = runComposeUiTest {
         runBlocking {
@@ -997,20 +1056,43 @@ class PlayerControlsUiTest {
                 playback.copy(
                     showSeekButtons = false,
                     showScreenshotButton = false,
+                    showDownloadButton = false,
                     showHideControlsButton = false,
                     showPipButton = false,
                 ),
             )
         }
         player.state.value = player.state.value.copy(paused = true)
+        withRelayCache()
+        showRelayFile()
         showPlayer()
         onNodeWithTag("play_pause").assertExists()
         onNodeWithTag("hide_controls").assertDoesNotExist()
         onNodeWithTag("pip").assertDoesNotExist()
         onNodeWithTag("screenshot").assertDoesNotExist()
+        onNodeWithTag("relay_save").assertDoesNotExist()
         onNodeWithTag("skip_next").assertDoesNotExist()
         onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
         onNodeWithContentDescription("Forward 10 seconds").assertDoesNotExist()
+    }
+
+    @Test
+    fun `desktop download button follows Advanced mode and its own switch`() = runComposeUiTest {
+        runBlocking { app.settingsStore.saveAdvancedMode(false) }
+        player.state.value = player.state.value.copy(paused = true)
+        withRelayCache()
+        showRelayFile()
+        showPlayer()
+        onNodeWithTag("relay_save").assertDoesNotExist()
+        runBlocking { app.settingsStore.saveAdvancedMode(true) }
+        settle()
+        onNodeWithTag("relay_save").assertExists()
+        runBlocking {
+            app.settingsStore.savePlayback(app.settingsStore.current().playback.copy(showDownloadButton = false))
+        }
+        settle()
+        onNodeWithTag("relay_save").assertDoesNotExist()
+        onNodeWithTag("screenshot").assertExists()
     }
 
     @Test

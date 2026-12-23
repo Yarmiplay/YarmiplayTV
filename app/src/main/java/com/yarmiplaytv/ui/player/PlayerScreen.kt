@@ -1009,7 +1009,7 @@ private fun ControlsBar(
                 )
             }
         }, end = {
-            rememberRelaySave(container)?.let { save ->
+            rememberRelaySave(container)?.takeIf { chrome.showDownloadButton }?.let { save ->
                 LabeledIconAction(
                     if (save.saving) Icons.Filled.Downloading else Icons.Filled.Download,
                     if (save.saving) "${save.label} (${(save.fraction * 100).toInt()}%)" else save.label,
