@@ -806,7 +806,7 @@ fun MobilePlayerScreen(container: AppContainer, nav: Navigator) {
                                             onVideo = false,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        rememberRelaySave(container)?.let { RelaySaveButton(it, ::touch, tint = AppColors.Text) }
+                                        rememberRelaySave(container)?.takeIf { showDownloadButton(container, settings) }?.let { RelaySaveButton(it, ::touch, tint = AppColors.Text) }
                                         container.screenshots?.takeIf { state.fileLoaded && showScreenshotButton(container, settings) }?.let { screenshots ->
                                             LabeledIconButton(
                                                 Icons.Filled.PhotoCamera,
@@ -996,7 +996,7 @@ private fun BottomControls(
                 )
             }
             Spacer(Modifier.weight(1f))
-            rememberRelaySave(container)?.let { RelaySaveButton(it, onInteract, onVideo = true) }
+            rememberRelaySave(container)?.takeIf { showDownloadButton(container, settings) }?.let { RelaySaveButton(it, onInteract, onVideo = true) }
             container.screenshots?.takeIf { state.fileLoaded && showScreenshotButton(container, settings) }?.let { screenshots ->
                 LabeledIconButton(Icons.Filled.PhotoCamera, "Screenshot", { screenshots.take(); onInteract() }, Modifier.testTag("screenshot"), tint = Color.White, onVideo = true)
             }
@@ -1175,6 +1175,8 @@ private fun showSeekButtons(container: AppContainer, settings: AppSettings) = se
 private fun showPrevNextButtons(container: AppContainer, settings: AppSettings) = settings.playback.showPrevNextButtons
 
 private fun showScreenshotButton(container: AppContainer, settings: AppSettings) = settings.playback.showScreenshotButton
+
+private fun showDownloadButton(container: AppContainer, settings: AppSettings) = settings.playback.showDownloadButton
 
 private fun showHideControlsButton(container: AppContainer, settings: AppSettings) =
     hideControlsButton && (!desktopPlayer(container) || settings.playback.showHideControlsButton)

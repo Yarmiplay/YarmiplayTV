@@ -242,6 +242,8 @@ class DesktopSettingsTest {
         assertFalse("Phone/tablet labels start off", phoneSettings.iconLabels)
         assertFalse("Phone/tablet seek buttons start off", phoneSettings.playback.showSeekButtons)
         assertFalse("Phone/tablet screenshot button starts off", phoneSettings.playback.showScreenshotButton)
+        assertFalse("TV download button starts off", tvSettings.playback.showDownloadButton)
+        assertFalse("Phone/tablet download button starts off", phoneSettings.playback.showDownloadButton)
         assertTrue("TV Advanced mode starts off", tvSettings.playback.simpleMode)
         assertTrue("TV previous and next start on", tvSettings.playback.showPrevNextButtons)
         assertTrue("Phone/tablet Advanced mode starts off", phoneSettings.playback.simpleMode)
@@ -263,6 +265,7 @@ class DesktopSettingsTest {
             val defaults = store.current()
             assertTrue(defaults.playback.simpleMode)
             assertFalse(defaults.playback.showSeekButtons)
+            assertFalse(defaults.playback.showDownloadButton)
             assertTrue(defaults.playback.showPrevNextButtons)
 
             store.saveAdvancedMode(true)
@@ -273,6 +276,7 @@ class DesktopSettingsTest {
             val saved = SettingsStore(desktopPreferencesDataStore(file, second), isTv = isTv).current()
             assertTrue(saved.playback.showSeekButtons)
             assertFalse(saved.playback.showScreenshotButton)
+            assertTrue(saved.playback.showDownloadButton)
             assertTrue(saved.playback.showPipButton)
             assertTrue(saved.iconLabels)
             assertFalse(saved.playback.showPrevNextButtons)
@@ -294,6 +298,7 @@ class DesktopSettingsTest {
         val settings = SettingsStore(dataStore, isTv = false).current()
         assertFalse(settings.playback.showSeekButtons)
         assertFalse(settings.playback.showScreenshotButton)
+        assertFalse(settings.playback.showDownloadButton)
         assertFalse(settings.playback.showPipButton)
         assertFalse(settings.iconLabels)
         assertTrue(settings.playback.showPrevNextButtons)
@@ -314,6 +319,7 @@ class DesktopSettingsTest {
         val settings = SettingsStore(dataStore, isTv = false).current()
         assertTrue(settings.playback.showSeekButtons)
         assertTrue(settings.playback.showScreenshotButton)
+        assertTrue(settings.playback.showDownloadButton)
         assertTrue(settings.playback.showPipButton)
         assertTrue(settings.iconLabels)
         assertTrue(settings.playback.showPrevNextButtons)
@@ -337,8 +343,75 @@ class DesktopSettingsTest {
         val settings = SettingsStore(dataStore, isTv = true).current()
         assertFalse(settings.playback.showSeekButtons)
         assertFalse(settings.playback.showScreenshotButton)
+        assertFalse(settings.playback.showDownloadButton)
         assertFalse(settings.playback.showPipButton)
         assertFalse(settings.iconLabels)
+        scope.cancel()
+    }
+
+    @Test
+    fun `3_7_19 Advanced mode on keeps the download button with the other extras`() = runBlocking {
+        val folder = tmp.newFolder("upgrade_advanced_on")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val dataStore = desktopPreferencesDataStore(file, scope)
+        dataStore.edit {
+            it[booleanPreferencesKey("pb_chrome_v2")] = true
+            it[booleanPreferencesKey("pb_simple_mode")] = false
+            it[booleanPreferencesKey("icon_labels")] = true
+            it[booleanPreferencesKey("pb_show_seek_buttons")] = true
+            it[booleanPreferencesKey("pb_show_screenshot_button")] = true
+            it[booleanPreferencesKey("pb_show_pip_button")] = true
+            it[booleanPreferencesKey("pb_show_prev_next")] = true
+        }
+        val settings = SettingsStore(dataStore, isTv = false).current()
+        assertTrue(settings.playback.showDownloadButton)
+        assertTrue(settings.playback.showSeekButtons)
+        assertTrue(settings.iconLabels)
+        assertFalse(settings.playback.simpleMode)
+        scope.cancel()
+    }
+
+    @Test
+    fun `3_7_19 Advanced mode off hides the download button`() = runBlocking {
+        val folder = tmp.newFolder("upgrade_advanced_off")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = folder.resolve("settings.preferences_pb")
+        val dataStore = desktopPreferencesDataStore(file, scope)
+        dataStore.edit {
+            it[booleanPreferencesKey("pb_chrome_v2")] = true
+            it[booleanPreferencesKey("pb_simple_mode")] = true
+            it[booleanPreferencesKey("icon_labels")] = false
+            it[booleanPreferencesKey("pb_show_seek_buttons")] = false
+            it[booleanPreferencesKey("pb_show_screenshot_button")] = false
+            it[booleanPreferencesKey("pb_show_pip_button")] = false
+            it[booleanPreferencesKey("pb_show_prev_next")] = true
+        }
+        val settings = SettingsStore(dataStore, isTv = true).current()
+        assertFalse(settings.playback.showDownloadButton)
+        assertFalse(settings.playback.showSeekButtons)
+        assertTrue(settings.playback.showPrevNextButtons)
+        assertTrue(settings.playback.simpleMode)
+        scope.cancel()
+    }
+
+    @Test
+    fun `a saved download switch stays independent of Advanced mode`() = runBlocking {
+        val folder = tmp.newFolder("saved_download")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = SettingsStore(desktopPreferencesDataStore(folder.resolve("settings.preferences_pb"), scope), isTv = false)
+        store.saveAdvancedMode(false)
+        store.savePlayback(store.current().playback.copy(showDownloadButton = true))
+        val settings = store.current()
+        assertTrue(settings.playback.showDownloadButton)
+        assertFalse(settings.playback.showSeekButtons)
+        assertTrue(settings.playback.simpleMode)
+        store.saveAdvancedMode(true)
+        store.savePlayback(store.current().playback.copy(showDownloadButton = false))
+        val mixed = store.current()
+        assertFalse(mixed.playback.showDownloadButton)
+        assertTrue(mixed.playback.showSeekButtons)
+        assertTrue(mixed.iconLabels)
         scope.cancel()
     }
 
@@ -380,6 +453,7 @@ class DesktopSettingsTest {
         assertTrue("desktop Advanced mode starts off", defaults.playback.simpleMode)
         assertFalse(defaults.playback.showSeekButtons)
         assertFalse(defaults.playback.showScreenshotButton)
+        assertFalse(defaults.playback.showDownloadButton)
         assertFalse(defaults.playback.showHideControlsButton)
         assertFalse(defaults.playback.showPipButton)
         assertFalse("desktop previous and next start off", defaults.playback.showPrevNextButtons)
@@ -393,6 +467,7 @@ class DesktopSettingsTest {
             defaults.playback.copy(
                 showSeekButtons = true,
                 showScreenshotButton = true,
+                showDownloadButton = true,
                 showHideControlsButton = true,
                 showPipButton = true,
                 showReadyOnPlayer = true,
@@ -408,6 +483,7 @@ class DesktopSettingsTest {
         assertTrue(saved.iconLabels)
         assertTrue(saved.playback.showSeekButtons)
         assertTrue(saved.playback.showScreenshotButton)
+        assertTrue(saved.playback.showDownloadButton)
         assertTrue(saved.playback.showHideControlsButton)
         assertTrue(saved.playback.showPipButton)
         assertTrue(saved.playback.showReadyOnPlayer)

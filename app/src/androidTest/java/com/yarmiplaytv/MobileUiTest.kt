@@ -151,19 +151,26 @@ class MobileUiTest {
         compose.waitUntil(5_000) {
             container.settings.value.playback.showSeekButtons &&
                 container.settings.value.playback.showScreenshotButton &&
+                container.settings.value.playback.showDownloadButton &&
                 container.settings.value.playback.showPipButton &&
                 container.settings.value.iconLabels
         }
         compose.onNodeWithTag("toggle_prev_next").performScrollTo().performClick()
         compose.waitUntil(5_000) { !container.settings.value.playback.showPrevNextButtons }
+        compose.onNodeWithTag("toggle_download_button").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !container.settings.value.playback.showDownloadButton }
         compose.onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
         compose.waitUntil(5_000) { !container.settings.value.playback.showScreenshotButton }
         compose.onNodeWithTag("toggle_seek_buttons").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
-        compose.waitUntil(5_000) { container.settings.value.playback.showScreenshotButton }
+        compose.waitUntil(5_000) {
+            container.settings.value.playback.showScreenshotButton && container.settings.value.playback.showDownloadButton
+        }
         compose.onNodeWithTag("toggle_advanced_mode").performClick()
         compose.waitUntil(5_000) {
-            !container.settings.value.playback.showSeekButtons && !container.settings.value.iconLabels
+            !container.settings.value.playback.showSeekButtons &&
+                !container.settings.value.playback.showDownloadButton &&
+                !container.settings.value.iconLabels
         }
         compose.onNodeWithTag("toggle_prev_next").performClick()
         compose.waitUntil(5_000) { container.settings.value.playback.showPrevNextButtons }

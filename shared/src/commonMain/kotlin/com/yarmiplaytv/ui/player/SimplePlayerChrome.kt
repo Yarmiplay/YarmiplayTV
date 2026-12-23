@@ -10,6 +10,7 @@ import com.yarmiplaytv.data.PlaybackPrefs
 data class SimplePlayerChrome(
     val showSeekButtons: Boolean,
     val showScreenshotButton: Boolean,
+    val showDownloadButton: Boolean,
     val showPipButton: Boolean,
     val showPrevNextButtons: Boolean,
     val showIconLabels: Boolean,
@@ -22,6 +23,7 @@ fun simplePlayerChrome(playback: PlaybackPrefs, iconLabels: Boolean = false): Si
     SimplePlayerChrome(
         showSeekButtons = playback.showSeekButtons,
         showScreenshotButton = playback.showScreenshotButton,
+        showDownloadButton = playback.showDownloadButton,
         showPipButton = playback.showPipButton,
         showPrevNextButtons = playback.showPrevNextButtons,
         showIconLabels = iconLabels,
@@ -32,11 +34,12 @@ fun simpleShowsIconLabels(settings: AppSettings): Boolean = settings.iconLabels
 
 /**
  * Advanced mode is on only when every extra it owns is on: rewind and forward, screenshot,
- * picture-in-picture where that button exists, and labels under icons. Mixed extras leave it off.
+ * download, picture-in-picture where that button exists, and labels under icons. Mixed extras leave it off.
  */
 fun advancedModeOn(playback: PlaybackPrefs, iconLabels: Boolean, pipApplies: Boolean = true): Boolean =
     playback.showSeekButtons &&
         playback.showScreenshotButton &&
+        playback.showDownloadButton &&
         iconLabels &&
         (!pipApplies || playback.showPipButton)
 
@@ -44,13 +47,14 @@ fun advancedModeOn(playback: PlaybackPrefs, iconLabels: Boolean, pipApplies: Boo
 fun PlaybackPrefs.withAdvancedMode(on: Boolean): PlaybackPrefs = copy(
     showSeekButtons = on,
     showScreenshotButton = on,
+    showDownloadButton = on,
     showPipButton = on,
     simpleMode = !on,
 )
 
 const val ADVANCED_MODE_TITLE = "Advanced mode"
 const val ADVANCED_MODE_NOTE =
-    "Off by default: rewind, forward, screenshot, picture-in-picture and the names under icons stay hidden. " +
+    "Off by default: rewind, forward, screenshot, download, picture-in-picture and the names under icons stay hidden. " +
         "On turns those extras on together. Each extra also has its own switch. Previous and next stay independent."
 const val PREV_NEXT_TITLE = "Previous and next buttons"
 const val PREV_NEXT_NOTE =
@@ -61,6 +65,9 @@ const val SEEK_BUTTONS_NOTE =
     "Rewind and forward in the player. Off leaves play and pause; seeking still works from the bar, keys and gestures."
 const val SCREENSHOT_BUTTON_TITLE = "Show screenshot button"
 const val SCREENSHOT_BUTTON_NOTE = "The camera button in the player. Off, a screenshot shortcut still takes one where the device has it."
+const val DOWNLOAD_BUTTON_TITLE = "Show download button"
+const val DOWNLOAD_BUTTON_NOTE =
+    "The download button that saves a copy of a file playing through the room's file relay. Starts off; Advanced mode turns it on with the other extras."
 const val HIDE_CONTROLS_BUTTON_TITLE = "Show Hide (H) button"
 const val HIDE_CONTROLS_BUTTON_NOTE = "The Hide (H) button on the player. Off, H still hides and shows the controls."
 const val PIP_BUTTON_TITLE = "Show picture-in-picture button"

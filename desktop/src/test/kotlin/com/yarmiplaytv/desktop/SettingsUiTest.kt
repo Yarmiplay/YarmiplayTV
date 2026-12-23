@@ -291,6 +291,10 @@ class SettingsUiTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showSeekButtons }
         onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showScreenshotButton }
+        onNodeWithTag("toggle_download_button").performScrollTo().assertIsDisplayed()
+        assertEquals(false, app.settings.value.playback.showDownloadButton)
+        onNodeWithTag("toggle_download_button").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showDownloadButton }
         onNodeWithTag("toggle_hide_controls_button").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showHideControlsButton }
         onNodeWithTag("toggle_pip_button").performScrollTo().performClick()
@@ -302,6 +306,7 @@ class SettingsUiTest {
         val saved = runBlocking { app.settingsStore.current() }.playback
         assertEquals(true, saved.showSeekButtons)
         assertEquals(true, saved.showScreenshotButton)
+        assertEquals(true, saved.showDownloadButton)
         assertEquals(true, saved.showHideControlsButton)
         assertEquals(true, saved.showPipButton)
         assertEquals(true, saved.showPrevNextButtons)
@@ -317,33 +322,44 @@ class SettingsUiTest {
         onNodeWithTag("settings_category_appearance").performClick()
         onNodeWithTag("toggle_advanced_mode").performScrollTo().assertIsDisplayed()
         assertEquals(false, app.settings.value.playback.showSeekButtons)
+        assertEquals(false, app.settings.value.playback.showDownloadButton)
         assertEquals(false, app.settings.value.iconLabels)
         onNodeWithTag("toggle_advanced_mode").performClick()
         waitUntil(timeoutMillis = 5_000) {
             app.settings.value.playback.showSeekButtons &&
                 app.settings.value.playback.showScreenshotButton &&
+                app.settings.value.playback.showDownloadButton &&
                 app.settings.value.playback.showPipButton &&
                 app.settings.value.iconLabels
         }
         assertEquals(false, app.settings.value.playback.showPrevNextButtons)
+        onNodeWithTag("toggle_download_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { !app.settings.value.playback.showDownloadButton }
+        assertEquals(true, app.settings.value.playback.showSeekButtons)
         onNodeWithTag("toggle_screenshot_button").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { !app.settings.value.playback.showScreenshotButton }
         assertEquals(true, app.settings.value.playback.showSeekButtons)
         onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showScreenshotButton }
+        waitUntil(timeoutMillis = 5_000) {
+            app.settings.value.playback.showScreenshotButton && app.settings.value.playback.showDownloadButton
+        }
         onNodeWithTag("toggle_advanced_mode").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) {
             !app.settings.value.playback.showSeekButtons &&
                 !app.settings.value.playback.showScreenshotButton &&
+                !app.settings.value.playback.showDownloadButton &&
                 !app.settings.value.playback.showPipButton &&
                 !app.settings.value.iconLabels
         }
         onNodeWithTag("toggle_seek_buttons").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showSeekButtons }
+        onNodeWithTag("toggle_download_button").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.playback.showDownloadButton }
         assertEquals(false, app.settings.value.playback.showScreenshotButton)
         val saved = runBlocking { app.settingsStore.current() }
         assertEquals(true, saved.playback.showSeekButtons)
         assertEquals(false, saved.playback.showScreenshotButton)
+        assertEquals(true, saved.playback.showDownloadButton)
         assertEquals(false, saved.iconLabels)
     }
 

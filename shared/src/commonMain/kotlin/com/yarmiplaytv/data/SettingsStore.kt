@@ -234,6 +234,11 @@ data class PlaybackPrefs(
     val showSeekButtons: Boolean = false,
     /** The screenshot camera button. Off by default; a screenshot shortcut still takes one where the device has it. */
     val showScreenshotButton: Boolean = false,
+    /**
+     * The download button that saves a copy of a file playing through the room's file relay. Off by default;
+     * Advanced mode turns it on with the other extras.
+     */
+    val showDownloadButton: Boolean = false,
     /** Desktop player: the Hide (H) button. Off by default; H still hides and shows the controls. */
     val showHideControlsButton: Boolean = false,
     /** The picture-in-picture button. Off by default; picture-in-picture can still open from a shortcut where the device has one. */
@@ -285,6 +290,7 @@ data class PlaybackPrefs(
 internal data class MigratedPlayerChrome(
     val showSeekButtons: Boolean,
     val showScreenshotButton: Boolean,
+    val showDownloadButton: Boolean,
     val showHideControlsButton: Boolean,
     val showPipButton: Boolean,
     val showPrevNextButtons: Boolean,
@@ -659,6 +665,7 @@ class SettingsStore(
         val showPlaybackStats = booleanPreferencesKey("pb_show_stats")
         val showSeekButtons = booleanPreferencesKey("pb_show_seek_buttons")
         val showScreenshotButton = booleanPreferencesKey("pb_show_screenshot_button")
+        val showDownloadButton = booleanPreferencesKey("pb_show_download_button")
         val showHideControlsButton = booleanPreferencesKey("pb_show_hide_controls")
         val showPipButton = booleanPreferencesKey("pb_show_pip_button")
         val showReadyOnPlayer = booleanPreferencesKey("pb_show_ready_on_player")
@@ -747,6 +754,7 @@ class SettingsStore(
                 stayConnectedMinimized = !isTv,
                 showSeekButtons = false,
                 showScreenshotButton = false,
+                showDownloadButton = false,
                 showHideControlsButton = false,
                 showPipButton = false,
                 showReadyOnPlayer = !isDesktop,
@@ -815,6 +823,7 @@ class SettingsStore(
                 showPlaybackStats = p[Keys.showPlaybackStats] ?: false,
                 showSeekButtons = chrome.showSeekButtons,
                 showScreenshotButton = chrome.showScreenshotButton,
+                showDownloadButton = chrome.showDownloadButton,
                 showHideControlsButton = chrome.showHideControlsButton,
                 showPipButton = chrome.showPipButton,
                 showReadyOnPlayer = p[Keys.showReadyOnPlayer] ?: defaults.playback.showReadyOnPlayer,
@@ -1312,7 +1321,7 @@ class SettingsStore(
     }
 
     /**
-     * Advanced mode turns rewind, forward, screenshot, picture-in-picture and labels under icons on or off
+     * Advanced mode turns rewind, forward, screenshot, download, picture-in-picture and labels under icons on or off
      * together. Previous and next stay as they are. The switch itself is derived from those extras.
      */
     suspend fun saveAdvancedMode(on: Boolean) {
@@ -1321,6 +1330,7 @@ class SettingsStore(
             current.playback.copy(
                 showSeekButtons = on,
                 showScreenshotButton = on,
+                showDownloadButton = on,
                 showPipButton = on,
                 simpleMode = !on,
             ),
@@ -1336,6 +1346,7 @@ class SettingsStore(
     private fun migratedPlayerChrome(p: Preferences, defaults: AppSettings): MigratedPlayerChrome {
         val storedSeek = p[Keys.showSeekButtons]
         val storedScreenshot = p[Keys.showScreenshotButton]
+        val storedDownload = p[Keys.showDownloadButton]
         val storedPip = p[Keys.showPipButton]
         val storedHide = p[Keys.showHideControlsButton]
         val storedPrev = p[Keys.showPrevNextButtons]
@@ -1358,10 +1369,15 @@ class SettingsStore(
             !isDesktop && !chromeMigrated && !oldSimpleOn -> true
             else -> defaults.iconLabels
         }
-        val advanced = showSeekButtons && showScreenshotButton && showPipButton && iconLabels
+        // Saves from before the download switch: keep Advanced mode as it was. On TV, picture-in-picture is
+        // often missing, so Advanced mode there did not require that extra.
+        val previousAdvanced = showSeekButtons && showScreenshotButton && iconLabels && (isTv || showPipButton)
+        val showDownloadButton = storedDownload ?: previousAdvanced
+        val advanced = previousAdvanced && showDownloadButton
         return MigratedPlayerChrome(
             showSeekButtons = showSeekButtons,
             showScreenshotButton = showScreenshotButton,
+            showDownloadButton = showDownloadButton,
             showHideControlsButton = showHideControlsButton,
             showPipButton = showPipButton,
             showPrevNextButtons = showPrevNextButtons,
@@ -1458,6 +1474,7 @@ class SettingsStore(
             it[Keys.showPlaybackStats] = prefs.showPlaybackStats
             it[Keys.showSeekButtons] = prefs.showSeekButtons
             it[Keys.showScreenshotButton] = prefs.showScreenshotButton
+            it[Keys.showDownloadButton] = prefs.showDownloadButton
             it[Keys.showHideControlsButton] = prefs.showHideControlsButton
             it[Keys.showPipButton] = prefs.showPipButton
             it[Keys.showReadyOnPlayer] = prefs.showReadyOnPlayer
