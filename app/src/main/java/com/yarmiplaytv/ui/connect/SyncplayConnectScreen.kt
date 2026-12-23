@@ -60,6 +60,8 @@ import com.yarmiplaytv.ui.shared.connectionStatusLine
 import com.yarmiplaytv.ui.shared.lanServerLabel
 import com.yarmiplaytv.ui.shared.rememberSyncplayConnectModel
 import com.yarmiplaytv.ui.shared.savedRoomLabel
+import com.yarmiplaytv.ui.shared.savedRoomServerLabel
+import com.yarmiplaytv.ui.shared.savedRoomTestId
 import com.yarmiplaytv.ui.shared.serverStatusLine
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.SurfaceInk
@@ -108,7 +110,13 @@ fun SyncplayConnectScreen(container: AppContainer, nav: Navigator) {
                     Spacer(Modifier.width(10.dp))
                     rooms.forEach { r ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ActionButton(savedRoomLabel(r), { model.pick(r); connect() }, Modifier.testTag("known_room_${r.room}"), icon = if (r.saved) Icons.Filled.Star else Icons.Filled.Groups)
+                            ActionButton(
+                                savedRoomLabel(r),
+                                { model.pick(r); connect() },
+                                Modifier.testTag("known_room_${savedRoomTestId(r)}"),
+                                icon = if (r.saved) Icons.Filled.Star else Icons.Filled.Groups,
+                                subtitle = savedRoomServerLabel(r),
+                            )
                             if (r.autoSkip) Text("Skips openings", color = AppColors.TextDim, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 IconAction(

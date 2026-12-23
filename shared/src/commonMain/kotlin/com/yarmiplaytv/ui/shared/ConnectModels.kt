@@ -220,6 +220,17 @@ fun roomsOnServer(rooms: List<SavedRoom>, server: String?, current: String): Lis
 /** A saved or recent room's button text: its name, or the room itself. */
 fun savedRoomLabel(room: SavedRoom): String = room.label.ifBlank { ManagedRooms.label(room.room) }
 
+/** "host:port", with IPv6 in brackets, so the same room name on two servers stays distinct. */
+fun savedRoomServerLabel(host: String, port: Int): String = "${ServerTlsFormat.urlHost(host)}:$port"
+
+fun savedRoomServerLabel(room: SavedRoom): String = savedRoomServerLabel(room.host, room.port)
+
+/** Room name and server, for chips and pickers that mix rooms from different servers. */
+fun savedRoomPlaceLabel(room: SavedRoom): String = "${savedRoomLabel(room)} · ${savedRoomServerLabel(room)}"
+
+/** Test tag suffix: the room's key, so two rooms with the same name stay unique. */
+fun savedRoomTestId(room: SavedRoom): String = room.key
+
 /** "Connected at home via 192.168.1.20 · verified as myname.duckdns.org", when the server was reached at home. */
 fun connectionRouteLine(room: RoomState): String? {
     val route = room.route?.takeIf { it.atHome } ?: return null

@@ -117,7 +117,7 @@ class StoreListingScreenshots {
 
         runBlocking { app.settingsStore.saveTheme("dark") }
         show { MobileRoomScreen(app, Navigator(mutableStateListOf(Screen.Home, Screen.SyncplayConnect))) }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("known_room_anime-club").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("known_room_myname.duckdns.org:8999/anime-club").fetchSemanticsNodes().isNotEmpty() }
         shot(out, "04-join")
 
         show { MobileSettingsScreen(app, Navigator(mutableStateListOf(Screen.Settings))) }

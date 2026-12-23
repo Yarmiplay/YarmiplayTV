@@ -64,6 +64,34 @@ describe("SavedRooms", () => {
     expect(rooms.some((r) => r.room === "a")).toBe(false);
   });
 
+  it("the same room name on two servers stays two rooms", () => {
+    let rooms = SavedRooms.save([], room("club", 1, { host: "one.example", saved: true, label: "Club" }));
+    rooms = SavedRooms.save(rooms, room("club", 2, { host: "two.example", saved: true, label: "Club" }));
+    expect(rooms).toHaveLength(2);
+    expect(rooms.map((r) => keyOf(r)).sort()).toEqual(["one.example:8999/club", "two.example:8999/club"]);
+    expect(SavedRooms.serverLabel("one.example", 8999)).toBe("one.example:8999");
+    expect(SavedRooms.serverLabel("::1", 8999)).toBe("[::1]:8999");
+
+    const first = rooms.find((r) => r.host === "one.example")!;
+    rooms = SavedRooms.setSaved(rooms, keyOf(first), false);
+    expect(rooms.find((r) => r.host === "one.example")!.saved).toBe(false);
+    expect(rooms.find((r) => r.host === "two.example")!.saved).toBe(true);
+
+    rooms = SavedRooms.forget(rooms, keyOf(first));
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].host).toBe("two.example");
+    expect(rooms[0].room).toBe("club");
+    expect(rooms[0].saved).toBe(true);
+  });
+
+  it("rejoining one server does not overwrite the same room name on another", () => {
+    let rooms = [room("club", 1, { host: "one.example", saved: true, label: "Club" })];
+    rooms = SavedRooms.visited(rooms, room("club", 9, { host: "two.example" }));
+    expect(rooms).toHaveLength(2);
+    expect(rooms.find((r) => r.host === "one.example")).toMatchObject({ label: "Club", saved: true });
+    expect(rooms.find((r) => r.host === "two.example")).toMatchObject({ room: "club", saved: false });
+  });
+
   it("the web's LAN name rides at the end of the line and survives a rejoin", () => {
     const withLan = room("anime", 5, { lanName: "home-lan.duckdns.org" });
     const line = SavedRooms.encode([withLan]);

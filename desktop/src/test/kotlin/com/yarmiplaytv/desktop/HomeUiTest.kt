@@ -163,7 +163,7 @@ class HomeUiTest {
             "Browse and play from your Jellyfin or Plex server",
             "Open a video or add media folders",
             "Play videos from a PC or NAS over SMB or FTP",
-            "Rejoin Saturday anime night on syncplay.example-friends-server.net",
+            "Rejoin Saturday anime night on syncplay.example-friends-server.net:8999",
         ).forEach { text ->
             assertTrue("missing \"$text\"", onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         }

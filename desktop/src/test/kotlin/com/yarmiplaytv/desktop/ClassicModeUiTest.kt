@@ -242,8 +242,23 @@ class ClassicModeUiTest {
 
         // Known rooms can be forgotten from the same list.
         onNodeWithTag("classic_room_pick").performClick()
-        onNodeWithTag("classic_forget_anime-club").performClick()
+        onNodeWithTag("classic_forget_myname.duckdns.org:8999/anime-club").performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.savedRooms.none { it.room == "anime-club" } }
+    }
+
+    @Test
+    fun `rooms with the same name on two servers show each server`() = runComposeUiTest {
+        runBlocking {
+            app.settingsStore.saveRoom(SavedRoom("one.example", 8999, true, "Sam", "club", label = "Club", lastUsedMillis = 4))
+            app.settingsStore.saveRoom(SavedRoom("two.example", 8998, true, "Sam", "club", label = "Club", lastUsedMillis = 3))
+        }
+        show()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("classic_room_pick").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("classic_room_pick").performClick()
+        onNodeWithTag("classic_known_one.example:8999/club").assertIsDisplayed()
+        onNodeWithTag("classic_known_two.example:8998/club").assertIsDisplayed()
+        onNodeWithText("Club  ·  one.example:8999").assertIsDisplayed()
+        onNodeWithText("Club  ·  two.example:8998").assertIsDisplayed()
     }
 
     @Test

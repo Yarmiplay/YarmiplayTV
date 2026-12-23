@@ -119,6 +119,8 @@ import com.yarmiplaytv.ui.shared.lanServerLabel
 import com.yarmiplaytv.ui.shared.rememberSyncplayConnectModel
 import com.yarmiplaytv.ui.shared.roomsOnServer
 import com.yarmiplaytv.ui.shared.savedRoomLabel
+import com.yarmiplaytv.ui.shared.savedRoomServerLabel
+import com.yarmiplaytv.ui.shared.savedRoomTestId
 import androidx.compose.ui.graphics.Color
 import com.yarmiplaytv.ui.theme.AppColors
 import com.yarmiplaytv.ui.theme.LocalClassicChrome
@@ -1374,14 +1376,13 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
         }
         DropdownMenu(pick, { pick = false }) {
             rooms.forEach { r ->
-                val elsewhere = r !in here
                 DropdownMenuItem(
-                    { Text(savedRoomLabel(r) + if (elsewhere) "  ·  ${formatServerAddress(r.host, r.port.toString())}" else "") },
+                    { Text("${savedRoomLabel(r)}  ·  ${savedRoomServerLabel(r)}") },
                     { pick = false; model.pick(r) },
-                    Modifier.testTag("classic_known_${r.room}"),
+                    Modifier.testTag("classic_known_${savedRoomTestId(r)}"),
                     trailingIcon = {
                         Row {
-                            IconButton({ pick = false; naming = r }, Modifier.size(32.dp).testTag("classic_star_${r.room}")) {
+                            IconButton({ pick = false; naming = r }, Modifier.size(32.dp).testTag("classic_star_${savedRoomTestId(r)}")) {
                                 Icon(
                                     if (r.saved) Icons.Filled.Star else Icons.Filled.StarBorder,
                                     contentDescription = if (r.saved) "Rename or unsave" else "Save this room",
@@ -1391,7 +1392,7 @@ private fun RoomField(container: AppContainer, model: SyncplayConnectModel, ente
                             }
                             IconButton(
                                 { container.scope.launch { container.settingsStore.forgetSavedRoom(r.key) } },
-                                Modifier.size(32.dp).testTag("classic_forget_${r.room}"),
+                                Modifier.size(32.dp).testTag("classic_forget_${savedRoomTestId(r)}"),
                             ) { Icon(Icons.Filled.Close, contentDescription = "Forget", tint = AppColors.TextDim, modifier = Modifier.size(18.dp)) }
                         }
                     },

@@ -107,6 +107,8 @@ import com.yarmiplaytv.ui.shared.rememberJellyfinLoginModel
 import com.yarmiplaytv.ui.shared.rememberPlexLoginModel
 import com.yarmiplaytv.ui.shared.rememberSyncplayConnectModel
 import com.yarmiplaytv.ui.shared.serverDetail
+import com.yarmiplaytv.ui.shared.savedRoomServerLabel
+import com.yarmiplaytv.ui.shared.savedRoomTestId
 import com.yarmiplaytv.ui.shared.serverTag
 import com.yarmiplaytv.ui.shared.signOutOfServer
 import com.yarmiplaytv.ui.theme.AppColors
@@ -446,12 +448,12 @@ private fun KnownRoomRow(container: AppContainer, model: SyncplayConnectModel, r
         onClick = ::join,
         color = AppColors.Surface,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().testTag("known_room_${room.room}"),
+        modifier = Modifier.fillMaxWidth().testTag("known_room_${savedRoomTestId(room)}"),
     ) {
         Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 { if (room.saved) container.scope.launch { container.settingsStore.setRoomSaved(room.key, false) } else naming = room.label },
-                Modifier.testTag("star_${room.room}"),
+                Modifier.testTag("star_${savedRoomTestId(room)}"),
             ) {
                 Icon(
                     if (room.saved) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -463,15 +465,15 @@ private fun KnownRoomRow(container: AppContainer, model: SyncplayConnectModel, r
                 Text(room.label.ifBlank { ManagedRooms.label(room.room) }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val where = listOfNotNull(
                     ManagedRooms.label(room.room).takeIf { room.label.isNotBlank() },
-                    "${room.host}:${room.port}",
+                    savedRoomServerLabel(room),
                     room.username.takeIf { it.isNotBlank() }?.let { "as $it" },
                     "skips openings".takeIf { room.autoSkip },
                 ).joinToString(" · ")
                 Text(where, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
-            TextButton(::join, Modifier.testTag("rejoin_${room.room}")) { Text("Rejoin") }
+            TextButton(::join, Modifier.testTag("rejoin_${savedRoomTestId(room)}")) { Text("Rejoin") }
             Box {
-                IconButton({ menu = true }, Modifier.testTag("room_menu_${room.room}")) { Icon(Icons.Filled.MoreVert, "More") }
+                IconButton({ menu = true }, Modifier.testTag("room_menu_${savedRoomTestId(room)}")) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(menu, { menu = false }) {
                     if (room.saved) {
                         DropdownMenuItem({ Text("Rename") }, { menu = false; naming = room.label })
@@ -479,7 +481,7 @@ private fun KnownRoomRow(container: AppContainer, model: SyncplayConnectModel, r
                     } else {
                         DropdownMenuItem({ Text("Save…") }, { menu = false; naming = "" })
                     }
-                    DropdownMenuItem({ Text("Forget") }, { menu = false; container.scope.launch { container.settingsStore.forgetSavedRoom(room.key) } }, Modifier.testTag("forget_${room.room}"))
+                    DropdownMenuItem({ Text("Forget") }, { menu = false; container.scope.launch { container.settingsStore.forgetSavedRoom(room.key) } }, Modifier.testTag("forget_${savedRoomTestId(room)}"))
                 }
             }
         }

@@ -109,7 +109,8 @@ are also at [tv.yarmiplay.com/terms](../terms/).
 ### Recent and saved rooms
 
 Every room you join is listed under **Recent rooms** on the join screen, with its server and your name. Tap
-one (or **Rejoin**) to join it again without typing anything.
+one (or **Rejoin**) to join it again without typing anything. On TV, each saved or recent room chip shows the
+room name and the server, so the same room name on two servers stays easy to tell apart.
 
 Rooms you come back to often can be **saved**: tap the star next to a room, give it a name if you like (for
 example "Anime night"), and it moves to **Saved rooms** at the top. Saved rooms stay until you remove them;

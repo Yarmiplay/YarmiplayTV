@@ -74,7 +74,7 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean, showServerLi
                 )
                 ConnectionStatus.DISCONNECTED -> HomeCard(
                     HomeCardKind.ROOM, Icons.Filled.Groups, "Join a Syncplay room",
-                    settings.savedRooms.firstOrNull()?.let { if (tv) "Rejoin ${savedRoomLabel(it)}" else "Rejoin ${savedRoomLabel(it)} on ${it.host}" }
+                    settings.savedRooms.firstOrNull()?.let { "Rejoin ${savedRoomLabel(it)} on ${savedRoomServerLabel(it)}" }
                         ?: "Watch in sync with friends",
                     null, roomTarget,
                 )

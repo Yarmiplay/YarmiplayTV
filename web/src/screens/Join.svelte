@@ -131,7 +131,7 @@
                   {:else}
                     <b>{label(r)}</b>
                   {/if}
-                  <span class="dim small address">{r.host}:{r.port} · {ManagedRooms.label(r.room)} · as {r.username}</span>
+                  <span class="dim small address">{SavedRooms.serverLabel(r.host, r.port)} · {ManagedRooms.label(r.room)} · as {r.username}</span>
                 </div>
                 <button class="button small" onclick={() => rejoin(r)}><Icon name="login" size={18} />Rejoin</button>
                 <details class="menu">
