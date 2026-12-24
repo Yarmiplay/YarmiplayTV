@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Attaches files to the GitHub release of the tag being built ($GITHUB_REF_NAME), creating the release if it
-# doesn't exist yet. release.yml's Windows, macOS and Linux jobs all call it, in either order or at the same time.
+# doesn't exist yet. release.yml's Windows and Linux jobs and mac.yml all call it, in any order or at the same time.
 #
 #   scripts/publish-release.sh FILE...
 #

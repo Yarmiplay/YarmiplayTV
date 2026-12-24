@@ -144,9 +144,8 @@ jobs:
       matrix:
         # Built on 24.04 so the packages also run there; linux-packages.yml installs and plays them on 26.04.
         # The Linux installer is packaged with Ubuntu's OpenJDK 17 (Temurin crashes after WebRTC loads).
-        # macos-latest is arm64, like the release's .dmg (see release.yml for why not Intel). When none is free,
-        # rerun-unstarted.yml runs the job again.
-        os: [windows-latest, macos-latest, ubuntu-24.04]
+        # macOS has its own workflow, mac.yml.
+        os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -192,7 +191,7 @@ jobs:
       - name: Desktop tests and installers
         env:
           SYNCPLAY_TEST_SERVER: 127.0.0.1:8999
-          # The Windows and macOS runners have no usable OpenGL for libmpv; Linux tests playback on Mesa.
+          # The Windows runner has no usable OpenGL for libmpv; Linux tests playback on Mesa.
           YARMIPLAYTV_SKIP_MPV_TESTS: ${{ runner.os != 'Linux' && '1' || '' }}
         run: |
           python - <<'EOF'
@@ -255,7 +254,6 @@ jobs:
             desktop/build/compose/binaries/main/exe/*.exe
             desktop/build/compose/binaries/main/msi/*.msi
             desktop/build/compose/binaries/main/portable/*.zip
-            desktop/build/compose/binaries/main/dmg/*.dmg
             desktop/build/compose/binaries/main/deb/*.deb
             desktop/build/compose/binaries/main/appimage/*.AppImage
           if-no-files-found: error

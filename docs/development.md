@@ -152,10 +152,10 @@ adb shell am instrument -w -r com.yarmiplaytv.test/com.yarmiplaytv.YarmiplayTest
 
 - unit tests and the protocol test against a real Syncplay server;
 - instrumented tests on an API 34 phone emulator;
-- desktop tests on Windows, macOS and Ubuntu, building installers and installing/playing a clip with the `.deb` on Ubuntu;
+- desktop tests on Windows and Ubuntu, building installers and installing/playing a clip with the `.deb` on Ubuntu;
 - uploads the sideload APK artifact, which `pages.yml` publishes on the download page.
 
-GitHub sometimes has no free macOS runner, and cancels a job none has taken after 15 minutes, which fails the run (`Build`, or `Release` without its `.dmg`). [.github/workflows/rerun-unstarted.yml](../.github/workflows/rerun-unstarted.yml) then runs that job again, up to three attempts in all. It leaves a run alone when any job really failed or when a newer run of the branch has replaced it.
+macOS has its own workflow, [.github/workflows/mac.yml](../.github/workflows/mac.yml): the same desktop tests and the `.dmg` on `main` and pull requests, and the `.dmg` of a release tag. GitHub often has no free macOS runner, and cancels a job none has taken after 15 minutes; apart from `Build` and `Release`, that holds nothing else up. [.github/workflows/rerun-unstarted.yml](../.github/workflows/rerun-unstarted.yml) runs such a job again, for about a day for `macOS` and up to three attempts for the others. It leaves a run alone when any job really failed or was cancelled by someone, or when a newer run of the branch has replaced it. So a release can be out before its `.dmg`: the download page offers the previous one until `macOS` attaches it.
 
 [.github/workflows/linux-packages.yml](../.github/workflows/linux-packages.yml) runs when the packaging changes, which includes every version bump. Besides the store packages it installs and plays the `.deb` and the AppImage on Ubuntu 26.04, and the AppImage on SteamOS ([scripts/steamos-test.sh](../scripts/steamos-test.sh)): a container of Valve's own packages for the stable Steam Deck version, at the Deck's screen size. It uploads a `steamos-screenshot`. The Deck's GPU, controls and Gaming Mode need a real Deck.
 
@@ -204,7 +204,7 @@ python scripts/fake_peer.py --room tvtest --name Peer --script (
 
 ## Download site & update mechanism
 
-The download page at `tv.yarmiplay.com` is built by `scripts/download_site.py` and published by [.github/workflows/pages.yml](../.github/workflows/pages.yml) after every green `Build` run on `main` and after every `Release` run (or manually from the Actions tab). It includes every artifact from that run whose name starts with `yarmiplaytv-`, while the Windows `.exe`/`.msi`/portable zip, macOS `.dmg`, Linux `.deb`, and Linux AppImage come from the latest GitHub release. The page's wording and layout come from `scripts/download_site.py` on `main`; its version, patch notes, manual and pictures come from the release. Files are matched to platforms by extension (`.apk`, `.exe`/`.msi`/`.zip`, `.dmg`/`.pkg`, `.deb`/`.rpm`/`.AppImage`).
+The download page at `tv.yarmiplay.com` is built by `scripts/download_site.py` and published by [.github/workflows/pages.yml](../.github/workflows/pages.yml) after every green `Build` run on `main`, after every `Release` run, and when `macOS` has added a release's `.dmg` (or manually from the Actions tab). It includes every artifact from that run whose name starts with `yarmiplaytv-`, while the Windows `.exe`/`.msi`/portable zip, macOS `.dmg`, Linux `.deb`, and Linux AppImage come from the latest GitHub release. The page's wording and layout come from `scripts/download_site.py` on `main`; its version, patch notes, manual and pictures come from the release. Files are matched to platforms by extension (`.apk`, `.exe`/`.msi`/`.zip`, `.dmg`/`.pkg`, `.deb`/`.rpm`/`.AppImage`).
 
 The page's `version.json` lists each platform's package, version, and SHA-256 for the in-app update check (signed with the release key). For search engines, the site includes structured data and `sitemap.xml`; Google Search Console uses the repository variable `GOOGLE_SITE_VERIFICATION`, and each deploy notifies [IndexNow](https://www.indexnow.org/) with the key in `pages.yml`. To preview locally:
 
@@ -248,7 +248,7 @@ git tag -a v3.4.0 -m "3.4.0"
 git push origin main v3.4.0
 ```
 
-[.github/workflows/release.yml](../.github/workflows/release.yml) builds and publishes all targets for the tag.
+[.github/workflows/release.yml](../.github/workflows/release.yml) builds and publishes all targets for the tag, except the macOS `.dmg`, which [mac.yml](../.github/workflows/mac.yml) attaches when GitHub has a Mac free.
 
 ### Google Play
 

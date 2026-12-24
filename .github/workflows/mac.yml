@@ -1,0 +1,169 @@
+name: macOS
+
+# The Mac app, apart from Build and Release: GitHub is short of Macs, and cancels a job that none has taken after 15
+# minutes. rerun-unstarted.yml then runs this one again, for about a day, while everything else goes on without it.
+#
+# - For main and pull requests: the desktop tests and the .dmg, like Build does on Windows and Linux.
+# - For a version tag: the .dmg (Apple Silicon; needs Homebrew mpv), attached to the tag's release. pages.yml then puts
+#   it on the download page, which keeps the previous one until then.
+#
+# macos-latest is arm64. Not an Intel runner: under Rosetta an x86_64 app can't load the arm64 libmpv Homebrew installs
+# on Apple Silicon, so it couldn't play anything there.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    # Not looked at for tags.
+    paths-ignore: &unrelated
+      - web/**
+      - .github/workflows/web.yml
+      - .github/actions/web-libav/**
+      - codegraph/**
+      - .github/workflows/code-graph.yml
+      - scripts/update-codegraph.sh
+      - scripts/graphify-requirements.txt
+      - scripts/graphify-requirements.in
+      - .graphifyignore
+  pull_request:
+    paths-ignore: *unrelated
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Optional third-party API credentials for the builds (repository secrets, never in the repository); empty leaves them off or user-supplied.
+env:
+  MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+  ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+  OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
+  SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
+
+jobs:
+  desktop:
+    if: github.ref_type != 'tag'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Without a ready-made wheel, pip compiles cryptography from source, which outlasts a short wait.
+      - name: Start a real Syncplay server
+        run: |
+          (
+            git clone --depth 1 https://github.com/Syncplay/syncplay "$RUNNER_TEMP/syncplay" &&
+              pip install --prefer-binary "twisted[tls]" certifi pyopenssl service_identity idna &&
+              python "$RUNNER_TEMP/syncplay/syncplayServer.py" --port 8999
+          ) > "$RUNNER_TEMP/syncplay-server.log" 2>&1 &
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Desktop tests and the .dmg
+        env:
+          SYNCPLAY_TEST_SERVER: 127.0.0.1:8999
+          # The runner has no usable OpenGL for libmpv; Build tests playback on Linux.
+          YARMIPLAYTV_SKIP_MPV_TESTS: "1"
+        run: |
+          for _ in $(seq 360); do nc -z 127.0.0.1 8999 && break; sleep 1; done
+          if ! nc -z 127.0.0.1 8999; then
+            cat "$RUNNER_TEMP/syncplay-server.log"; echo "::error::syncplay-server didn't start"; exit 1
+          fi
+          chmod +x gradlew
+          ./gradlew --stacktrace :player-mpv-desktop:test :desktop:test :desktop:packageDistributionForCurrentOS
+
+      - name: jpackage logs
+        if: failure()
+        run: cat desktop/build/compose/logs/*/*.txt || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yarmiplaytv-desktop-macOS
+          path: desktop/build/compose/binaries/main/dmg/*.dmg
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-screenshots-macOS
+          path: desktop/build/desktop-screenshots/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: desktop-test-reports-macOS
+          path: |
+            **/build/reports/tests/
+            **/hs_err_pid*.log
+            ${{ runner.temp }}/syncplay-server.log
+
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against appVersion
+        id: version
+        run: |
+          version=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match appVersion $version"; exit 1
+          fi
+          desktop=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' desktop/build.gradle.kts)
+          echo "desktop appVersion $desktop"
+          echo "VERSION=$desktop" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: .dmg
+        run: |
+          chmod +x gradlew
+          ./gradlew --stacktrace -PdesktopOnly :desktop:packageDmg
+          mkdir macos
+          cp desktop/build/compose/binaries/main/dmg/*.dmg macos/
+          ls -l macos
+
+      - name: jpackage logs
+        if: failure()
+        run: cat desktop/build/compose/logs/*/*.txt || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg-${{ env.VERSION }}
+          path: macos/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach the .dmg to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_ID: ${{ vars.WINGET_PACKAGE_ID }}
+          AUR_PACKAGE: ${{ vars.AUR_PACKAGE }}
+          SNAP_NAME: ${{ vars.SNAP_NAME }}
+          FLATHUB_REPO: ${{ vars.FLATHUB_REPO }}
+        run: bash scripts/publish-release.sh macos/*

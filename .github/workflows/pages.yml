@@ -8,7 +8,7 @@ name: Download page
 # The browser version (web/) is built from main at /watch/.
 on:
   workflow_run:
-    workflows: [Build, Release, Web]
+    workflows: [Build, Release, macOS, Web]
     types: [completed]
   workflow_dispatch:
 
@@ -32,9 +32,13 @@ jobs:
     # released, and without new installers the page comes out the same. A main Build counts when it failed
     # too: the APK job can succeed while a desktop job is cancelled before any runner takes it, and the page
     # then publishes that APK instead of leaving the previous version's file under the new version.
+    # macOS counts once it has added a release's .dmg, not each time it got no Mac.
     if: >-
       github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' &&
-      (github.event.workflow_run.name == 'Release' || github.event.workflow_run.head_branch == 'main'))
+      (github.event.workflow_run.name == 'macOS'
+      && (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch != 'main')
+      || github.event.workflow_run.name != 'macOS'
+      && (github.event.workflow_run.name == 'Release' || github.event.workflow_run.head_branch == 'main')))
     runs-on: ubuntu-latest
     # Long enough to build the player's FFmpeg when its cache is gone.
     timeout-minutes: 30
