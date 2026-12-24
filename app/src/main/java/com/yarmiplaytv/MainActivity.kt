@@ -179,6 +179,7 @@ class MainActivity : ComponentActivity() {
         container.updates.exitApp = { exit(this) }
         deviceKind = DeviceUi.kind(this, intent)
         container.deviceKind = deviceKind
+        container.systemName = "Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
         container.micPermissions.delegate = androidMicPermissions
         com.yarmiplaytv.ui.mobile.LocalVideoOpener.open = { uri, play -> openExternalVideo(android.net.Uri.parse(uri), play) }
         val app = application as YarmiplayTvApp

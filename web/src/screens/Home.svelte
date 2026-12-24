@@ -7,6 +7,7 @@
   import { serverLabel } from "../lib/data/savedRooms";
   import { keepsFolders } from "../lib/local/library";
   import { sources } from "../app/media";
+  import { notesForWeb } from "../lib/ui/whatsNew";
   import Icon from "../components/Icon.svelte";
   import MediaTile from "../components/MediaTile.svelte";
   import type { MediaItem, MediaSource } from "../lib/media";
@@ -59,7 +60,10 @@
 
   const inRoom = $derived(room?.status === "CONNECTED");
   const ready = $derived(room?.users.filter((u) => u.isReady).length ?? 0);
-  const whatsNew = $derived($settings.lastSeenVersion !== version ? buildInfo.releases.find((r) => r.version === version) : null);
+  /** After an update, never on a first visit (context.ts), and only what's about the browser version. */
+  const whatsNew = $derived(
+    $settings.lastSeenVersion !== version ? notesForWeb(buildInfo.releases.find((r) => r.version === version)?.text ?? "") : [],
+  );
 
 </script>
 
@@ -69,10 +73,10 @@
     <h1>YarmiplayTV</h1>
   </header>
 
-  {#if whatsNew}
+  {#if whatsNew.length}
     <section class="card new">
       <h2>What's new in {version}</h2>
-      <p>{whatsNew.text}</p>
+      {#each whatsNew as paragraph}<p>{paragraph}</p>{/each}
       <button class="button quiet" onclick={() => changeSettings((s) => ({ ...s, lastSeenVersion: version }))}><Icon name="check" size={18} />Got it</button>
     </section>
   {/if}
@@ -89,7 +93,7 @@
         {:else if lastRoom}
           Last: {lastRoom.label || ManagedRooms.display(lastRoom.room)} on {lastRoom.host}
         {:else}
-          Watch together on a YarmiplayServerTV
+          Watch together with friends
         {/if}
       </span>
     </button>

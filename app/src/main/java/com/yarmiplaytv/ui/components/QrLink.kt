@@ -45,6 +45,9 @@ internal fun qrModules(url: String): List<BooleanArray>? = runCatching {
 /** [url] without its scheme and trailing slash, for reading off the screen: "tv.yarmiplay.com/manual". */
 internal fun shortUrl(url: String): String = url.substringAfter("://").removeSuffix("/")
 
+/** [shortUrl] of the address to type; a filled-in form ("…/issues/new?body=…") is only worth scanning. */
+private fun typedUrl(url: String): String = shortUrl(if ("?body=" in url) url.substringBefore('?') else url)
+
 /** A link opened on the TV: a QR code to scan with a phone, and the address to type. Back closes it. */
 @Composable
 fun QrLinkDialog(title: String, url: String, onDismiss: () -> Unit) {
@@ -58,7 +61,7 @@ fun QrLinkDialog(title: String, url: String, onDismiss: () -> Unit) {
                 Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                 Text("Scan with your phone, or type the address.", color = AppColors.TextDim, textAlign = TextAlign.Center)
                 if (modules != null) QrCode(modules, Modifier.size(280.dp).testTag("qr_code"))
-                Text(shortUrl(url), style = MaterialTheme.typography.titleLarge, color = AppColors.Accent, textAlign = TextAlign.Center)
+                Text(typedUrl(url), style = MaterialTheme.typography.titleLarge, color = AppColors.Accent, textAlign = TextAlign.Center)
                 ActionButton("Close", onDismiss, Modifier.focusRequester(close), icon = Icons.Filled.Close)
             }
             }

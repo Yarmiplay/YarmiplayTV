@@ -201,6 +201,11 @@ class PlaylistController(
     private var pendingInstantPlay: String? = null
     /** The entry the room last asked this device to open. */
     private var requestedEntry: String? = null
+    /** Opens the file that last failed to open again; see [retryFailed]. */
+    private var retry: (() -> Unit)? = null
+    /** Why a file last failed to open, without its name, for a problem report. */
+    var lastError: String? = null
+        private set
     /** Asks whether to play a file whose server's certificate couldn't be verified; another load takes it away. */
     private var certificateQuestion: Job? = null
 
@@ -415,6 +420,15 @@ class PlaylistController(
     private fun failed(p: PendingLoad, error: String?) {
         pending = null
         dropInstantPlay(p.media.fileName)
+        lastError = (error ?: "Playback failed").replace(p.media.fileName, "(file)")
+        retry = {
+            // The room's entry is looked up again: its server may have another address or copy by now.
+            if (p.fromRoom && !Filenames.isUrl(p.media.fileName)) {
+                loadFromRoom(p.media.fileName, p.resetPosition)
+            } else {
+                load(p.media, p.resetPosition, p.fromRoom, keepSoloQueue = true)
+            }
+        }
         _status.value = PlaylistStatus.Failed(p.media.fileName, error ?: "Playback failed")
         sync.postLocal("Could not play ${p.media.fileName}: $error", isError = true)
     }
@@ -1275,6 +1289,8 @@ class PlaylistController(
                 remember(localPlayable(uri))
             } catch (e: Exception) {
                 val name = com.yarmiplaytv.network.NetworkUris.fileName(uri) ?: uri.substringAfterLast('/')
+                lastError = (e.message ?: "Couldn't open this file").replace(name, "(file)")
+                retry = { playLocal(uri, inRoom) }
                 _status.value = PlaylistStatus.Failed(name, e.message ?: "Couldn't open this file")
                 _openPlayerRequests.value++
                 return@launch
@@ -1397,6 +1413,12 @@ class PlaylistController(
     /** Asks the UI to show the player screen (e.g. back from the desktop's picture-in-picture window). */
     fun showPlayer() {
         _openPlayerRequests.value++
+    }
+
+    /** "Try again" on the card of a file that failed to open. */
+    fun retryFailed() {
+        if (_status.value !is PlaylistStatus.Failed) return
+        retry?.invoke()
     }
 
     fun dismissStatus() {

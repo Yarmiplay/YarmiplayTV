@@ -47,8 +47,8 @@ Android asks you to allow installing apps from your browser.
 
 Open [tv.yarmiplay.com/watch](../watch/) in Chrome, Edge, Firefox or Safari: nothing to install. The browser
 version joins rooms on a YarmiplayServerTV 1.8 or later that has HTTPS set up (its DuckDNS certificate); the host's
-**Watch in a browser** link opens the join screen with the server and room filled in. Plain Syncplay servers need
-the app, because browsers can't open their kind of connection.
+**Watch in a browser** link opens the join screen with the server and room filled in. Rooms on `syncplay.pl` and
+other Syncplay servers need the app, because browsers can't connect to them.
 
 At home, some routers can't reach their own public address from inside, which the apps work around and a browser
 can't. On the computer running YarmiplayServerTV, type `localhost` as the server and allow the browser to reach
@@ -469,7 +469,7 @@ your copy was installed:
 The home screen also says when there's a new version: the app looks when it starts and every few hours while it
 runs (a Google Play copy asks Google Play; on a TV, its notice opens the app's Play Store page). Turn off **Check for updates when the app starts** in the same section
 to only check when you ask. After an
-update, the home screen shows what's new once; **Settings > About > What's new** has it any time, and the
+update, the home screen shows once what's new for that device; **Settings > About > What's new** has it any time, and the
 [patch notes](../changelog/) page has every version's.
 
 ## Settings
@@ -510,8 +510,15 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 - **Updates:** checking for and installing new versions.
 - **About:** the version, what's new, this manual, the website, privacy, the community rules, the source code,
   reporting a problem, and open-source licenses. On a TV, these links show a QR code to open on your phone.
+  **Report a problem** opens a new issue on GitHub (you need a GitHub account) with the app's version, your device
+  and the last playback error filled in; server and file names are left out, and nothing is sent until you post it.
 
 ## Troubleshooting
+
+### A video doesn't open
+
+**Try again** on the message opens it once more, which is enough after a dropped connection or a server that was
+still starting. In a room, the app also looks the file up on your servers again.
 
 ### The mouse lags when the window is focused (Windows)
 

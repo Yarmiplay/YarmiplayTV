@@ -114,6 +114,30 @@ class UntrustedCertificateTest {
         awaitTrue("the error") { playlist.status.value is PlaylistStatus.Failed }
         assertTrue(player.asked.isEmpty())
     }
+
+    @Test
+    fun tryAgainOpensAFailedFileAgain() {
+        val video = File(tmp.newFolder(), "Movie.mkv").apply { writeBytes(byteArrayOf(0)) }
+        val playlist = PlaylistController(
+            scope, SyncController(scope, player), player, MutableStateFlow(null), local, MediaLocator(local, MutableStateFlow(emptyList())),
+        )
+        val uri = FileLocalLibrary.uriOf(video.toPath())
+        onMain { playlist.retryFailed() }
+        onMain { playlist.playLocal(uri, inRoom = false) }
+        awaitTrue("the file to open") { player.loads.size == 1 }
+        onMain { playlist.retryFailed() }
+        assertEquals("nothing failed yet", 1, player.loads.size)
+        repeat(2) { again ->
+            onMain { player.events.tryEmit(PlayerEvent.EndFile(uri, "Connection reset")) }
+            awaitTrue("the error") { playlist.status.value is PlaylistStatus.Failed }
+            assertEquals("Connection reset", playlist.lastError)
+            onMain { playlist.retryFailed() }
+            assertEquals(PlaylistStatus.Loading("Movie.mkv"), playlist.status.value)
+            assertEquals(again + 2, player.loads.size)
+        }
+        onMain { player.finishLoading(10.0) }
+        awaitTrue("playing") { playlist.status.value == PlaylistStatus.Idle }
+    }
 }
 
 private class CountingPlayer : FakePlayer() {

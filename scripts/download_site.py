@@ -133,6 +133,11 @@ PLAY_TEST = ("Google Play", "test/", "Join the test")
 # The desktop app's store screenshots, published under <site>/screenshots/ for the Linux packages' metainfo
 # (packaging/linux/com.yarmiplay.TV.metainfo.xml).
 SCREENSHOTS = os.path.join("docs", "store", "screenshots")
+# The pictures on the main page: (address on the site, what it shows). One the site doesn't have is left out.
+SHOTS = (
+    ("screenshots/2-player-in-room.png", "The player in a room, with the chat beside the video"),
+    ("manual/screenshots/desktop/desktop-room.png", "A room with its shared playlist, chat and everyone in it"),
+)
 
 
 def linux_stores(flathub_id=None, snap_name=None, aur_package=None):
@@ -464,10 +469,16 @@ BASE_CSS = """ :root { --bg:#0E1116; --surface:#151A21; --surface2:#1E242E; --li
 
 
 def render_page(downloads, version, built, short_link=None, docs=(), site_url=None,
-                google_verification=None, preview=False, stores=(), watch=WATCH_PATH):
+                google_verification=None, preview=False, stores=(), watch=WATCH_PATH, shots=()):
     """downloads: {platform key: [Download]}; docs: the DOCS entries published next to it; stores: linux_stores();
-    watch: the browser version's address. Returns the page as a str."""
+    watch: the browser version's address; shots: the SHOTS the site has. Returns the page as a str."""
     cards = []
+    shots_section = "" if not shots else (
+        '<section class="section" aria-labelledby="look">\n <h2 id="look">See it in action</h2>\n <div class="shots">'
+        + "".join(f'<figure><a href="{html.escape(src)}"><img src="{html.escape(src)}" alt="{html.escape(text)}" '
+                  f'width="1920" height="1080" loading="lazy"></a><figcaption>{html.escape(text)}</figcaption></figure>'
+                  for src, text in shots)
+        + "</div>\n</section>\n")
     play_test = any(folder == PLAY_TEST[1].rstrip("/") for _, folder, _, _ in docs)
     store_links = dict(STORE_LINKS, linux=[(label, url, "Updates automatically") for label, _, url, _ in stores])
     if play_test:
@@ -539,6 +550,10 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  h2 {{ font-size:clamp(1.6em,3vw,2.1em); letter-spacing:-.02em; margin:0 0 .25em; }}
  .sub {{ color:var(--muted); margin:0 0 1.6em; font-size:1.05em; }}
  .features {{ display:grid; grid-template-columns:repeat(4,1fr); gap:1em; }}
+ .shots {{ display:grid; grid-template-columns:repeat(2,1fr); gap:1.25em; margin-top:1.2em; }}
+ .shots figure {{ margin:0; }}
+ .shots img {{ width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:14px; }}
+ .shots figcaption {{ color:var(--muted); font-size:.93em; margin-top:.6em; }}
  .feature {{ background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:1.4em; }}
  .fi {{ width:2.75em; height:2.75em; border-radius:.75em; background:var(--tint); color:var(--accent); display:flex;
        align-items:center; justify-content:center; margin-bottom:.9em; }}
@@ -611,6 +626,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  @media (max-width:1060px) {{ .grid, .features {{ grid-template-columns:repeat(2,1fr); }} }}
  @media (max-width:900px) {{
   .hero {{ grid-template-columns:1fr; gap:2em; padding-top:1em; }}
+  .shots {{ grid-template-columns:1fr; }}
   .art {{ max-width:30em; margin:0 auto; }}
  }}
  @media (max-width:760px) {{ footer {{ grid-template-columns:1fr 1fr; }} footer > div:first-child {{ grid-column:1/-1; }} }}
@@ -645,7 +661,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  <p class="sub">A Syncplay client with mpv built in, made for the couch as much as the desk.</p>
  <div class="features">{features}</div>
 </section>
-<section class="section" id="download" aria-labelledby="get-it">
+{shots_section}<section class="section" id="download" aria-labelledby="get-it">
  <h2 id="get-it">Get {NAME}</h2>
  <p class="sub">One app for Google TV, Android phones and tablets, and every computer.</p>
  <div class="grid">
@@ -1126,7 +1142,8 @@ def build(dist, out, version, site_url, desktop_version=None, google_verificatio
     pages.append(WATCH_PATH)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(render_page(by_platform(downloads), version, built, short_link, docs, site_url,
-                            google_verification, preview, stores))
+                            google_verification, preview, stores,
+                            shots=[s for s in SHOTS if os.path.isfile(os.path.join(out, *s[0].split("/")))]))
     if site_url:
         with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8") as f:
             f.write(sitemap(site_url, pages, now.strftime("%Y-%m-%d")))

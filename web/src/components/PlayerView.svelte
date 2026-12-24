@@ -759,7 +759,8 @@
         <p class="mono">{status.fileName}</p>
         <p class="dim">{status.reason}</p>
         <div class="row">
-          <label class="button">
+          {#if status.kind === "failed"}<button class="button" onclick={() => session?.retryFailed()}>Try again</button>{/if}
+          <label class="button" class:quiet={status.kind === "failed"}>
             Pick file
             <input type="file" accept="video/*,audio/*,.mkv,.avi,.ts,.m2ts,.webm,.mp3,.flac,.aac,.m4a,.ogg,.opus,.wav" onchange={(e) => pickFile(e, true)} hidden />
           </label>
@@ -1079,7 +1080,7 @@
     display: grid;
     place-content: center;
     justify-items: center;
-    gap: 8px;
+    gap: 0;
     text-align: center;
     padding: 16px;
   }
@@ -1104,7 +1105,7 @@
     background: var(--surface);
     color: var(--on-surface, var(--text));
     margin: 0;
-    padding: 4px 16px;
+    padding: 8px 16px;
     width: 100%;
   }
   .sheet > .row {

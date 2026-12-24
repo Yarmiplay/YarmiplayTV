@@ -118,6 +118,21 @@ class PlayerStatusCardUiTest {
     }
 
     @Test
+    fun `a file that failed to play offers Try again first`() = runComposeUiTest {
+        app.deviceKind = DeviceKind.PHONE
+        runBlocking(main) { setPlaylistStatus(PlaylistStatus.Failed("Movie.mkv", "Connection reset")) }
+        show(360.dp, 800.dp)
+        onNodeWithText("Couldn't play this file").assertExists()
+        listOf("Try again", "Dismiss").forEach { assertSingleLine(it, allowEllipsis = false) }
+        val card = onNodeWithTag("not_found").fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("retry_file", "dismiss_status").map { onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        buttons.forEach { assertInside(it, card, "action") }
+        assertNoOverlap(buttons)
+        assertTrue("Try again comes first", buttons[0].left < buttons[1].left)
+        assertTrue(onAllNodesWithTag("pick_file").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun `phone landscape keeps the card on the video in one row`() = runComposeUiTest {
         showMissingFile(800.dp, 360.dp, DeviceKind.PHONE)
         assertCardOnVideo()

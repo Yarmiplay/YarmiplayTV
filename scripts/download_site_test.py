@@ -38,10 +38,16 @@ class DownloadSiteLinuxTest(unittest.TestCase):
                 page = f.read()
             self.assertIn("YarmiplayTV.AppImage", page)
             self.assertIn("Steam Deck", page)
+            for src, text in download_site.SHOTS:
+                self.assertTrue(os.path.isfile(os.path.join(out, *src.split("/"))), src)
+                self.assertIn(f'src="{src}" alt="{text}"', page)
             with open(os.path.join(out, "version.json"), encoding="utf-8") as f:
                 manifest = f.read()
             self.assertIn("linux-appimage", manifest)
             self.assertIn("YarmiplayTV.AppImage", manifest)
+
+    def test_a_page_without_pictures_has_no_section_for_them(self):
+        self.assertNotIn("See it in action", download_site.render_page({}, "3.7.15", "today"))
 
 
 if __name__ == "__main__":

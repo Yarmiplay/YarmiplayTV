@@ -161,6 +161,10 @@ export class RoomSession {
   readonly toasts = new Store<FeedMessage | null>(null);
   readonly blocked = new Store<Set<string>>(new Set());
   readonly status = new Store<PlaylistStatus>({ kind: "idle" });
+  /** Why a file last failed to open, without its name, for a problem report. */
+  lastError: string | null = null;
+  /** The file that last failed to open; see [retryFailed]. */
+  private failed: { media: NowPlaying; resetPosition: boolean; fromRoom: boolean } | null = null;
   readonly nowPlaying = new Store<NowPlaying | null>(null);
   readonly canUndo = new Store(false);
   readonly connectionError = new Store<string | null>(null);
@@ -813,6 +817,8 @@ export class RoomSession {
     } catch (e) {
       if (token !== this.loadToken) return;
       const reason = (e as Error).message || "Playback failed";
+      this.lastError = reason.replaceAll(media.fileName, "(file)");
+      this.failed = { media, resetPosition, fromRoom };
       this.status.set({ kind: "failed", fileName: media.fileName, reason });
       this.postLocal(`Could not play ${media.fileName}: ${reason}`, true);
       return;
@@ -1124,6 +1130,15 @@ export class RoomSession {
     const media = localNowPlaying(entry);
     if (s.kind === "notFound") this.known.set(s.fileName, { ...media, fileName: s.fileName });
     await this.load(s.kind === "notFound" ? { ...media, fileName: s.fileName } : media, true, true);
+  }
+
+  /** "Try again" on the card of a file that failed to open. */
+  async retryFailed() {
+    const f = this.failed;
+    if (this.status.value.kind !== "failed" || !f) return;
+    // The room's entry is looked up again: its server may have another address or copy by now.
+    if (f.fromRoom && !Filenames.isUrl(f.media.fileName)) await this.loadFromRoom(f.media.fileName, f.resetPosition);
+    else await this.load(f.media, f.resetPosition, f.fromRoom);
   }
 
   dismissStatus() {

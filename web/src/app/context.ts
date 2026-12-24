@@ -6,7 +6,7 @@ import { RoomSession } from "../lib/sync/room";
 import type { DeviceAuth } from "../lib/syncplay/yarmiplay";
 import { BrowserDeviceKeys } from "../lib/yarmiplay/deviceKeys";
 import { sources } from "./media";
-import { onSettingsChanged, settings } from "./settings";
+import { changeSettings, onSettingsChanged, settings } from "./settings";
 
 /** The app's one of everything: settings, this device's files, the player and the room. */
 
@@ -29,6 +29,10 @@ const deviceAuth: DeviceAuth = {
 /** The room session, made once the player exists (it needs the player's canvases). */
 export const session = new Store<RoomSession | null>(null);
 export const player = new Store<MediaPlayer | null>(null);
+
+// A first visit has nothing new to tell (WhatsNew.kt's onLaunch): it only remembers this version, without a card.
+// After [session], which a settings change reaches.
+if (!settings.value.lastSeenVersion) changeSettings((s) => ({ ...s, lastSeenVersion: buildInfo.version }));
 
 export function attachPlayer(p: MediaPlayer) {
   player.set(p);

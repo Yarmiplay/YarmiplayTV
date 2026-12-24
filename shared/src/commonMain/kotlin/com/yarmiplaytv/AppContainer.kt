@@ -138,6 +138,9 @@ class AppContainer(
     /** Set by the UI host; decides the default Syncplay name and which UI is shown. */
     var deviceKind: DeviceKind = DeviceKind.TV
 
+    /** The operating system (and on Android the device's model), for a problem report. */
+    var systemName: String = "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
+
     private val initial: AppSettings = runBlocking { settingsStore.current() }
     val settings: StateFlow<AppSettings> = settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, initial)
     private val serverCheckTicks = MutableStateFlow(0)

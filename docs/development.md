@@ -240,10 +240,10 @@ Every download-page update verifies the SHA-256 against `version.json` before in
 
 ## Releasing
 
-Bump the version with `scripts/bump-version.py`: it updates `appVersion` in `app/build.gradle.kts` (`versionCode` derives from it) and `desktop/build.gradle.kts`, and adds a `<release>` entry to [packaging/linux/com.yarmiplay.TV.metainfo.xml](../packaging/linux/com.yarmiplay.TV.metainfo.xml) (`--android-only` / `--desktop-only` bump only one). Run `scripts/android-safety-net.ps1`, commit, and push a tag matching the Android version:
+Bump the version with `scripts/bump-version.py`: it updates `appVersion` in `app/build.gradle.kts` (`versionCode` derives from it) and `desktop/build.gradle.kts`, and adds a `<release>` entry to [packaging/linux/com.yarmiplay.TV.metainfo.xml](../packaging/linux/com.yarmiplay.TV.metainfo.xml) (`--android-only` / `--desktop-only` bump only one). Give each change its own `--notes`; one that starts with the devices it's about (`Android`, `Android TV`, `Phones`, `Tablets`, `Computers`, `Windows`, `macOS`, `Linux`, `Web`, joined with commas or "and") only shows on their home screen after the update, and every note stays in the full list. Run `scripts/android-safety-net.ps1`, commit, and push a tag matching the Android version:
 
 ```powershell
-python scripts/bump-version.py 3.4.0 --notes "What changed."
+python scripts/bump-version.py 3.4.0 --notes "What changed everywhere." --notes "Linux: what changed only there."
 git tag -a v3.4.0 -m "3.4.0"
 git push origin main v3.4.0
 ```

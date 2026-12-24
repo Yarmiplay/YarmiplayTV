@@ -779,7 +779,7 @@ private fun CenterStatus(
                     is PlaylistStatus.Failed -> status.fileName to status.reason
                     else -> "" to ""
                 }
-                // A file that wasn't found starts on Search again; one that failed to play, on Dismiss.
+                // A file that wasn't found starts on Search again; one that failed to play, on Try again.
                 val notFound = status is PlaylistStatus.NotFound
                 // Room and Playlist open over this card. Drawing it as well would cover the panel.
                 if (!(notFound && sideOpen)) {
@@ -792,14 +792,13 @@ private fun CenterStatus(
                             if (notFound) {
                                 MissingFileActions(container, nav, file, mediaSource != null, focus, onOpenPanel)
                             } else {
+                                // It was found, so connecting a server wouldn't help.
                                 StatusActions(Modifier.padding(top = 8.dp), expand = true) {
+                                    StatusButton("Try again", { container.playlist.retryFailed() }, Modifier.focusRequester(focus), primary = true, expand = true)
                                     if (mediaSource != null) {
-                                        StatusButton("Pick manually", { nav.push(Screen.Search(pickFor = file)) }, icon = Icons.Filled.Search, primary = true, expand = true)
-                                    } else {
-                                        StatusButton("Connect Jellyfin", { nav.push(Screen.JellyfinLogin) }, primary = true, expand = true)
-                                        StatusButton("Connect Plex", { nav.push(Screen.PlexLogin) }, expand = true)
+                                        StatusButton("Pick manually", { nav.push(Screen.Search(pickFor = file)) }, icon = Icons.Filled.Search, expand = true)
                                     }
-                                    StatusButton("Dismiss", { container.playlist.dismissStatus() }, Modifier.focusRequester(focus), expand = true)
+                                    StatusButton("Dismiss", { container.playlist.dismissStatus() }, expand = true)
                                 }
                             }
                         }

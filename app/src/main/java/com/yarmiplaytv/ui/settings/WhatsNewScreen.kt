@@ -33,6 +33,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.yarmiplaytv.AppContainer
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.ui.components.ActionButton
 import com.yarmiplaytv.ui.components.IconAction
 import com.yarmiplaytv.ui.components.QrLinkDialog
@@ -82,16 +83,18 @@ fun WhatsNewScreen(container: AppContainer) {
     if (showLink) QrLinkDialog("All patch notes", CHANGELOG_URL) { showLink = false }
 }
 
-/** The version the home screen's What's new card is about, or null when there's nothing new to show. */
+/** The version the home screen's What's new card is about, or null when there's nothing new for a TV to show. */
 fun whatsNewCardVersion(lastSeenVersion: String, appVersion: String): String? =
-    WhatsNew.cardVersion(lastSeenVersion, appVersion)?.takeIf { ReleaseNotes.of(it) != null }
+    WhatsNew.cardVersion(lastSeenVersion, appVersion)?.takeIf { tvNews(it).isNotEmpty() }
+
+private fun tvNews(version: String): List<String> =
+    WhatsNew.forDevice(ReleaseNotes.of(version)?.paragraphs.orEmpty(), WhatsNew.labels(DeviceKind.TV))
 
 /** "What's new in 1.8.5" on the home screen, once after an update; opening or hiding it doesn't show it again. */
 @Composable
 fun TvWhatsNewCard(container: AppContainer, nav: Navigator, modifier: Modifier = Modifier) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val version = whatsNewCardVersion(settings.lastSeenVersion, container.appVersion) ?: return
-    val note = ReleaseNotes.of(version) ?: return
     fun seen() = container.scope.launch { container.settingsStore.saveLastSeenVersion(version) }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TvTile(onClick = { seen(); nav.push(Screen.WhatsNew) }, modifier = Modifier.weight(1f).testTag("whats_new_card"), focusedScale = 1.02f) {
@@ -100,7 +103,7 @@ fun TvWhatsNewCard(container: AppContainer, nav: Navigator, modifier: Modifier =
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text("What's new in $version", style = MaterialTheme.typography.titleMedium)
-                    Text(note.paragraphs.firstOrNull().orEmpty(), style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tvNews(version).first(), style = MaterialTheme.typography.bodySmall, color = AppColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

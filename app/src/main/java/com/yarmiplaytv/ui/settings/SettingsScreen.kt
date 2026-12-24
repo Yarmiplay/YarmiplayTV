@@ -635,7 +635,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     TvSettingsCategory.ABOUT -> {
                 Text("YarmiplayTV ${BuildConfig.VERSION_NAME} · Syncplay protocol 1.7 · mpv (libmpv)", color = AppColors.TextDim)
                 ValueRow("What's new", "Open", { nav.push(Screen.WhatsNew) }, subtitle = "This version's changes")
-                aboutLinks.forEach { link ->
+                aboutLinks(container).forEach { link ->
                     ValueRow(link.title, shortUrl(link.url), { qr = link }, Modifier.testTag(link.tag), subtitle = link.subtitle)
                 }
                 ValueRow("Open-source licenses", "View", { nav.push(Screen.Licenses) }, subtitle = "mpv, FFmpeg and the other parts this app is built on")

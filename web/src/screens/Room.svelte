@@ -2,6 +2,7 @@
   import { go, session as sessionStore } from "../app/context";
   import ChatPanel from "../components/ChatPanel.svelte";
   import Icon from "../components/Icon.svelte";
+  import ServerHelp from "../components/ServerHelp.svelte";
   import PeoplePanel from "../components/PeoplePanel.svelte";
   import PlaylistPanel from "../components/PlaylistPanel.svelte";
   import type { RoomState } from "../lib/syncplay/client";
@@ -25,8 +26,9 @@
   {#if !room || room.status === "DISCONNECTED"}
     <section class="card empty">
       <h1>Not in a room</h1>
-      <p class="dim">Join a room on a YarmiplayServerTV to watch together.</p>
+      <p class="dim">Got a link from a friend? Open it and the room is filled in. Otherwise join with the server and room name they use.</p>
       <button class="button" onclick={() => go("#/join")}><Icon name="login" size={20} />Join a room</button>
+      <ServerHelp />
     </section>
   {:else}
     <header>

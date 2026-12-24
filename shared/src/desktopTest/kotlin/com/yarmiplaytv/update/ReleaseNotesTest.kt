@@ -1,5 +1,6 @@
 package com.yarmiplaytv.update
 
+import com.yarmiplaytv.DeviceKind
 import com.yarmiplaytv.data.SettingsStore
 import com.yarmiplaytv.data.desktopSettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,20 @@ class ReleaseNotesTest {
         assertNull("downgrade", WhatsNew.cardVersion("2.1.0", "2.0.0", notes))
         assertNull("no notes", WhatsNew.cardVersion("1.9.0", "2.0.1", notes))
         assertNull("development build", WhatsNew.cardVersion("1.9.0", "dev", notes))
+    }
+
+    @Test
+    fun `the card tells each device only about itself`() {
+        val notes = listOf("Chat is faster.", "Linux: the AppImage plays again.", "Windows and macOS: smoother.", "Android TV: bigger text.", "Web: links open.", "One thing: this is for everyone.")
+        val everyone = listOf("Chat is faster.", "One thing: this is for everyone.")
+        fun shown(kind: DeviceKind, os: String) = WhatsNew.forDevice(notes, WhatsNew.labels(kind, os)) - everyone.toSet()
+        assertEquals(listOf("The AppImage plays again."), shown(DeviceKind.DESKTOP, "Linux"))
+        assertEquals(listOf("Smoother."), shown(DeviceKind.DESKTOP, "Windows 11"))
+        assertEquals(listOf("Smoother."), shown(DeviceKind.DESKTOP, "Mac OS X"))
+        assertEquals("Android's os.name is Linux too", listOf("Bigger text."), shown(DeviceKind.TV, "Linux"))
+        assertEquals(emptyList<String>(), shown(DeviceKind.PHONE, "Linux"))
+        assertEquals(everyone, WhatsNew.forDevice(everyone, WhatsNew.labels(DeviceKind.PHONE)))
+        assertEquals(emptyList<String>(), WhatsNew.forDevice(ReleaseNotes.of("3.7.23")!!.paragraphs, WhatsNew.labels(DeviceKind.TV)))
     }
 
     @Test

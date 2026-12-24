@@ -135,6 +135,24 @@ class InstantPlaylistPlayTest {
     }
 
     @Test
+    fun `try again looks the room's entry up again and opens it`() {
+        val (_, playlist) = join(instantPlay = true)
+        onMain { playlist.addFilenameToRoomPlaylist("Two.mkv") }
+        awaitTrue("the new file to load") { player.loaded == "http://$JF/Two.mkv" }
+        // As the real players do when a file doesn't open: nothing is loaded any more, then the event.
+        onMain {
+            player.state.value = player.state.value.copy(fileLoaded = false)
+            player.events.tryEmit(com.yarmiplaytv.player.PlayerEvent.EndFile("http://$JF/Two.mkv", "Connection reset"))
+        }
+        awaitTrue("the error") { playlist.status.value is PlaylistStatus.Failed }
+        onMain { player.loaded = null; playlist.retryFailed() }
+        awaitTrue("the file to load again") { player.loaded == "http://$JF/Two.mkv" }
+        onMain { player.finishLoading(100.0) }
+        awaitTrue("the file to open") { playlist.status.value == PlaylistStatus.Idle }
+        assertEquals("Two.mkv", onMain { playlist.nowPlaying.value?.fileName })
+    }
+
+    @Test
     fun `switching away before the added file opens cancels instant play`() {
         val (_, playlist) = join(instantPlay = true)
         onMain { playlist.addFilenameToRoomPlaylist("Two.mkv") }

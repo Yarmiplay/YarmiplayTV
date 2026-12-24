@@ -93,7 +93,8 @@ private fun ReleaseNoteCard(note: ReleaseNote, current: Boolean) {
 fun WhatsNewCard(container: AppContainer, nav: Navigator, modifier: Modifier = Modifier, desktop: Boolean = false) {
     val settings by container.settings.collectAsStateWithLifecycle()
     val version = WhatsNew.cardVersion(settings.lastSeenVersion, container.appVersion) ?: return
-    val note = ReleaseNotes.of(version) ?: return
+    val news = WhatsNew.forDevice(ReleaseNotes.of(version)?.paragraphs.orEmpty(), WhatsNew.labels(container.deviceKind))
+    if (news.isEmpty()) return
     fun seen() = container.scope.launch { container.settingsStore.saveLastSeenVersion(version) }
     // The card's own click, so hovering and pressing highlight it within its rounded corners.
     Card(
@@ -109,7 +110,7 @@ fun WhatsNewCard(container: AppContainer, nav: Navigator, modifier: Modifier = M
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text("What's new in $version", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    note.paragraphs.firstOrNull().orEmpty(),
+                    news.first(),
                     color = AppColors.TextDim,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = if (desktop) Int.MAX_VALUE else 2,

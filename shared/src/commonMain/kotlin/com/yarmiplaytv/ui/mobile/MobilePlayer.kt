@@ -1411,6 +1411,8 @@ private fun CenterStatus(
                                         ActionLabel("Search servers")
                                     }
                                 }
+                            } else {
+                                Button({ container.playlist.retryFailed() }, Modifier.testTag("retry_file")) { ActionLabel("Try again") }
                             }
                             OutlinedButton({ container.playlist.dismissStatus() }, Modifier.testTag("dismiss_status")) { ActionLabel("Dismiss") }
                         }

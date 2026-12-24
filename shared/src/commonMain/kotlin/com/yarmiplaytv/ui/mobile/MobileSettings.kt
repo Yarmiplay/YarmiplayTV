@@ -46,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -1014,7 +1015,9 @@ private fun ThemeChoices(container: AppContainer) {
                 Text(theme.label, style = MaterialTheme.typography.bodyLarge)
                 Text(theme.description, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
             }
-            RadioButton(theme == chosen, onClick = null)
+            // Snow's accent is its background: the mark would be invisible there.
+            val mark = if (AppColors.Accent == AppColors.Background) AppColors.Text else AppColors.Accent
+            RadioButton(theme == chosen, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = mark))
         }
     }
     Text(THEME_NOTE, color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -1282,7 +1285,7 @@ private fun AboutSettings(container: AppContainer, nav: Navigator) {
     )
     Spacer(Modifier.size(8.dp))
     MenuCard("What's new", "This version's changes", Modifier.testTag("about_whats_new")) { nav.push(Screen.WhatsNew) }
-    aboutLinks.forEach { link ->
+    aboutLinks(container).forEach { link ->
         MenuCard(link.title, link.subtitle, Modifier.testTag(link.tag), external = true) { uriHandler.openUri(link.url) }
     }
     MenuCard("Open-source licenses", "mpv, FFmpeg and the other parts this app is built on") { nav.push(Screen.Licenses) }

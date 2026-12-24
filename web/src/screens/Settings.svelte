@@ -1,9 +1,10 @@
 <script lang="ts">
   import buildInfo from "virtual:build-info";
-  import { changeSettings, go, library, route, settings, version } from "../app/context";
+  import { changeSettings, go, library, route, session, settings, version } from "../app/context";
   import { keepsFolders, type MediaFolder } from "../lib/local/library";
   import { UnpauseMode } from "../lib/syncplay/models";
   import { SUBTITLE_LANGUAGES } from "../lib/subtitles/search";
+  import { problemReportUrl } from "../lib/ui/problemReport";
   import { THEME_NOTE, THEMES } from "../lib/ui/theme";
   import { listInputDevices, listOutputDevices, supportsSinkId } from "../lib/voice/devices";
   import type { VoiceAudioDevice } from "../lib/voice/engine";
@@ -418,7 +419,7 @@
             <a href="https://tv.yarmiplay.com/privacy/" target="_blank" rel="noopener"><Icon name="shield" />Privacy policy</a>
             <a href="https://tv.yarmiplay.com/terms/" target="_blank" rel="noopener"><Icon name="description" />Community rules</a>
             <a href="https://github.com/Yarmiplay/YarmiplayTV" target="_blank" rel="noopener"><Icon name="code" />Source code</a>
-            <a href="https://github.com/Yarmiplay/YarmiplayTV/issues" target="_blank" rel="noopener"><Icon name="bug_report" />Report a problem</a>
+            <a href={problemReportUrl(version, navigator.userAgent, $session?.lastError ?? null)} target="_blank" rel="noopener"><Icon name="bug_report" />Report a problem</a>
             <a href="https://github.com/Yarmiplay/YarmiplayServerTV#readme" target="_blank" rel="noopener"><Icon name="dns" />YarmiplayServerTV</a>
           </div>
           <h3>What's new</h3>

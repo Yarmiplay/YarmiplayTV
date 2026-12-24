@@ -6,6 +6,7 @@
   import * as ManagedRooms from "../lib/syncplay/managedRooms";
   import { isLoopbackHost } from "../lib/syncplay/transport";
   import Icon from "../components/Icon.svelte";
+  import ServerHelp from "../components/ServerHelp.svelte";
 
   /**
    * Joining a room (MobileConnect.kt for the web): the server takes the whole width with the port under it; saved and
@@ -218,9 +219,7 @@
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="button" type="submit" disabled={!complete || connecting}><Icon name="login" size={20} />{connecting ? "Joining…" : "Join room"}</button>
-    <p class="dim small">
-      Browsers can join YarmiplayServerTV 1.8 or later with HTTPS set up. Plain Syncplay servers need the YarmiplayTV app.
-    </p>
+    <ServerHelp />
   </form>
 </main>
 

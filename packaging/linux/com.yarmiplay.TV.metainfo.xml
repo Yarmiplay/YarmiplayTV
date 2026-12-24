@@ -48,11 +48,11 @@
   <screenshots>
     <screenshot type="default">
       <caption>Join a room, or open videos from Jellyfin, Plex or your own folders</caption>
-      <image type="source" width="1024" height="576">https://tv.yarmiplay.com/screenshots/1-home.png</image>
+      <image type="source" width="1920" height="1080">https://tv.yarmiplay.com/screenshots/1-home.png</image>
     </screenshot>
     <screenshot>
       <caption>The player in a Syncplay room</caption>
-      <image type="source" width="1024" height="576">https://tv.yarmiplay.com/screenshots/2-player-in-room.png</image>
+      <image type="source" width="1920" height="1080">https://tv.yarmiplay.com/screenshots/2-player-in-room.png</image>
     </screenshot>
   </screenshots>
 
@@ -86,6 +86,15 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.24" date="2026-12-24">
+      <description>
+        <p>When a video doesn't open, Try again opens it once more, and in a room looks for it on your servers again.</p>
+        <p>Report a problem, in Settings &gt; About, fills in the app's version, your device and the last playback error for you. Nothing is sent until you post it.</p>
+        <p>After an update, the home screen only shows what's new for the device you're on.</p>
+        <p>Phones, tablets and computers: the Snow theme marks the chosen theme in the theme list.</p>
+        <p>Web: a first visit no longer starts with patch notes, and joining a room explains which rooms work in a browser and where to get the app for the others.</p>
+      </description>
+    </release>
     <release version="3.7.23" date="2026-12-24">
       <description>
         <p>Linux: the AppImage plays on Ubuntu 26.04, which no longer comes with some of the video libraries it relied on. It brings its own copies and uses them only where the system has none.</p>

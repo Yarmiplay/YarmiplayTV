@@ -17,9 +17,10 @@ Product identity.
 | Desktop screenshots (1366x768 or larger) | `screenshots/` |
 
 The pictures in `screenshots/` are the current desktop app at 1920x1080 (home, Sky, Grass, joining a
-room, and Appearance). Regenerate them with `YARMIPLAYTV_STORE_SHOTS=1` and
+room, and Appearance). `1-home.png` and `2-player-in-room.png` are for the website, the manual and Linux app stores,
+and `docs/screenshots/desktop-room.png` is for the README and the website. Regenerate them with `YARMIPLAYTV_STORE_SHOTS=1` and
 `./gradlew :desktop:test --tests com.yarmiplaytv.desktop.StoreListingScreenshots`. The **Store screenshots**
-workflow submits that folder to Partner Center; it waits if a package submission is still in certification.
+workflow submits the `0*.png` ones to Partner Center; it waits if a package submission is still in certification.
 | Privacy policy URL | `https://tv.yarmiplay.com/privacy/` (from `docs/privacy.md`) |
 
 ## Pricing and availability
