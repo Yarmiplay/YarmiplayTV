@@ -86,8 +86,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The desktop pictures (1920x1080) for the Microsoft Store listing (0*.png), and for the website, the manual, the
- * README and Linux app stores (home, a room, and the player in one). Writes docs/ only when
+ * The desktop pictures (1920x1080) for the Microsoft Store listing (0*.png, a room, and the player in one), and for
+ * the website, the manual, the README and Linux app stores (home, the room and the player). Writes docs/ only when
  * YARMIPLAYTV_STORE_SHOTS=1, so a normal test run does nothing.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)

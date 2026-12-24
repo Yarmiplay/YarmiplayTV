@@ -1,6 +1,6 @@
 name: Store screenshots
 
-# Replaces the desktop screenshots on the Microsoft Store listing with docs/store/screenshots.
+# Replaces the desktop screenshots on the Microsoft Store listing with the ones scripts/store-screenshots.py lists.
 # The package is left as it is. A submission already in certification is waited out first.
 on:
   workflow_dispatch:

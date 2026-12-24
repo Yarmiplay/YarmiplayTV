@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace the Microsoft Store desktop screenshots with docs/store/screenshots.
+"""Replace the Microsoft Store desktop screenshots with the ones in PICTURES, from docs/.
 
 Uses the same Entra app as the release workflow (MSSTORE_TENANT_ID, MSSTORE_CLIENT_ID,
 MSSTORE_CLIENT_SECRET). A submission already in certification cannot be edited, so this waits
@@ -23,14 +23,17 @@ from pathlib import Path
 APP = "9PDBVR6W069J"
 API = "https://manage.devcenter.microsoft.com/v1.0/my"
 ROOT = Path(__file__).resolve().parents[1]
-SHOTS = ROOT / "docs" / "store" / "screenshots"
-CAPTIONS = {
-    "01-home.png": "Home",
-    "02-home-sky.png": "Sky theme",
-    "03-home-grass.png": "Grass theme",
-    "04-join.png": "Join a Syncplay room",
-    "05-appearance.png": "Appearance, including Ember, Snow, Grass, and Sky",
+# In the listing's order, with their captions. StoreListingScreenshots.kt makes them all.
+PICTURES = {
+    "store/screenshots/2-player-in-room.png": "Watch in sync, with the room's chat beside the video",
+    "screenshots/desktop-room.png": "A room with its shared playlist, chat and everyone in it",
+    "store/screenshots/01-home.png": "Home",
+    "store/screenshots/04-join.png": "Join a Syncplay room",
+    "store/screenshots/05-appearance.png": "Appearance, including Ember, Snow, Grass, and Sky",
+    "store/screenshots/02-home-sky.png": "Sky theme",
+    "store/screenshots/03-home-grass.png": "Grass theme",
 }
+CAPTIONS = {name.rsplit("/", 1)[-1]: caption for name, caption in PICTURES.items()}
 # Anything except a draft we can still edit.
 BUSY = {
     "CommitStarted",
@@ -93,10 +96,12 @@ def submission(auth: str, sub_id: str) -> dict:
     return payload
 
 
-def wait_until_editable(auth: str) -> dict | None:
+def wait_until_editable() -> dict | None:
     """The pending submission when it is still a draft, or None once the Store has no pending one."""
     deadline = time.time() + 5 * 60 * 60
     while True:
+        # A token lasts an hour, and certification can take longer.
+        auth = token()
         app = app_resource(auth)
         pending = app.get("pendingApplicationSubmission")
         if not pending:
@@ -122,9 +127,10 @@ def wait_until_editable(auth: str) -> dict | None:
 
 
 def pngs() -> list[Path]:
-    files = sorted(SHOTS.glob("0*.png"))
-    if not files:
-        sys.exit(f"no png files in {SHOTS}")
+    files = [ROOT / "docs" / name for name in PICTURES]
+    missing = [str(path) for path in files if not path.is_file()]
+    if missing:
+        sys.exit(f"missing {', '.join(missing)}")
     # Stdlib only: PNG width and height sit at bytes 16..24 of the IHDR chunk.
     for path in files:
         data = path.read_bytes()
@@ -174,8 +180,8 @@ def upload(url: str, files: list[Path]) -> None:
 
 def main() -> None:
     files = pngs()
+    current = wait_until_editable()
     auth = token()
-    current = wait_until_editable(auth)
     if current is None:
         _, created = request("POST", f"{API}/applications/{APP}/submissions", auth)
         sub_id = created["id"]
