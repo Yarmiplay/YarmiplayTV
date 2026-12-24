@@ -43,13 +43,20 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $manifest = (Get-Content "$desktop\msix\AppxManifest.xml" -Raw).Replace("{VERSION}", $version)
 [System.IO.File]::WriteAllText("$layout\AppxManifest.xml", $manifest, $utf8)
 
-# The launcher passes the [JavaOptions] lines of its .cfg to the JVM; it doesn't expect a byte order mark.
-$cfg = "$layout\app\YarmiplayTV.cfg"
-$lines = [System.Collections.Generic.List[string]](Get-Content $cfg)
-$at = $lines.IndexOf("[JavaOptions]")
-if ($at -lt 0) { throw "No [JavaOptions] section in $cfg" }
-$lines.Insert($at + 1, "java-options=-Dyarmiplaytv.store=msstore")
-[System.IO.File]::WriteAllLines($cfg, $lines, $utf8)
+# A launcher passes the [JavaOptions] lines of its .cfg to the JVM; it doesn't expect a byte order mark. After
+# guardWindowsLauncher there are two: YarmiplayTV-app.exe is the one that starts Java, with its own .cfg.
+foreach ($cfg in (Get-ChildItem "$layout\app\*.cfg").FullName) {
+    $lines = [System.Collections.Generic.List[string]](Get-Content $cfg)
+    $at = $lines.IndexOf("[JavaOptions]")
+    if ($at -lt 0) { throw "No [JavaOptions] section in $cfg" }
+    $lines.Insert($at + 1, "java-options=-Dyarmiplaytv.store=msstore")
+    [System.IO.File]::WriteAllLines($cfg, $lines, $utf8)
+}
+foreach ($exe in (Get-ChildItem "$layout\YarmiplayTV*.exe").BaseName) {
+    if (-not (Select-String "$layout\app\$exe.cfg" -Pattern "-Dyarmiplaytv.store=msstore" -SimpleMatch -Quiet)) {
+        throw "$exe.exe isn't marked as the Store's"
+    }
+}
 
 function Find-SdkTool($name) {
     $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\$name" -ErrorAction SilentlyContinue |

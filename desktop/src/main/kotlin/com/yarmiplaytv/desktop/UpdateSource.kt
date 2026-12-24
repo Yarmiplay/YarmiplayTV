@@ -320,8 +320,13 @@ internal fun resolveWindowsInstallDir(
     return File(local, "YarmiplayTV")
 }
 
+/** Whether [dir] is in the WindowsApps folder that holds Microsoft Store packages. */
+internal fun isStorePackageDir(dir: File?): Boolean =
+    dir != null && normalizeSlashes(dir.path).lowercase().split('/').let { "windowsapps" in it.dropLast(1) }
+
 /**
- * Tells how the app was installed. The Microsoft Store and AUR packages set yarmiplaytv.store ([store]); Flatpak
+ * Tells how the app was installed. The Microsoft Store and AUR packages set yarmiplaytv.store ([store]), and a
+ * Store package is also recognised by its folder; Flatpak
  * and Snap are recognised by the variables their sandboxes set; the portable zip's launcher sets
  * yarmiplaytv.portable ([portable]); every packaged launcher sets jpackage.app-path ([launcher]); [dpkgOwns] tells
  * whether the .deb installed a file.
@@ -346,6 +351,8 @@ internal fun installKind(
     val os = osName.lowercase()
     return when {
         os.startsWith("windows") -> when {
+            // Windows keeps Store packages here, and nobody can replace files in it.
+            launcher != null && isStorePackageDir(parentDirOf(launcher)) -> InstallKind.MS_STORE
             portable && launcher != null && isSafePortableDir(parentDirOf(launcher), env = env) ->
                 InstallKind.PORTABLE
             launcher != null -> InstallKind.MSI
@@ -387,7 +394,7 @@ internal fun updateSource(
     }
     return UpdateSource.Store(
         when (kind) {
-            InstallKind.MS_STORE -> DesktopStore("Microsoft Store", "ms-windows-store://pdp/?productid=$MS_STORE_ID")
+            InstallKind.MS_STORE -> MicrosoftStore()
             InstallKind.FLATPAK -> DesktopStore("Flathub", "appstream://$FLATPAK_ID", "flatpak update $FLATPAK_ID")
             InstallKind.SNAP -> DesktopStore("Snap Store", "snap://$SNAP_NAME", "snap refresh $SNAP_NAME")
             InstallKind.AUR -> DesktopStore("AUR", "https://aur.archlinux.org/packages/$AUR_PACKAGE", "yay -S $AUR_PACKAGE")

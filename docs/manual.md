@@ -463,11 +463,12 @@ your copy was installed:
 - If an update doesn't finish, the home screen says which step failed and the error from that step (a copy
   button copies the details). When the installer closes the app first, the same message is there the next time
   it opens.
-- **Microsoft Store:** opens the Store page, where **Update** is.
+- **Microsoft Store:** asks the Store, so a new version shows once it is out there, which can be later than on
+  this site. **Update** opens the app's Store page.
 - **Flatpak, Snap and the AUR:** shows the command that updates it, to copy, and opens your software center.
 
 The home screen also says when there's a new version: the app looks when it starts and every few hours while it
-runs (a Google Play copy asks Google Play; on a TV, its notice opens the app's Play Store page). Turn off **Check for updates when the app starts** in the same section
+runs (a Google Play or Microsoft Store copy asks its store; on a TV, its notice opens the app's Play Store page). Turn off **Check for updates when the app starts** in the same section
 to only check when you ask. After an
 update, the home screen shows once what's new for that device; **Settings > About > What's new** has it any time, and the
 [patch notes](../changelog/) page has every version's.

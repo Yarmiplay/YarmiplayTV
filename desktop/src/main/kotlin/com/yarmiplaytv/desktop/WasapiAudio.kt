@@ -430,19 +430,20 @@ private fun mixFormat(client: Pointer): Pointer? {
     return out.value
 }
 
-private fun hr(obj: Pointer, slot: Int, vararg args: Any?): Int {
+/** Calls the COM method at [slot] of [obj]; its HRESULT. */
+internal fun hr(obj: Pointer, slot: Int, vararg args: Any?): Int {
     val vt = obj.getPointer(0) ?: return Int.MIN_VALUE
     val fnPtr = vt.getPointer(slot.toLong() * Native.POINTER_SIZE) ?: return Int.MIN_VALUE
     val fn = Function.getFunction(fnPtr, Function.ALT_CONVENTION)
     return fn.invokeInt(arrayOf(obj, *args))
 }
 
-private fun release(obj: Pointer?) {
+internal fun release(obj: Pointer?) {
     if (obj == null) return
     runCatching { hr(obj, 2) }
 }
 
-private fun guid(spec: String): Memory {
+internal fun guid(spec: String): Memory {
     val parts = spec.removePrefix("{").removeSuffix("}").split("-")
     val mem = Memory(16)
     mem.setInt(0, parts[0].toLong(16).toInt())

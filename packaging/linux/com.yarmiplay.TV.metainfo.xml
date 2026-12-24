@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.25" date="2026-12-24">
+      <description>
+        <p>Windows: the Microsoft Store version no longer tries to update itself from the website, which failed. It shows an update once the Microsoft Store has it, and Update opens its Store page.</p>
+      </description>
+    </release>
     <release version="3.7.24" date="2026-12-24">
       <description>
         <p>When a video doesn't open, Try again opens it once more, and in a room looks for it on your servers again.</p>

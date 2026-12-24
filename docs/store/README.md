@@ -130,5 +130,6 @@ Set it up once:
    `MSSTORE_SELLER_ID` (Account settings > Legal info > Developer), and the secret `MSSTORE_CLIENT_SECRET`
    (the key).
 
-The Store build doesn't check the download page for updates (it runs with `-Dyarmiplaytv.store`); the Store
-updates it.
+The Store build doesn't check the download page for updates (it runs with `-Dyarmiplaytv.store`). It asks the
+Store on this PC instead, so it only offers a version that has passed certification, and **Update** opens the
+app's Store page.
