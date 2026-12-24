@@ -142,8 +142,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-latest is 26.04, which has neither libmpv2 nor Ubuntu's OpenJDK 17. 24.04 still does,
-        # and the Linux installer is packaged with that JDK (Temurin crashes after WebRTC loads).
+        # Built on 24.04 so the packages also run there; linux-packages.yml installs and plays them on 26.04.
+        # The Linux installer is packaged with Ubuntu's OpenJDK 17 (Temurin crashes after WebRTC loads).
         # macos-latest is arm64, like the release's .dmg (see release.yml for why not Intel). When none is free,
         # rerun-unstarted.yml runs the job again.
         os: [windows-latest, macos-latest, ubuntu-24.04]
@@ -181,6 +181,8 @@ jobs:
       - name: libmpv, a virtual display and .deb tooling
         if: runner.os == 'Linux'
         run: |
+          # A mirror that stalls is dropped and tried again instead of holding the job until it times out.
+          echo 'Acquire { Retries "3"; http::Timeout "20"; https::Timeout "20"; };' | sudo tee /etc/apt/apt.conf.d/80-retries
           sudo apt-get update -q && sudo apt-get install -y -q libmpv2 xvfb fakeroot openjdk-17-jdk curl file
           # Temurin (and other non-Ubuntu JDKs) crash in libstdc++ codecvt<char16_t> while ONNX
           # Runtime creates a session after WebRTC is loaded (JDK-8379560, same frames). Ubuntu's

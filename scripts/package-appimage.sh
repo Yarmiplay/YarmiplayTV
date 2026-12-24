@@ -30,6 +30,21 @@ mkdir -p "$appdir/usr/lib" "$appdir/usr/share/applications" "$appdir/usr/share/i
 # Host GPU, display, audio and libc stay on the machine; everything libmpv needs to decode is bundled.
 host_lib='^(linux-vdso|ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libresolv\.so|libnsl\.so|libutil\.so|libstdc\+\+\.so|libgcc_s\.so|libGL|libEGL|libGLdispatch|libGLX|libOpenGL|libdrm|libgbm|libX11|libXext|libXfixes|libXxf86vm|libxcb|libXau|libXdmcp|libwayland|libpulse|libasound|libdbus|libsystemd|libudev|libcap\.|libselinux|libmount|libblkid|libpcre|libffi\.so|libz\.so|libbz2\.so|liblzma\.so|libexpat\.so|libuuid\.so|libbsd\.so|libmd\.so|libelf\.so|libva\.so|libva-|libvdpau|libvulkan|libnvidia|libcuda)'
 
+# Of those, the ones no computer can lend another: the C and C++ runtime and the graphics drivers' front ends. The
+# rest get a spare copy, each in its own usr/fallback/<name>/, which AppRun adds only where the machine has none:
+# Ubuntu 26.04 Desktop comes without libvdpau.so.1, libva-x11.so.2 and libva-wayland.so.2, and one missing library
+# is enough to keep libmpv from loading. The machine's own copy comes first because its GPU drivers match it.
+never_bundle='^(linux-vdso|ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libresolv\.so|libnsl\.so|libutil\.so|libstdc\+\+\.so|libgcc_s\.so|libGL|libEGL|libOpenGL|libdrm|libgbm|libvulkan|libnvidia|libcuda)'
+
+copy_fallback() {
+  local src=$1 base
+  base=$(basename "$src")
+  if [ ! -f "$appdir/usr/fallback/$base/$base" ]; then
+    mkdir -p "$appdir/usr/fallback/$base"
+    cp -L "$src" "$appdir/usr/fallback/$base/$base"
+  fi
+}
+
 copy_lib() {
   local src=$1
   [ -f "$src" ] || return 0
@@ -46,6 +61,7 @@ bundle_deps() {
     local name
     name=$(basename "$dep")
     if echo "$name" | grep -Eq "$host_lib"; then
+      echo "$name" | grep -Eq "$never_bundle" || copy_fallback "$dep"
       continue
     fi
     copy_lib "$dep"
@@ -69,6 +85,8 @@ bundle_deps "$mpv"
 find "$appdir/usr/lib" -maxdepth 1 -type f -name '*.so*' | while read -r bundled; do
   bundle_deps "$bundled"
 done
+
+echo "Spare copies for machines without them: $(ls "$appdir/usr/fallback" | tr '\n' ' ')"
 
 install -m 755 "$root/packaging/linux/AppRun" "$appdir/AppRun"
 sed "s/^X-AppImage-Version=.*/X-AppImage-Version=$version/" \

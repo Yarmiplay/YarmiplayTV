@@ -86,6 +86,11 @@
   </content_rating>
 
   <releases>
+    <release version="3.7.23" date="2026-12-24">
+      <description>
+        <p>Linux: the AppImage plays on Ubuntu 26.04, which no longer comes with some of the video libraries it relied on. It brings its own copies and uses them only where the system has none.</p>
+      </description>
+    </release>
     <release version="3.7.22" date="2026-12-24">
       <description>
         <p>The macOS app is built for Apple Silicon again, so it can load the mpv that Homebrew installs there. Instantly start playing after adding to playlist no longer unpauses the room later when you switched to another video before the added one opened.</p>

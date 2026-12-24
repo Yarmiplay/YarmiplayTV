@@ -5,6 +5,15 @@
 HERE=$(dirname "$(readlink -f "$0")")
 export APPDIR="${APPDIR:-$HERE}"
 export LD_LIBRARY_PATH="$APPDIR/usr/lib:$APPDIR/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Spare copies of system libraries, only for the ones this machine lacks (scripts/package-appimage.sh).
+known=$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null)
+for dir in "$APPDIR"/usr/fallback/*/; do
+  dir=${dir%/}
+  case "$known" in
+    *"${dir##*/} ("*) ;;
+    *) LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$dir" ;;
+  esac
+done
 export LC_NUMERIC=C
 # Gamescope / Steam Deck: keep the app on the XWayland display AWT uses.
 if [ -n "$GAMESCOPE_WAYLAND_DISPLAY" ] && [ -z "$DISPLAY" ]; then

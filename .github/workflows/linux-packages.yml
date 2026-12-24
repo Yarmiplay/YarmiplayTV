@@ -26,6 +26,8 @@ on:
       - scripts/flatpak_seed_sources.py
       - scripts/retry.sh
       - scripts/package-appimage.sh
+      - scripts/linux-play-test.sh
+      - scripts/steamos-test.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
   push:
@@ -50,6 +52,8 @@ on:
       - scripts/flatpak_seed_sources.py
       - scripts/retry.sh
       - scripts/package-appimage.sh
+      - scripts/linux-play-test.sh
+      - scripts/steamos-test.sh
       - settings.gradle.kts
       - .github/workflows/linux-packages.yml
 
@@ -131,6 +135,80 @@ jobs:
           name: linux-appimage
           path: desktop/build/compose/binaries/main/appimage/
           if-no-files-found: error
+          retention-days: 7
+
+  # The .deb is built on 22.04 and the AppImage on 24.04, like release.yml's; this installs and plays both on the
+  # newest Ubuntu LTS, so a renamed library or a dropped package there shows up before a release does.
+  ubuntu-newest:
+    needs: [deb, appimage]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-deb
+          path: deb
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-appimage
+          path: appimage
+
+      # Before the .deb, which brings the system's libmpv: the AppImage has to play with only its own.
+      - name: Play a clip with the AppImage
+        env:
+          VERSION: ${{ needs.deb.outputs.version }}
+        run: |
+          grep PRETTY_NAME /etc/os-release
+          # The runner is a server image: add the graphics front ends every desktop has, and nothing else, so a
+          # library that Ubuntu Desktop leaves out is missing here too.
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends xvfb libegl1 libgl1 libgbm1
+          ! ldconfig -p | grep -E 'libvdpau|libva-x11' || { echo "::error::The runner now has them; the test proves nothing"; exit 1; }
+          chmod +x appimage/*.AppImage
+          bash scripts/linux-play-test.sh "$VERSION" appimage/YarmiplayTV-*-x86_64.AppImage --appimage-extract-and-run
+
+      - name: Install the .deb and play a clip
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: ${{ needs.deb.outputs.version }}
+        run: |
+          dpkg-deb -f deb/*.deb Depends
+          apt-cache policy libmpv2 openjdk-17-jdk
+          # The package registers its menu entry with xdg-desktop-menu, which needs the menu directories a desktop
+          # install has and the runner image lacks.
+          sudo mkdir -p /etc/xdg/menus/applications-merged /usr/share/applications /usr/share/desktop-directories
+          sudo apt-get install -y -q ./deb/*.deb
+          bash scripts/linux-play-test.sh "$VERSION" /opt/yarmiplaytv/bin/YarmiplayTV
+
+  # The AppImage is how a Steam Deck gets the app: run on SteamOS's own packages, at the Deck's screen size.
+  steamos:
+    needs: [deb, appimage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-appimage
+          path: appimage
+
+      - name: Play a clip and open the app on SteamOS
+        env:
+          VERSION: ${{ needs.deb.outputs.version }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick jq
+          chmod +x appimage/*.AppImage
+          bash scripts/steamos-test.sh "$VERSION" appimage/YarmiplayTV-*-x86_64.AppImage steamos.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: steamos-screenshot
+          path: steamos.png
+          if-no-files-found: ignore
           retention-days: 7
 
   aur:

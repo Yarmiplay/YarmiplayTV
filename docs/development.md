@@ -157,6 +157,8 @@ adb shell am instrument -w -r com.yarmiplaytv.test/com.yarmiplaytv.YarmiplayTest
 
 GitHub sometimes has no free macOS runner, and cancels a job none has taken after 15 minutes, which fails the run (`Build`, or `Release` without its `.dmg`). [.github/workflows/rerun-unstarted.yml](../.github/workflows/rerun-unstarted.yml) then runs that job again, up to three attempts in all. It leaves a run alone when any job really failed or when a newer run of the branch has replaced it.
 
+[.github/workflows/linux-packages.yml](../.github/workflows/linux-packages.yml) runs when the packaging changes, which includes every version bump. Besides the store packages it installs and plays the `.deb` and the AppImage on Ubuntu 26.04, and the AppImage on SteamOS ([scripts/steamos-test.sh](../scripts/steamos-test.sh)): a container of Valve's own packages for the stable Steam Deck version, at the Deck's screen size. It uploads a `steamos-screenshot`. The Deck's GPU, controls and Gaming Mode need a real Deck.
+
 ### Code graph
 
 [`codegraph/`](../codegraph/GRAPH_REPORT.md) is a generated knowledge graph of this repository: `graph.json` for tools and `GRAPH_REPORT.md` for the summary. [`.github/workflows/code-graph.yml`](../.github/workflows/code-graph.yml) rebuilds it from the released commit after a successful `Release` run (and from a manual run) and commits it to `main`. That workflow is separate from `release.yml`, so a graph failure cannot fail or delay the release, the Play upload, or the download page. The bot commit message includes `[skip ci]`, and `build.yml` ignores `codegraph/**`, so the update does not start another app build.
