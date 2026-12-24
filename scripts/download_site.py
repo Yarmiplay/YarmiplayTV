@@ -166,7 +166,7 @@ EXTENSIONS = {
     ".pkg": (("macos",), "Installer (.pkg)"),
     ".deb": (("linux",), "Debian / Ubuntu (.deb)"),
     ".rpm": (("linux",), "Fedora / openSUSE (.rpm)"),
-    ".appimage": (("linux",), "AppImage"),
+    ".appimage": (("linux",), "Steam Deck / Linux (AppImage)"),
 }
 
 # Copied into the site (stable name) and eligible for version.json, but never shown as a download button or

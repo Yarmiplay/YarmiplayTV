@@ -11,7 +11,7 @@ import download_site
 
 class DownloadSiteLinuxTest(unittest.TestCase):
     def test_appimage_is_a_linux_download_and_update_package(self):
-        self.assertEqual((("linux",), "AppImage"), download_site.EXTENSIONS[".appimage"])
+        self.assertEqual((("linux",), "Steam Deck / Linux (AppImage)"), download_site.EXTENSIONS[".appimage"])
         self.assertIn(".appimage", download_site.UPDATE_PACKAGES["linux"])
         self.assertEqual((".appimage",), download_site.UPDATE_PACKAGES["linux-appimage"])
 
