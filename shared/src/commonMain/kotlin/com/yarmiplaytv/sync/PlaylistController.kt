@@ -199,6 +199,8 @@ class PlaylistController(
     private var pending: PendingLoad? = null
     /** Filename instant play is waiting to start, once that entry is the one loaded here. */
     private var pendingInstantPlay: String? = null
+    /** The entry the room last asked this device to open. */
+    private var requestedEntry: String? = null
     /** Asks whether to play a file whose server's certificate couldn't be verified; another load takes it away. */
     private var certificateQuestion: Job? = null
 
@@ -412,6 +414,7 @@ class PlaylistController(
 
     private fun failed(p: PendingLoad, error: String?) {
         pending = null
+        dropInstantPlay(p.media.fileName)
         _status.value = PlaylistStatus.Failed(p.media.fileName, error ?: "Playback failed")
         sync.postLocal("Could not play ${p.media.fileName}: $error", isError = true)
     }
@@ -503,6 +506,10 @@ class PlaylistController(
     private fun loadFromRoom(filename: String, resetPosition: Boolean, fresh: Boolean = false, quiet: Boolean = false) {
         resolveJob?.cancel()
         givenUp = null
+        // The room moved on from the entry instant play was waiting for: opening it again later must not unpause
+        // everyone. An older selection that arrives before the room has switched to that entry doesn't count.
+        requestedEntry?.takeUnless { Filenames.same(it, filename) }?.let(::dropInstantPlay)
+        requestedEntry = filename
         _openPlayerRequests.value++
         if (Filenames.isUrl(filename)) {
             if (onlySwitchToTrustedDomains && !TrustedDomains.isTrusted(filename, trustedDomains)) {
@@ -551,7 +558,7 @@ class PlaylistController(
     private fun giveUp(filename: String, reason: String, message: String, quiet: Boolean) {
         _status.value = PlaylistStatus.NotFound(filename, reason)
         givenUp = filename
-        if (pendingInstantPlay?.let { Filenames.same(it, filename) } == true) pendingInstantPlay = null
+        dropInstantPlay(filename)
         if (!quiet) sync.postLocal(message, isError = true)
     }
 
@@ -606,6 +613,8 @@ class PlaylistController(
             _nowPlaying.value?.sizeBytes == media.sizeBytes &&
             Filenames.same(_nowPlaying.value?.fileName.orEmpty(), media.fileName)
         givenUp = null
+        // Picking another file on this device takes the place of the one instant play was waiting for.
+        if (!fromRoom) pendingInstantPlay?.takeUnless { Filenames.same(it, media.fileName) }?.let(::dropInstantPlay)
         if (pending?.media?.url != media.url) certificateQuestion?.cancel()
         val savedPos = startPosition(media, resetPosition)
         pending = PendingLoad(media, resetPosition, fromRoom, savedPos)
@@ -779,7 +788,8 @@ class PlaylistController(
                 if (keepSoloQueue) advanceSoloQueue() else soloQueue.clear()
                 return@launch
             }
-            if (startPlaying) pendingInstantPlay = playing.fileName
+            // Outside a room the file starts by itself; a request left waiting would unpause a room joined later.
+            if (startPlaying && sync.isActive) pendingInstantPlay = playing.fileName
             _openPlayerRequests.value++
             load(playing, resetPosition = true, fromRoom = false, keepSoloQueue = keepSoloQueue)
         }
@@ -1364,6 +1374,11 @@ class PlaylistController(
         sync.requestPlay()
     }
 
+    /** Instant play no longer waits for [fileName]. */
+    private fun dropInstantPlay(fileName: String) {
+        if (pendingInstantPlay?.let { Filenames.same(it, fileName) } == true) pendingInstantPlay = null
+    }
+
     fun selectIndex(index: Int) = sync.client?.selectPlaylistIndex(index)
 
     /** The entry the next ([forward]) or previous button selects, or null when there's none or the room's operators decide. */
@@ -1420,6 +1435,7 @@ class PlaylistController(
         previousMedia = null
         pending = null
         pendingInstantPlay = null
+        requestedEntry = null
         _nowPlaying.value = null
         _status.value = PlaylistStatus.Idle
         player.stop()

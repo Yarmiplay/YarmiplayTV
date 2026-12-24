@@ -155,6 +155,8 @@ adb shell am instrument -w -r com.yarmiplaytv.test/com.yarmiplaytv.YarmiplayTest
 - desktop tests on Windows, macOS and Ubuntu, building installers and installing/playing a clip with the `.deb` on Ubuntu;
 - uploads the sideload APK artifact, which `pages.yml` publishes on the download page.
 
+GitHub sometimes has no free macOS runner, and cancels a job none has taken after 15 minutes, which fails the run (`Build`, or `Release` without its `.dmg`). [.github/workflows/rerun-unstarted.yml](../.github/workflows/rerun-unstarted.yml) then runs that job again, up to three attempts in all. It leaves a run alone when any job really failed or when a newer run of the branch has replaced it.
+
 ### Code graph
 
 [`codegraph/`](../codegraph/GRAPH_REPORT.md) is a generated knowledge graph of this repository: `graph.json` for tools and `GRAPH_REPORT.md` for the summary. [`.github/workflows/code-graph.yml`](../.github/workflows/code-graph.yml) rebuilds it from the released commit after a successful `Release` run (and from a manual run) and commits it to `main`. That workflow is separate from `release.yml`, so a graph failure cannot fail or delay the release, the Play upload, or the download page. The bot commit message includes `[skip ci]`, and `build.yml` ignores `codegraph/**`, so the update does not start another app build.

@@ -134,6 +134,25 @@ class InstantPlaylistPlayTest {
         assertTrue(onMain { player.isPaused })
     }
 
+    @Test
+    fun `switching away before the added file opens cancels instant play`() {
+        val (_, playlist) = join(instantPlay = true)
+        onMain { playlist.addFilenameToRoomPlaylist("Two.mkv") }
+        awaitTrue("the new file to load") { player.loaded == "http://$JF/Two.mkv" }
+        // Two never opens: the room goes back to One, then returns to Two later.
+        server.select(0, by = "bob")
+        awaitTrue("the first entry to load again") { player.loaded == "http://$JF/One.mkv" }
+        onMain { player.finishLoading(100.0) }
+        awaitTrue("the first entry to open") { playlist.status.value == PlaylistStatus.Idle }
+        server.select(1, by = "bob")
+        awaitTrue("the added file to load again") { player.loaded == "http://$JF/Two.mkv" }
+        onMain { player.finishLoading(100.0) }
+        awaitTrue("the added file to open") { playlist.status.value == PlaylistStatus.Idle }
+        runBlocking { delay(800) }
+        assertTrue("the player stays paused", onMain { player.isPaused })
+        assertTrue("the room stays paused", server.paused)
+    }
+
     /** Real players bump [controlRevision] on pause, so a local play wins over a late room pause. */
     private class TrackingPlayer : FakePlayer() {
         @Volatile private var revision = 0L

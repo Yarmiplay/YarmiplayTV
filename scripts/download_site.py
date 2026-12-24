@@ -246,7 +246,7 @@ def platforms(short_link, stores=(), play_test=False):
             "Or unzip the portable version anywhere and run <b>YarmiplayTV.exe</b>: nothing is installed, and its "
             "settings stay in its folder.",
         ], ["Install JDK 17, clone the repository, then:", "gradlew.bat :desktop:run"], alternatives=True),
-        Platform("macos", "macOS", "Uses mpv from Homebrew.", [
+        Platform("macos", "macOS", "Apple Silicon. Uses mpv from Homebrew.", [
             "Install mpv: <code>brew install mpv</code>",
             "Open the disk image and drag YarmiplayTV to Applications.",
         ], ["Install JDK 17 and mpv (<code>brew install mpv</code>), clone the repository, then:", run]),

@@ -32,7 +32,7 @@ Android asks you to allow installing apps from your browser.
   portable zip (unzip it anywhere and run `YarmiplayTV.exe`; it keeps its settings next to it). Browsers and
   SmartScreen may warn about the `.msi` and the zip because they aren't code signed; choose **Keep** and
   **Run anyway**.
-- **macOS:** the disk image (`.dmg`). It needs mpv from Homebrew: run `brew install mpv` first. The first time,
+- **macOS:** the disk image (`.dmg`), for Macs with Apple Silicon. It needs mpv from Homebrew: run `brew install mpv` first. The first time,
   right-click YarmiplayTV and choose **Open**.
 - **Linux:** the AppImage for Steam Deck / SteamOS and other 64-bit PCs (`chmod +x YarmiplayTV.AppImage`,
   then run it; no `.deb` or writable system folder is needed), the `.deb` for Ubuntu and Debian

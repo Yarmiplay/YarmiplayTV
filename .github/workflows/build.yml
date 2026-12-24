@@ -144,10 +144,9 @@ jobs:
       matrix:
         # ubuntu-latest is 26.04, which has neither libmpv2 nor Ubuntu's OpenJDK 17. 24.04 still does,
         # and the Linux installer is packaged with that JDK (Temurin crashes after WebRTC loads).
-        # macos-15-intel: GitHub's arm64 macOS runners are short of capacity. The Intel image builds an
-        # x86_64 app that also runs on Apple Silicon under Rosetta. Homebrew is /usr/local there;
-        # LibMpv also searches /opt/homebrew, and Gradle picks macos-x86_64 from os.arch.
-        os: [windows-latest, macos-15-intel, ubuntu-24.04]
+        # macos-latest is arm64, like the release's .dmg (see release.yml for why not Intel). When none is free,
+        # rerun-unstarted.yml runs the job again.
+        os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -161,7 +160,7 @@ jobs:
           python-version: "3.12"
 
       # Cloning and installing take ~20 s on Windows; they run while Java, Gradle and libmpv are set up.
-      # Intel macOS may have to compile cryptography from source, which outlasts a short wait.
+      # Without a ready-made wheel, pip compiles cryptography from source, which outlasts a short wait.
       - name: Start a real Syncplay server
         run: |
           (
