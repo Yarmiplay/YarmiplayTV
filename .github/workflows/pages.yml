@@ -4,7 +4,7 @@ name: Download page
 # (Windows/macOS/Linux) plus the APK from a green Build of that release's commit when available (else the
 # latest green Build on main). Site version / JSON-LD / changelog always follow the latest release tag when
 # one exists — never an older green Build that lagged behind a tagged release (see the 2.8.10 / 2.9.0 mix-up).
-# The page's code (scripts/download_site.py) comes from main.
+# A release without its .dmg yet keeps the previous one. The page's code (scripts/download_site.py) comes from main.
 # The browser version (web/) is built from main at /watch/.
 on:
   workflow_run:
@@ -181,6 +181,16 @@ jobs:
             mv release/* dist/
           else
             echo "::warning::No release packages; the page offers the ones from main"
+          fi
+          # The release's .dmg can come hours later, when GitHub is short of Macs. Until then the page keeps the
+          # newest one there is; version.json takes each file's version from its name.
+          if ! compgen -G 'dist/*.dmg' > /dev/null; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+              --jq '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name | endswith(".dmg")))][0].tag_name // empty')
+            if [ -n "$tag" ]; then
+              echo "::warning::This release has no .dmg yet; the page keeps the one of $tag"
+              gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.dmg' -D dist
+            fi
           fi
           ls -l dist
 
