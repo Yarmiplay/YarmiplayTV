@@ -4,6 +4,7 @@ name: Download page
 # (Windows/macOS/Linux) plus the APK from a green Build of that release's commit when available (else the
 # latest green Build on main). Site version / JSON-LD / changelog always follow the latest release tag when
 # one exists — never an older green Build that lagged behind a tagged release (see the 2.8.10 / 2.9.0 mix-up).
+# The page's code (scripts/download_site.py) comes from main.
 # The browser version (web/) is built from main at /watch/.
 on:
   workflow_run:
@@ -148,6 +149,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ steps.run.outputs.site_ref }}
+
+      # The page's own wording and layout come from main, so a change to them doesn't wait for a release. The
+      # version, patch notes, manual and pictures stay the release's.
+      - name: Page code from main
+        run: |
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:scripts/download_site.py > scripts/download_site.py
 
       # Every artifact of the run whose name starts with yarmiplaytv- (the APK now, desktop packages later)
       # lands flat in dist/; download_site.py sorts the files onto platforms by extension.
