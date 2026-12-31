@@ -237,36 +237,36 @@ data class Rgb(val r: Double, val g: Double, val b: Double) {
     }
 }
 
-/** The play mark in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
+/** The play prism in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
 object PrismLogo {
-    val a = Vertex(49.71, 40.06)
-    val b = Vertex(49.71, 68.34)
-    val c = Vertex(72.04, 53.56)
-    val m = Vertex(56.93, 53.71)
+    val a = Vertex(46.25, 36.87)
+    val b = Vertex(45.67, 71.81)
+    val c = Vertex(81.82, 52.91)
+    val m = Vertex(54.87, 53.17)
 
     /** Optical centre of the play triangle. */
-    const val OPTICAL_X = 57.2
-    const val OPTICAL_Y = 54.0
+    const val OPTICAL_X = 57.913333333333334
+    const val OPTICAL_Y = 53.86333333333334
 
     /** Bottom of the triangle minus the top, the height the preview scales to [SplashTimeline.prismHeight]. */
-    const val HEIGHT_UNITS = 28.28
+    const val HEIGHT_UNITS = 34.94
 
     val bottom = Facet(
         b, c, m,
-        from = Vertex(53.37, 56.91),
-        to = Vertex(67.90, 56.91),
+        from = Vertex(48.523, 58.874),
+        to = Vertex(74.437, 58.874),
         stops = listOf(0.0 to 0x0875DC, 1.0 to 0x2696F4),
     )
     val spine = Facet(
         a, m, b,
-        from = Vertex(50.83, 41.73),
-        to = Vertex(50.83, 65.98),
+        from = Vertex(43.988, 31.794),
+        to = Vertex(43.988, 75.070),
         stops = listOf(0.0 to 0x5EC0FD, 1.0 to 0x2C9FF7),
     )
     val top = Facet(
         a, c, m,
-        from = Vertex(50.61, 41.65),
-        to = Vertex(67.90, 53.71),
+        from = Vertex(43.599, 31.664),
+        to = Vertex(74.437, 53.173),
         stops = listOf(0.0 to 0x86E0FF, 1.0 to 0x56CCFE),
     )
 

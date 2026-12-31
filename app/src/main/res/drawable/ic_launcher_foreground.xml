@@ -1,8 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Phone/tablet adaptive foreground: the Comfyplay mark already sits in the 66dp safe zone. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_logo"
-    android:insetLeft="0%"
-    android:insetTop="0%"
-    android:insetRight="0%"
-    android:insetBottom="0%" />
+<!-- Comfyplay adaptive foreground, generated from the Overlap 4 mark. The mark sits inside the 66dp safe zone on the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:name="ring-middle" android:fillColor="#FF906ACF" android:fillType="nonZero" android:pathData="M 34.57,35.8 L 35.01,35.32 L 35.46,34.86 L 35.02,35.31 L 40.23,40.31 L 39.62,40.99 L 39.02,41.72 L 38.45,42.48 L 37.93,43.27 L 37.44,44.08 L 36.99,44.92 L 36.58,45.77 L 36.21,46.64 L 35.89,47.53 L 35.6,48.44 L 35.36,49.35 L 35.16,50.28 L 35.01,51.21 L 34.9,52.16 L 34.83,53.1 L 34.81,54.05 L 34.83,54.99 L 34.9,55.94 L 35.01,56.88 L 35.16,57.81 L 35.36,58.74 L 35.6,59.66 L 35.89,60.56 L 36.21,61.45 L 36.58,62.32 L 36.99,63.18 L 37.44,64.01 L 37.93,64.82 L 38.45,65.61 L 39.02,66.37 L 39.62,67.1 L 40.23,67.79 L 35.02,72.79 L 34.57,72.3 L 33.72,71.31 L 32.92,70.29 L 32.18,69.24 L 31.49,68.15 L 30.85,67.02 L 30.26,65.87 L 29.74,64.7 L 29.27,63.5 L 28.85,62.28 L 28.49,61.04 L 28.19,59.79 L 27.95,58.53 L 27.77,57.25 L 27.65,55.97 L 27.59,54.69 L 27.59,53.4 L 27.65,52.12 L 27.77,50.84 L 27.95,49.57 L 28.19,48.3 L 28.49,47.05 L 28.85,45.82 L 29.27,44.6 L 29.74,43.4 L 30.26,42.22 L 30.85,41.07 L 31.49,39.95 L 32.18,38.86 L 32.92,37.8 L 33.72,36.78 Z"/>
+    <path android:name="ring-top" android:fillColor="#FFB98BE6" android:fillType="nonZero" android:pathData="M 40.23,40.31 L 35.02,35.31 L 35.92,34.4 L 36.88,33.53 L 37.88,32.7 L 38.93,31.92 L 40,31.19 L 41.12,30.52 L 42.27,29.9 L 42.85,29.62 L 44.05,29.09 L 44.65,28.85 L 45.89,28.42 L 47.14,28.05 L 48.42,27.74 L 49.7,27.51 L 51,27.34 L 51.65,27.28 L 52.96,27.21 L 53.61,27.2 L 54.92,27.24 L 56.22,27.34 L 56.87,27.42 L 58.15,27.64 L 59.43,27.93 L 60.06,28.1 L 61.3,28.5 L 62.52,28.97 L 63.7,29.5 L 64.28,29.8 L 65.41,30.43 L 65.96,30.78 L 67.03,31.51 L 68.05,32.3 L 68.54,32.72 L 69.48,33.6 L 70.36,34.53 L 70.77,35.02 L 71.17,35.52 L 71.68,36.23 L 71.8,36.43 L 71.98,36.86 L 72.11,37.31 L 72.17,37.78 L 72.18,38.25 L 72.13,38.71 L 72.03,39.17 L 71.87,39.62 L 71.66,40.04 L 71.4,40.42 L 71.09,40.77 L 70.91,40.93 L 70.73,41.07 L 70.33,41.32 L 69.9,41.5 L 69.45,41.62 L 68.75,41.7 L 68.28,41.68 L 67.81,41.6 L 67.36,41.47 L 66.93,41.29 L 66.52,41.05 L 66.16,40.77 L 65.83,40.43 L 65.19,39.6 L 64.65,38.99 L 64.06,38.41 L 63.1,37.59 L 62.41,37.09 L 61.69,36.62 L 60.93,36.2 L 60.15,35.81 L 58.92,35.32 L 58.07,35.04 L 57.2,34.82 L 55.86,34.58 L 54.96,34.48 L 53.59,34.42 L 52.67,34.45 L 51.47,34.55 L 45.62,31.02 L 45.32,30.88 L 45.01,30.78 L 44.69,30.73 L 44.26,30.72 L 43.95,30.77 L 43.63,30.85 L 43.33,30.98 L 43.05,31.15 L 42.79,31.36 L 42.56,31.59 L 42.37,31.85 L 42.17,32.23 L 42.04,32.64 L 41.98,33.07 L 41.98,38.68 L 41.27,39.3 Z"/>
+    <path android:name="ring-bottom" android:fillColor="#FF674AB8" android:fillType="nonZero" android:pathData="M 35.46,73.24 L 35.02,72.79 L 40.23,67.79 L 41.19,68.73 L 41.2,74.83 L 41.27,75.41 L 41.46,76 L 41.72,76.47 L 42,76.85 L 42.4,77.22 L 42.79,77.5 L 43.29,77.74 L 43.75,77.87 L 44.28,77.94 L 44.75,77.93 L 45.14,77.87 L 45.46,77.78 L 45.83,77.63 L 46.12,77.48 L 51.99,73.6 L 53.13,73.67 L 54.05,73.66 L 55.41,73.57 L 56.31,73.45 L 57.63,73.17 L 58.49,72.92 L 59.33,72.62 L 60.54,72.1 L 61.69,71.47 L 62.41,71.01 L 63.1,70.5 L 64.06,69.69 L 64.65,69.1 L 65.19,68.49 L 65.83,67.66 L 66.16,67.33 L 66.33,67.18 L 66.72,66.92 L 67.14,66.71 L 67.58,66.55 L 68.04,66.45 L 68.51,66.4 L 69.21,66.43 L 69.67,66.52 L 70.11,66.68 L 70.53,66.89 L 70.73,67.02 L 70.91,67.17 L 71.25,67.49 L 71.4,67.67 L 71.66,68.06 L 71.95,68.7 L 72.08,69.15 L 72.16,69.61 L 72.18,70.08 L 72.15,70.55 L 72.05,71.01 L 71.98,71.23 L 71.8,71.66 L 71.68,71.87 L 71.17,72.58 L 70.36,73.56 L 69.93,74.04 L 69.02,74.95 L 68.05,75.8 L 67.55,76.2 L 66.5,76.96 L 65.41,77.66 L 64.28,78.3 L 63.7,78.59 L 62.52,79.13 L 61.3,79.6 L 60.06,80 L 58.79,80.32 L 57.51,80.57 L 56.22,80.75 L 54.92,80.86 L 53.61,80.89 L 52.3,80.86 L 51,80.76 L 49.7,80.59 L 48.42,80.35 L 47.14,80.05 L 46.51,79.87 L 45.27,79.47 L 44.05,79 L 42.85,78.48 L 41.69,77.89 L 41.12,77.57 L 40,76.9 L 38.93,76.17 L 37.88,75.4 L 36.88,74.57 L 36.4,74.14 Z"/>
+    <path android:name="prism-top" android:fillType="nonZero" android:pathData="M 52.6,35.24 L 81.82,52.91 L 54.87,53.17 L 46.25,36.87 L 47.51,36.33 L 48.36,36.04 L 49.21,35.78 L 50.08,35.58 L 50.96,35.42 L 51.83,35.3 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="43.599" android:startY="31.664" android:endX="74.437" android:endY="53.173">
+                <item android:offset="0" android:color="#FF86E0FF"/>
+                <item android:offset="1" android:color="#FF56CCFE"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:name="prism-left" android:fillType="nonZero" android:pathData="M 54.87,53.17 L 45.67,71.81 L 45.52,71.74 L 44.69,71.29 L 43.88,70.81 L 43.1,70.28 L 41.98,69.42 L 41.98,39.71 L 42.83,39 L 43.93,38.2 L 45.08,37.48 L 46.25,36.87 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="43.988" android:startY="31.794" android:endX="43.988" android:endY="75.070">
+                <item android:offset="0" android:color="#FF5EC0FD"/>
+                <item android:offset="1" android:color="#FF2C9FF7"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:name="prism-bottom" android:fillType="nonZero" android:pathData="M 81.82,52.91 L 50.8,73.45 L 49.47,73.18 L 48.12,72.81 L 46.8,72.32 L 45.67,71.81 L 54.87,53.17 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="48.523" android:startY="58.874" android:endX="74.437" android:endY="58.874">
+                <item android:offset="0" android:color="#FF0875DC"/>
+                <item android:offset="1" android:color="#FF2696F4"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:name="overlap-upper" android:fillColor="#FFD5F6FF" android:fillType="nonZero" android:pathData="M 45.52,30.97 L 51.47,34.55 L 50.38,34.72 L 49.01,35.03 L 47.67,35.44 L 46.37,35.95 L 45.52,36.36 L 44.28,37.04 L 43.1,37.81 L 41.98,38.68 L 41.98,33.07 L 42.04,32.64 L 42.22,32.13 L 42.5,31.67 L 42.79,31.36 L 43.23,31.04 L 43.63,30.85 L 44.05,30.75 L 44.59,30.72 L 45.12,30.81 Z"/>
+    <path android:name="overlap-lower-left" android:fillColor="#FF0875CC" android:fillType="nonZero" android:pathData="M 45.67,71.81 L 43.19,76.82 L 42.82,76.55 L 42.45,76.15 L 42.18,75.67 L 42.02,75.15 L 41.98,74.7 L 41.98,69.42 L 43.1,70.28 L 43.88,70.81 L 44.69,71.29 Z"/>
+    <path android:name="overlap-lower-bottom" android:fillColor="#FF0866BA" android:fillType="nonZero" android:pathData="M 50.8,73.45 L 45.8,76.75 L 45.41,76.97 L 44.88,77.12 L 44.34,77.16 L 43.79,77.08 L 43.48,76.97 L 43.19,76.82 L 45.67,71.81 L 46.8,72.32 L 48.12,72.81 L 49.47,73.18 Z"/>
+</vector>
