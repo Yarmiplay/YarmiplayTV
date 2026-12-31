@@ -261,15 +261,15 @@ class TvNavigationTest {
         launch()
         tv.awaitFocus("Join a Syncplay room")
         onMain { container.updates.show(Update("99.0", "https://tv.yarmiplay.com/", "https://tv.yarmiplay.com/YarmiplayTV.apk", null)) }
-        tv.await("YarmiplayTV 99.0 is available")
+        tv.await("Comfyplay 99.0 is available")
         // The download page's APK installs updates itself; OK on the notice would download this one, so Not now.
         tv.await("Install it now")
         tv.key(KeyEvent.KEYCODE_DPAD_UP)
-        tv.awaitFocus("YarmiplayTV 99.0 is available")
+        tv.awaitFocus("Comfyplay 99.0 is available")
         tv.key(KeyEvent.KEYCODE_DPAD_UP)
         tv.awaitFocus("Settings")
         tv.key(KeyEvent.KEYCODE_DPAD_DOWN)
-        tv.awaitFocus("YarmiplayTV 99.0 is available")
+        tv.awaitFocus("Comfyplay 99.0 is available")
         tv.key(KeyEvent.KEYCODE_DPAD_RIGHT)
         tv.awaitFocus("Not now")
         tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -790,7 +790,7 @@ class TvNavigationTest {
 
     @Test
     fun localClipPlaysOnTv() {
-        val uri = TestSupport.insertClip("YarmiplayTV TV Clip - ${System.currentTimeMillis() % 100000}.mp4")
+        val uri = TestSupport.insertClip("Comfyplay TV Clip - ${System.currentTimeMillis() % 100000}.mp4")
         try {
             launch()
             tv.awaitFocus("Join a Syncplay room")
@@ -801,7 +801,7 @@ class TvNavigationTest {
             onMain { container.player.setPaused(true) }
             tv.key(KeyEvent.KEYCODE_DPAD_CENTER)
             tv.awaitFocus("Play/pause")
-            tv.await("YarmiplayTV TV Clip")
+            tv.await("Comfyplay TV Clip")
         } finally {
             TestSupport.delete(uri)
         }

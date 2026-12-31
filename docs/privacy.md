@@ -1,11 +1,11 @@
-# YarmiplayTV privacy policy
+# Comfyplay privacy policy
 
-Effective 16 December 2026. This policy covers the YarmiplayTV app for Android TV, Android phones and tablets,
+Effective 16 December 2026. This policy covers the Comfyplay app for Android TV, Android phones and tablets,
 desktop (Windows, Linux and macOS), and the browser player.
 
 ## Summary
 
-YarmiplayTV doesn't collect any data. It has no accounts, no analytics, no advertising and no crash reporting,
+Comfyplay doesn't collect any data. It has no accounts, no analytics, no advertising and no crash reporting,
 and the developer runs no servers that the app talks to. The app connects to the Syncplay, Jellyfin and Plex
 servers you enter or pick, to plex.tv when you sign in to Plex, to MyAnimeList or AniList when you sign in to
 them, to OpenSubtitles.com and Subdl only if you turn on online subtitles search in Settings, and, unless you
@@ -17,7 +17,7 @@ turn it off, to GitHub to check for a new version.
   (hashed with MD5, as the Syncplay desktop client does), chat messages you write, your ready state, playback
   position and pause state, and the name, duration and size of the file you are playing. This is what the
   Syncplay protocol needs to keep everyone in the room in sync. The server and the other people in the room
-  can see it. The server is run by whoever hosts it, not by the developer of YarmiplayTV.
+  can see it. The server is run by whoever hosts it, not by the developer of Comfyplay.
 - **YarmiplayServerTV servers:** a Syncplay server hosted with the YarmiplayServerTV app tells the app so
   when it connects, and only then does the app also send the following. A stock Syncplay server gets nothing
   more than the list above.
@@ -55,18 +55,18 @@ turn it off, to GitHub to check for a new version.
   - *Library search, when a library on that server can be searched:* the text you type in that library's
     search box is sent to that server so it can list matching items. The server is the one you connected to,
     a NoireServerTV server or a custom server that offers the same libraries. A server that does not offer
-    search is not sent any search text. The developer of YarmiplayTV does not receive it.
+    search is not sent any search text. The developer of Comfyplay does not receive it.
 - **Jellyfin servers you sign in to:** your Jellyfin user name and password (or a Quick Connect code) to sign
-  in, then requests to browse, search and stream your library. Jellyfin shows the app as "YarmiplayTV" in its
+  in, then requests to browse, search and stream your library. Jellyfin shows the app as "Comfyplay" in its
   list of devices. You can sign in to several Jellyfin and Plex servers; each one only gets the requests for
   its own library, and signing out of one forgets its token.
 - **plex.tv, when you use Plex:** to sign in, the app asks plex.tv for a link code, which you enter at
   plex.tv/link while signed in to your Plex account, and then gets a sign-in token for that account. It then
   asks plex.tv for the servers on your account and their addresses, and asks again when a server can't be
-  reached at its saved address. These requests identify the app as "YarmiplayTV" with a device name and a
+  reached at its saved address. These requests identify the app as "Comfyplay" with a device name and a
   random device id, and Plex handles them under the [Plex Privacy Policy](https://www.plex.tv/about/privacy-legal/).
 - **Plex servers you pick:** requests to browse, search and stream your library, sent with the token for that
-  server. Plex shows the app as "YarmiplayTV" in its list of devices.
+  server. Plex shows the app as "Comfyplay" in its list of devices.
 - **Watch progress, to your own servers:** while you play a file that is on your Jellyfin or Plex server (also
   when it plays from a folder on your device), the app tells that server which item is playing, how far along
   it is and whether it's paused, and marks it watched once 90% is played. This goes only to the servers you
@@ -85,9 +85,9 @@ turn it off, to GitHub to check for a new version.
   no client secret is embedded in the app). On desktop, a temporary local-only listener on `127.0.0.1` receives
   the redirect and strips the token from browser history (`history.replaceState`); on Android and TV, an
   ephemeral in-app web view intercepts the redirect and wipes its cookies and storage when closed; in the browser
-  player, the page captures the token and strips it from the URL immediately. YarmiplayTV never sees or stores
+  player, the page captures the token and strips it from the URL immediately. Comfyplay never sees or stores
   your AniList password—only the OAuth access token, kept on your device. On **every** platform, including the
-  browser player, YarmiplayTV talks directly to AniList (`graphql.anilist.co`); your AniList token and list never
+  browser player, Comfyplay talks directly to AniList (`graphql.anilist.co`); your AniList token and list never
   pass through any Syncplay server. With it, the app reads your profile (username, avatar, score format), searches
   shows, reads your lists, and sends your episode progress, status, score and rewatch updates. AniList handles
   this under the [AniList Terms and Privacy Policy](https://anilist.co/terms). Signing out deletes the token and
@@ -105,7 +105,7 @@ turn it off, to GitHub to check for a new version.
   about you or your account. In a room on a YarmiplayServerTV server, turning automatic skipping on or off goes to the
   server, which tells the room who changed it.
 - **Online subtitles search (OpenSubtitles.com and Subdl), off by default:** while **Online subtitles search** is
-  off in **Settings > Playback** (the default), YarmiplayTV makes no requests to subtitle providers. When you turn
+  off in **Settings > Playback** (the default), Comfyplay makes no requests to subtitle providers. When you turn
   it on and use **Search online subtitles…** in the player's Subtitles menu, the app sends your search title,
   preferred language (English by default), season and episode numbers when known, and—when playing a local or
   completely cached file—a 64-bit OpenSubtitles file hash (computed from the file size and its first and last
@@ -161,8 +161,8 @@ are kept only in the app's temporary cache folder (or browser OPFS), up to the c
 than half of free space), and are deleted when removed from the playlist, when you leave the room, when you tap
 **Clear cache**, after 24 hours, or when the app next starts. A copy you save with the player's save button is written
 only where you choose, and stays there until you delete it. On Android, uninstalling the app or clearing its storage deletes
-this data. On desktop it is in `%APPDATA%\YarmiplayTV` (Windows; the portable version uses the `data` folder
-next to `YarmiplayTV.exe`), `~/Library/Application Support/YarmiplayTV` (macOS) or `~/.config/yarmiplaytv`
+this data. On desktop it is in `%APPDATA%\Comfyplay` (Windows; the portable version uses the `data` folder
+next to `Comfyplay.exe`), `~/Library/Application Support/Comfyplay` (macOS) or `~/.config/yarmiplaytv`
 (Linux), and you can delete that folder.
 
 ## Permissions (Android)

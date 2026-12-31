@@ -30,7 +30,7 @@ object DesktopPaths {
         osName: String = System.getProperty("os.name").orEmpty(),
         env: (String) -> String? = System::getenv,
         home: String = System.getProperty("user.home").orEmpty(),
-    ): File = dirNamed("YarmiplayTV", osName, env, home)
+    ): File = dirNamed("Comfyplay", osName, env, home)
 
     /**
      * The portable Windows app's settings folder, data next to its launcher so the settings move with it;
@@ -45,6 +45,13 @@ object DesktopPaths {
         return File(File(launcher).absoluteFile.parentFile, "data")
     }
 
+    /** The folder YarmiplayTV used. Copied, never moved, so that install can still run. */
+    fun yarmiplayConfigDir(
+        osName: String = System.getProperty("os.name").orEmpty(),
+        env: (String) -> String? = System::getenv,
+        home: String = System.getProperty("user.home").orEmpty(),
+    ): File = dirNamed("YarmiplayTV", osName, env, home)
+
     /** The folder the app used while it was called SyncplayTV. */
     fun legacyConfigDir(
         osName: String = System.getProperty("os.name").orEmpty(),
@@ -52,10 +59,44 @@ object DesktopPaths {
         home: String = System.getProperty("user.home").orEmpty(),
     ): File = dirNamed("SyncplayTV", osName, env, home)
 
-    /** Moves [legacy] to [target] if only the legacy folder exists, so settings survive the rename. */
-    fun migrateLegacyConfig(target: File = configDir(), legacy: File = legacyConfigDir()): File {
-        if (!target.exists() && legacy.isDirectory) legacy.renameTo(target)
+    /**
+     * Copies an older data folder into [target] when [target] is missing or empty.
+     * The source folder is left untouched. Safe to call on every launch.
+     */
+    fun migrateLegacyConfig(
+        target: File = configDir(),
+        legacy: File = yarmiplayConfigDir(),
+        older: File = legacyConfigDir(),
+        portableLauncher: String? = System.getProperty("jpackage.app-path"),
+    ): File {
+        copyFolderIfNeeded(target, legacy)
+        if (!hasSettings(target)) copyFolderIfNeeded(target, older)
+        copyPortableDataIfNeeded(portableLauncher)
         return target
+    }
+
+    /** Portable ZIP: copy `../YarmiplayTV/data` beside a new Comfyplay folder when this copy has no settings yet. */
+    fun copyPortableDataIfNeeded(launcher: String? = System.getProperty("jpackage.app-path")) {
+        if (launcher.isNullOrEmpty()) return
+        val destData = File(File(launcher).absoluteFile.parentFile, "data")
+        if (hasSettings(destData)) return
+        val parent = File(launcher).absoluteFile.parentFile?.parentFile ?: return
+        val oldData = File(parent, "YarmiplayTV/data")
+        if (oldData.isDirectory) copyFolderIfNeeded(destData, oldData)
+    }
+
+    private fun hasSettings(dir: File): Boolean =
+        dir.isDirectory && (File(dir, "settings.preferences_pb").isFile || dir.list()?.isNotEmpty() == true)
+
+    private fun copyFolderIfNeeded(target: File, source: File) {
+        if (!source.isDirectory) return
+        if (hasSettings(target)) return
+        target.mkdirs()
+        source.walkTopDown().forEach { file ->
+            val dest = File(target, file.relativeTo(source).path)
+            if (file.isDirectory) dest.mkdirs()
+            else if (!dest.exists()) file.copyTo(dest, overwrite = false)
+        }
     }
 
     /** Disposable data (the file relay's cache): never roams, and the OS may clear it. */
@@ -67,9 +108,9 @@ object DesktopPaths {
         val os = osName.lowercase()
         return when {
             os.startsWith("windows") ->
-                File(env("LOCALAPPDATA")?.takeIf { it.isNotBlank() } ?: File(home, "AppData/Local").path, "YarmiplayTV/cache")
-            os.startsWith("mac") || os.startsWith("darwin") -> File(home, "Library/Caches/YarmiplayTV")
-            else -> File(env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".cache").path, "yarmiplaytv")
+                File(env("LOCALAPPDATA")?.takeIf { it.isNotBlank() } ?: File(home, "AppData/Local").path, "Comfyplay/cache")
+            os.startsWith("mac") || os.startsWith("darwin") -> File(home, "Library/Caches/Comfyplay")
+            else -> File(env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".cache").path, "comfyplay")
         }
     }
 

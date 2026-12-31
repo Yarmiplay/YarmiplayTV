@@ -74,7 +74,7 @@ object AniListCallbackServer {
     }
 
     private const val CALLBACK_HTML = """<!doctype html>
-<html><head><meta charset="utf-8"><title>YarmiplayTV · AniList</title></head>
+<html><head><meta charset="utf-8"><title>Comfyplay · AniList</title></head>
 <body style="font-family:system-ui;background:#0E1116;color:#E6E9EF;padding:2.5em">
 <h2 id="h">Finishing AniList sign-in…</h2>
 <p id="p">You can close this tab once done.</p>
@@ -83,9 +83,9 @@ const h = location.hash || "";
 if (history.replaceState) history.replaceState(null, "", location.pathname);
 fetch("/anilist-token", { method: "POST", body: h }).then(() => {
   document.getElementById("h").textContent = h.includes("access_token=") ? "Signed in to AniList" : "Sign-in cancelled";
-  document.getElementById("p").textContent = "You can close this tab and return to YarmiplayTV.";
+  document.getElementById("p").textContent = "You can close this tab and return to Comfyplay.";
 }).catch(() => {
-  document.getElementById("h").textContent = "Couldn't reach YarmiplayTV";
+  document.getElementById("h").textContent = "Couldn't reach Comfyplay";
 });
 </script></body></html>"""
 }

@@ -5,7 +5,7 @@ data class OpenSourceComponent(val name: String, val license: String, val url: S
 const val SOURCE_URL = "https://github.com/Yarmiplay/YarmiplayTV"
 
 const val LICENSE_SUMMARY =
-    "YarmiplayTV's own code is open source under the Apache License 2.0. The Android app and the Windows " +
+    "Comfyplay's own code is open source under the Apache License 2.0. The Android app and the Windows " +
         "installer include mpv and FFmpeg built under the GNU GPL version 3, so those packages as a whole are " +
         "distributed under the GPL 3.0. The complete source code is at $SOURCE_URL."
 
@@ -73,11 +73,11 @@ val openSourceComponents = listOf(
     OpenSourceComponent(
         "Syncplay (Classic theme, look only)",
         "Apache 2.0. The desktop Classic (Syncplay-style) theme recreates the look of the Syncplay " +
-            "desktop client. YarmiplayTV does not include Syncplay's source code or logo, is not the official " +
+            "desktop client. Comfyplay does not include Syncplay's source code or logo, is not the official " +
             "Syncplay client, and is not affiliated with the Syncplay project. " +
             "NOTICE: Syncplay is licensed under the Apache License, Version 2.0 " +
             "(http://www.apache.org/licenses/LICENSE-2.0). This notice is included because the theme follows that " +
-            "client's window. No Syncplay source is distributed with YarmiplayTV.",
+            "client's window. No Syncplay source is distributed with Comfyplay.",
         "https://github.com/Syncplay/syncplay",
     ),
     OpenSourceComponent(

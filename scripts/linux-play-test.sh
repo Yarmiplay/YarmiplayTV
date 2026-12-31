@@ -17,7 +17,7 @@ export LC_ALL=en_US.UTF-8
 if ! timeout 60 "$@" --version | tee "$out/version.txt"; then
   echo "::error::$1 --version failed or timed out"; exit 1
 fi
-grep -qE "YarmiplayTV $version, libmpv [0-9]" "$out/version.txt" || { echo "::error::$1 didn't load libmpv"; exit 1; }
+grep -qE "Comfyplay $version, libmpv [0-9]" "$out/version.txt" || { echo "::error::$1 didn't load libmpv"; exit 1; }
 
 timeout 90 xvfb-run -a -s "-screen 0 ${SCREEN:-1920x1080x24}" "$@" --benchmark app/src/androidTest/assets/yarmiplaytv-sync-clip.mp4 \
   --seconds 10 --out "$out/benchmark.txt" || true

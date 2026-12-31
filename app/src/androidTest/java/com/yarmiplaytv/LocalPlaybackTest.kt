@@ -59,7 +59,7 @@ class LocalPlaybackTest {
     private lateinit var restoreRoom: () -> Unit
     private lateinit var savedPlayback: PlaybackPrefs
     private var clip: Uri? = null
-    private val clipName = "YarmiplayTV Instrumented Clip - ${System.currentTimeMillis() % 100000}.mp4"
+    private val clipName = "Comfyplay Instrumented Clip - ${System.currentTimeMillis() % 100000}.mp4"
 
     @Before
     fun setUp() {
@@ -121,7 +121,7 @@ class LocalPlaybackTest {
 
     @Test
     fun leavingThePlayerKeepsMusicPlayingWithoutARestart() {
-        val toneName = "YarmiplayTV Tone - ${System.currentTimeMillis() % 100000}.wav"
+        val toneName = "Comfyplay Tone - ${System.currentTimeMillis() % 100000}.wav"
         val tone = TestSupport.insertTone(toneName)
         try {
             container.playlist.playLocal(tone.toString(), inRoom = false)
@@ -161,7 +161,7 @@ class LocalPlaybackTest {
 
     @Test
     fun backgroundingKeepsMusicPlayingWithoutARestart() {
-        val toneName = "YarmiplayTV Background Tone - ${System.currentTimeMillis() % 100000}.wav"
+        val toneName = "Comfyplay Background Tone - ${System.currentTimeMillis() % 100000}.wav"
         val tone = TestSupport.insertTone(toneName)
         try {
             container.playlist.playLocal(tone.toString(), inRoom = false)
@@ -466,7 +466,7 @@ class LocalPlaybackTest {
      * before a slow emulator handles Home. Afterwards the app is brought back and the clip removed.
      */
     private fun withLongClipPlaying(block: () -> Unit) {
-        val long = TestSupport.insertClip("YarmiplayTV PiP Clip - ${System.currentTimeMillis() % 100000}.mp4", TestSupport.LONG_CLIP_ASSET)
+        val long = TestSupport.insertClip("Comfyplay PiP Clip - ${System.currentTimeMillis() % 100000}.mp4", TestSupport.LONG_CLIP_ASSET)
         try {
             container.playlist.playLocal(long.toString(), inRoom = false)
             compose.waitUntilExactlyOneExists(hasTestTag("player"), 10_000)
@@ -548,14 +548,14 @@ class LocalPlaybackTest {
         assertTrue("preview ${image.width}x${image.height} has ${colors.size} colours", colors.size > 8)
     }
 
-    /** The images in Pictures/YarmiplayTV. */
+    /** The images in Pictures/Comfyplay. */
     private fun savedScreenshots(): Set<Uri> {
         val images = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         return TestSupport.app.contentResolver.query(
             images,
             arrayOf(MediaStore.Images.Media._ID),
             "${MediaStore.Images.Media.RELATIVE_PATH}=?",
-            arrayOf("${Environment.DIRECTORY_PICTURES}/YarmiplayTV/"),
+            arrayOf("${Environment.DIRECTORY_PICTURES}/Comfyplay/"),
             null,
         )?.use { c -> buildSet { while (c.moveToNext()) add(ContentUris.withAppendedId(images, c.getLong(0))) } }.orEmpty()
     }

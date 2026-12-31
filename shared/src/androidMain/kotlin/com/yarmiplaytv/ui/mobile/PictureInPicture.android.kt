@@ -123,7 +123,7 @@ fun pipParams(context: Context, aspect: Double, paused: Boolean, autoEnter: Bool
     val exitIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel)
     val actions = listOf(
         RemoteAction(icon, label, label, toggle),
-        RemoteAction(exitIcon, "Exit", "Exit YarmiplayTV", exitIntent),
+        RemoteAction(exitIcon, "Exit", "Exit Comfyplay", exitIntent),
     )
     return PictureInPictureParams.Builder()
         .setAspectRatio(pipAspect(aspect))

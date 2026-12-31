@@ -52,7 +52,7 @@ internal fun formatFailedInstall(version: String, exitCode: Int? = null, detail:
 
 /**
  * Where a helper writes the failure the next launch reads, even if it could not start the app again.
- * Windows: `%LOCALAPPDATA%\YarmiplayTV\update-failure.txt`. macOS and Linux match the app's config folder.
+ * Windows: `%LOCALAPPDATA%\Comfyplay\update-failure.txt`. macOS and Linux match the app's config folder.
  */
 internal fun updateFailureFile(
     osName: String = System.getProperty("os.name").orEmpty(),
@@ -64,13 +64,13 @@ internal fun updateFailureFile(
         os.startsWith("windows") -> {
             val local = env("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
                 ?: File(home, "AppData${File.separator}Local").path
-            File(local, "YarmiplayTV${File.separator}update-failure.txt")
+            File(local, "Comfyplay${File.separator}update-failure.txt")
         }
         os.startsWith("mac") || os.startsWith("darwin") ->
-            File(home, "Library/Application Support/YarmiplayTV/update-failure.txt")
+            File(home, "Library/Application Support/Comfyplay/update-failure.txt")
         else -> {
             val base = env("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() } ?: File(home, ".config").path
-            File(base, "yarmiplaytv${File.separator}update-failure.txt")
+            File(base, "comfyplay${File.separator}update-failure.txt")
         }
     }
 }
@@ -141,12 +141,12 @@ internal fun shRecordFailure(): String = """
 
 /**
  * Where the silent Windows setup writes its last error for the updater to pick up after a non-zero exit.
- * `%LOCALAPPDATA%\YarmiplayTV\update-status.txt`.
+ * `%LOCALAPPDATA%\Comfyplay\update-status.txt`.
  */
 internal fun updateStatusFile(): File {
     val local = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
         ?: File(System.getProperty("user.home"), "AppData${File.separator}Local").path
-    return File(local, "YarmiplayTV${File.separator}update-status.txt")
+    return File(local, "Comfyplay${File.separator}update-status.txt")
 }
 
 internal fun writeUpdateStatus(message: String?) {
@@ -225,8 +225,8 @@ internal fun shellQuoted(s: String): String = "'" + s.replace("'", "'\\''") + "'
 internal fun psQuoted(s: String): String = "'" + s.replace("'", "''") + "'"
 
 /**
- * This process and related YarmiplayTV launchers/JVMs to wait for before replacing files.
- * Matches by exact launcher path (case-insensitive) or a command that ends with YarmiplayTV(.exe), so
+ * This process and related Comfyplay launchers/JVMs to wait for before replacing files.
+ * Matches by exact launcher path (case-insensitive) or a command that ends with Comfyplay(.exe), so
  * OneDrive / short-path / casing mismatches still include the parent launcher.
  */
 internal fun appProcessIds(launcher: File?): List<Long> {
@@ -240,8 +240,8 @@ internal fun appProcessIds(launcher: File?): List<Long> {
             if (launcherPath != null && cmd.equals(launcherPath, ignoreCase = true)) return@filter true
             if (launcher != null && cmd.equals(launcher.path, ignoreCase = true)) return@filter true
             val name = cmd.substringAfterLast('\\').substringAfterLast('/')
-            name.equals("YarmiplayTV.exe", ignoreCase = true) || name.equals("YarmiplayTV", ignoreCase = true) ||
-                name.equals("YarmiplayTV-app.exe", ignoreCase = true)
+            name.equals("Comfyplay.exe", ignoreCase = true) || name.equals("Comfyplay", ignoreCase = true) ||
+                name.equals("Comfyplay-app.exe", ignoreCase = true)
         }
         .map { it.first }
         .toList()

@@ -44,7 +44,7 @@ class FailedInstallSignalTest {
     @Test
     fun failureFileSurvivesForTheNextLaunchAndKeepsAPathWithSpaces() {
         val file = File(tmp.root, "update-failure.txt")
-        val detail = "Couldn't replace files in C:\\Users\\Dor Farhi\\AppData\\Local\\YarmiplayTV: Access is denied"
+        val detail = "Couldn't replace files in C:\\Users\\Dor Farhi\\AppData\\Local\\Comfyplay: Access is denied"
         writeUpdateFailure(UpdateFailure("2.9.8", "replace", 5, detail), file)
         val read = readUpdateFailureFile(file)!!
         assertEquals("replace", read.stage)
@@ -64,7 +64,7 @@ class FailedInstallSignalTest {
     @Test
     fun statusLineFillsAVersionOnlySignalWithoutInventingACause() {
         val status = File(tmp.root, "update-status.txt")
-        status.writeText("Couldn't create the install folder (C:\\Users\\Dor Farhi\\AppData\\Local\\YarmiplayTV)\n")
+        status.writeText("Couldn't create the install folder (C:\\Users\\Dor Farhi\\AppData\\Local\\Comfyplay)\n")
         val merged = loadPendingUpdateFailure("2.9.8", failureFile = File(tmp.root, "nope.txt"), statusFile = status)
         assertTrue(merged!!.contains("Couldn't create the install folder"))
         assertTrue(merged.contains("Dor Farhi"))

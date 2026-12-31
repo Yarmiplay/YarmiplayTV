@@ -11,7 +11,7 @@ import java.util.Arrays;
 import javax.imageio.ImageIO;
 
 /**
- * Draws the YarmiplayTV artwork: the Android TV launcher banner and the Google Play store graphics.
+ * Draws the Comfyplay artwork: the Android TV launcher banner and the Google Play store graphics.
  * The logo is the two play triangles of shared/src/androidMain/res/drawable/ic_logo.xml on the
  * banner gradient (colors.xml). Also turns reference screenshots into Play screenshots: Play only takes
  * 16:9 or 9:16, so phone (20:9) and tablet (16:10) ones are fitted onto a 16:9 / 9:16 canvas. JDK only:

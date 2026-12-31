@@ -111,7 +111,7 @@ fun AniListLoginScreen(container: AppContainer, nav: Navigator) {
     ) {
         Text("AniList", style = MaterialTheme.typography.headlineMedium)
         if (!client.configured) {
-            Text("AniList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+            Text("AniList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
             return@Column
         }
         Text(ANILIST_PRIVACY_NOTE, modifier = Modifier.width(900.dp))

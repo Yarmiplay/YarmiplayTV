@@ -10,7 +10,7 @@
   </p>
   <p>
     Rooms on syncplay.pl and other Syncplay servers need the
-    <a href="https://tv.yarmiplay.com/#download" target="_blank" rel="noopener">YarmiplayTV app</a>, because browsers can't connect to them.
+    <a href="https://tv.yarmiplay.com/#download" target="_blank" rel="noopener">Comfyplay app</a>, because browsers can't connect to them.
   </p>
 </div>
 

@@ -19,7 +19,7 @@ re-recording screenshots.
 
 ## Store listing
 
-**App name** (30 max): `YarmiplayTV: Watch Together`
+**App name** (30 max): `Comfyplay: Watch Together`
 
 **Short description** (80 max):
 
@@ -27,11 +27,11 @@ re-recording screenshots.
 
 **Full description:**
 
-> YarmiplayTV lets you watch videos together with friends, wherever they are. Everyone in a room plays the
+> Comfyplay lets you watch videos together with friends, wherever they are. Everyone in a room plays the
 > same video at the same moment: when someone pauses, seeks or starts the next episode, everybody follows.
 >
 > Works with Syncplay servers, so you can watch with friends who use the Syncplay desktop client, or with
-> others on YarmiplayTV. Join the free public servers or your own.
+> others on Comfyplay. Join the free public servers or your own.
 >
 > WATCH TOGETHER
 > • Play, pause and seek stay in sync for the whole room
@@ -43,7 +43,7 @@ re-recording screenshots.
 > • Browse and search your Jellyfin and Plex libraries, on several servers at once
 > • Sign in to Jellyfin with Quick Connect and to Plex at plex.tv/link, no typing on the TV
 > • Play files from your phone or tablet, or add whole folders
-> • When the room plays a file, YarmiplayTV finds it in your libraries or folders by itself
+> • When the room plays a file, Comfyplay finds it in your libraries or folders by itself
 >
 > A REAL PLAYER
 > • Built on mpv: plays almost any format, with hardware decoding
@@ -54,11 +54,11 @@ re-recording screenshots.
 > • A touch interface on phones and tablets
 > • Desktop apps for Windows, macOS and Linux on the website
 >
-> No accounts, no ads, no tracking. YarmiplayTV is open source:
+> No accounts, no ads, no tracking. Comfyplay is open source:
 > https://github.com/Yarmiplay/YarmiplayTV
 >
-> YarmiplayTV is an independent app. It is not affiliated with or endorsed by the Syncplay project, Jellyfin
-> or Plex, which are named only to describe compatibility. YarmiplayTV doesn't provide any videos: you watch
+> Comfyplay is an independent app. It is not affiliated with or endorsed by the Syncplay project, Jellyfin
+> or Plex, which are named only to describe compatibility. Comfyplay doesn't provide any videos: you watch
 > your own files and media servers.
 
 **Category:** Video Players & Editors. **Tags:** video player, watch party (pick the closest offered).
@@ -77,7 +77,7 @@ port 8999, enter any name and a room name such as reviewtest, agree to the commu
 a video from the device to see the shared player. Jellyfin and Plex are optional and need the user's own
 server (and, for Plex, a Plex account).
 
-Room chat and moderation: YarmiplayTV is a client for the open Syncplay protocol, like an IRC, email or Matrix
+Room chat and moderation: Comfyplay is a client for the open Syncplay protocol, like an IRC, email or Matrix
 client. It has no accounts: a user is only the name typed when joining a room, and anyone can change it at any
 time. Every server is run by a third party (the default, syncplay.pl, by the Syncplay project) and the
 developer runs none, so there is nobody the app could send a report to who could act on it. The moderation
@@ -155,7 +155,7 @@ about 15 minutes after opting in (before that it shows an error), which the page
 - **Share the page** wherever friends and Syncplay users are: chats, the GitHub README or release notes,
   forums. A message:
 
-  > I'm getting my watch-together app YarmiplayTV onto Google Play, and Google needs 12 people to test it for
+  > I'm getting my watch-together app Comfyplay onto Google Play, and Google needs 12 people to test it for
   > two weeks first. If you have an Android phone, tablet or Google TV, joining takes a few minutes:
   > https://tv.yarmiplay.com/test/. Then keep it installed for 14 days and join our room a few
   > times (server syncplay.pl, port 8999, room <room>), so we can watch something together. Tell me anything
@@ -176,7 +176,7 @@ branch's bundle without a tag, as long as its version code isn't on Play yet. Se
 1. In [Google Cloud](https://console.cloud.google.com/), enable the **Google Play Android Developer API** in a
    project, create a service account there and download a JSON key for it.
 2. Play Console > Users and permissions > **Invite new users**: invite the service account's email with
-   access to YarmiplayTV and the release permissions (release to testing tracks, and to production once the
+   access to Comfyplay and the release permissions (release to testing tracks, and to production once the
    app is there).
 3. Repository secret `PLAY_SERVICE_ACCOUNT_JSON` (the JSON key) and variable `PLAY_TRACK`: `internal`, `alpha`
    (closed testing), `beta` (open testing), `production`, or the name of a custom closed track.

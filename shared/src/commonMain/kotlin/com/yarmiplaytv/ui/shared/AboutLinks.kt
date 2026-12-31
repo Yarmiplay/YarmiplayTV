@@ -26,7 +26,7 @@ fun problemReportUrl(version: String, device: String, lastError: String?): Strin
     val error = lastError?.replace(PRIVATE_IN_ERRORS, "(removed)")?.replace(Regex("\\s+"), " ")?.trim()?.take(200)
     val body = listOfNotNull(
         "**What happened, and what did you expect?**\n\n",
-        "**Version:** YarmiplayTV $version",
+        "**Version:** Comfyplay $version",
         "**Device:** $device",
         error?.takeIf { it.isNotEmpty() }?.let { "**Last playback error:** $it" },
     ).joinToString("\n")
@@ -46,7 +46,7 @@ val aboutLinks = listOf(
     AboutLink("Website and downloads", "tv.yarmiplay.com: every device's download", SITE_URL, "about_site"),
     AboutLink("Privacy policy", "The app collects no data", PRIVACY_POLICY_URL, "about_privacy"),
     AboutLink("Community rules", "What's not allowed in rooms, and how to block names or hide chat", ROOM_RULES_URL, "about_rules"),
-    AboutLink("Source code", "YarmiplayTV on GitHub", SOURCE_URL, "about_source"),
+    AboutLink("Source code", "Comfyplay on GitHub", SOURCE_URL, "about_source"),
     AboutLink("Report a problem", "Opens an issue on GitHub with this version and device filled in", ISSUES_URL, "about_issues"),
     AboutLink("YarmiplayServerTV", "The Syncplay server with managed rooms, file sharing and shared media servers", SERVER_PROJECT_URL, "about_server"),
 )

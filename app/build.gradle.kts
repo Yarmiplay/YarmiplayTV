@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val appVersion = "3.7.25"
+val appVersion = "3.8.0"
 
 /** Play needs an ever-increasing versionCode: major * 10000 + minor * 100 + patch. */
 fun versionCodeOf(name: String): Int {
@@ -119,6 +119,15 @@ android {
                 debugSymbolLevel = "NONE"
             }
         }
+        create("comfytest") {
+            // One-off side-by-side test APK. Distinct applicationId so it cannot replace com.yarmiplaytv.
+            // Signed with the debug key only: never the Play upload key or the download-page key.
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".comfytest"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "UPDATE_CHECK", "false")
+            matchingFallbacks += "debug"
+        }
     }
 
     compileOptions {
@@ -140,6 +149,9 @@ android {
     // The download page's APK is built from debug's sources: its own updater and manifest.
     sourceSets["sideload"].java.srcDir("src/debug/java")
     sourceSets["sideload"].manifest.srcFile("src/debug/AndroidManifest.xml")
+    // The side-by-side test APK uses the same local-file permissions as the download-page APK.
+    sourceSets["comfytest"].java.srcDir("src/debug/java")
+    sourceSets["comfytest"].manifest.srcFile("src/debug/AndroidManifest.xml")
 
     // Reference screenshots for the safety-net comparison tests, read back from the test APK's assets.
     sourceSets["androidTest"].assets.srcDir("src/androidTest/screenshots")

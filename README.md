@@ -1,8 +1,8 @@
-# YarmiplayTV
+# Comfyplay
 
 A [Syncplay](https://syncplay.pl/) client for Android TV / Google TV, phones, tablets, Windows, macOS, Linux, and the [web](https://tv.yarmiplay.com/watch), with [mpv](https://mpv.io/) built in. Watch together from [Jellyfin](https://jellyfin.org/), [Plex](https://www.plex.tv/), or local files.
 
-New to YarmiplayTV? Read the [user manual](https://tv.yarmiplay.com/manual/) or check the [patch notes](https://tv.yarmiplay.com/changelog/).
+New to Comfyplay? Read the [user manual](https://tv.yarmiplay.com/manual/) or check the [patch notes](https://tv.yarmiplay.com/changelog/).
 
 ![Desktop: room, shared playlist and chat](docs/screenshots/desktop-room.png)
 
@@ -36,7 +36,7 @@ A generated code graph of this repository lives in [`codegraph/`](codegraph/GRAP
 
 ## Privacy
 
-See the [privacy policy](docs/privacy.md). YarmiplayTV connects only to the Syncplay, Jellyfin, Plex, and optional tracker/subtitle services you configure, plus a version check on startup (which carries no user information and can be turned off in Settings; Play and Store builds use their store instead).
+See the [privacy policy](docs/privacy.md). Comfyplay connects only to the Syncplay, Jellyfin, Plex, and optional tracker/subtitle services you configure, plus a version check on startup (which carries no user information and can be turned off in Settings; Play and Store builds use their store instead).
 
 ## License
 

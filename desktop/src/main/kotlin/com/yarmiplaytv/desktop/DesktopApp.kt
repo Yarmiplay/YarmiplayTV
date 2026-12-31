@@ -91,7 +91,8 @@ import kotlinx.coroutines.runBlocking
 internal fun runApp(args: List<String>) {
     // Before libmpv or an update: a power loss may have left a zeroed tree or a half-finished rename.
     prepareWindowsInstall()
-    val configDir = DesktopPaths.portableDir() ?: DesktopPaths.migrateLegacyConfig()
+    val configDir = DesktopPaths.portableDir()?.also { DesktopPaths.copyPortableDataIfNeeded() }
+        ?: DesktopPaths.migrateLegacyConfig()
     val boundsFile = File(configDir, "window.properties")
     val store = desktopSettingsStore(configDir)
     val saved = runBlocking { store.current() }
@@ -132,9 +133,9 @@ internal fun runApp(args: List<String>) {
     }
     val app = container ?: run {
         val error = failure
-        val message = (error as? MpvUnavailableException)?.hint ?: "YarmiplayTV couldn't start: ${error?.message}"
+        val message = (error as? MpvUnavailableException)?.hint ?: "Comfyplay couldn't start: ${error?.message}"
         error?.printStackTrace()
-        JOptionPane.showMessageDialog(null, message, "YarmiplayTV", JOptionPane.ERROR_MESSAGE)
+        JOptionPane.showMessageDialog(null, message, "Comfyplay", JOptionPane.ERROR_MESSAGE)
         exitProcess(1)
     }
     resolveInstalledLauncher()?.takeIf { it.isFile }?.let { launcher ->
@@ -232,7 +233,7 @@ private fun prepareWindowsInstall() {
     if (!isSafeWindowsInstallDir(dir)) return
     val recovery = runCatching { recoverWindowsInstall(dir) }.getOrNull()
     if (recovery == InstallRecovery.RolledBack || recovery == InstallRecovery.FinishedSwap) {
-        val exe = File(dir, "YarmiplayTV.exe")
+        val exe = File(dir, "Comfyplay.exe")
         if (exe.isFile && startPackagedApp(exe)) exitProcess(0)
     }
     repairWindowsShortcuts(dir)
@@ -248,7 +249,7 @@ private fun noteWindowsLaunchSucceeded() {
 }
 
 private fun createContainer(configDir: File, store: SettingsStore): AppContainer {
-    val pictures = lazy { File(PicturesFolder.resolve(), "YarmiplayTV") }
+    val pictures = lazy { File(PicturesFolder.resolve(), "Comfyplay") }
     return AppContainer(
         settingsStore = store,
         deviceName = DevicePlatform.deviceModel.ifEmpty { "Desktop" },
@@ -452,7 +453,7 @@ private fun ApplicationScope.MainWindow(container: AppContainer, boundsFile: Fil
         onCloseRequest = closeRequest,
         state = state,
         visible = !(classic && ClassicWindows.roomHidden),
-        title = "YarmiplayTV",
+        title = "Comfyplay",
         icon = appLogoPainter(),
         onPreviewKeyEvent = { event ->
             if (event.type == KeyEventType.KeyDown) InputModality.keyboardOrPad()

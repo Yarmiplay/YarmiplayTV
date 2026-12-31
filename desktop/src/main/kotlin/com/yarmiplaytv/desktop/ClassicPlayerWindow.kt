@@ -82,7 +82,7 @@ internal fun ClassicPlayerWindow(
             }
         },
         state = state,
-        title = (nowPlaying?.title?.takeIf { it.isNotBlank() } ?: "No file") + " - YarmiplayTV",
+        title = (nowPlaying?.title?.takeIf { it.isNotBlank() } ?: "No file") + " - Comfyplay",
         icon = appLogoPainter(),
         onKeyEvent = { event ->
             event.type == KeyEventType.KeyDown &&

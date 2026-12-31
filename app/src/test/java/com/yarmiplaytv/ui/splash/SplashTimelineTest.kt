@@ -47,9 +47,9 @@ class SplashTimelineTest {
 
     @Test
     fun colorsMatchTheAppBackgroundAndThePreview() {
-        assertEquals(0xFF0E1116.toInt(), SplashTimeline.background.argb(1.0))
+        assertEquals(0xFF100C16.toInt(), SplashTimeline.background.argb(1.0))
         assertEquals(0xFF020305.toInt(), SplashTimeline.off.argb(1.0))
-        assertEquals(0xFF3DA5F4.toInt(), SplashTimeline.accent.argb(1.0))
+        assertEquals(0xFFA970FF.toInt(), SplashTimeline.accent.argb(1.0))
         assertEquals(0xFFA5F3FC.toInt(), SplashTimeline.cyan.argb(1.0))
         assertEquals(0xFFE8ECF2.toInt(), SplashTimeline.wordmarkName.argb(1.0))
         assertEquals(SplashTimeline.accent.argb(1.0), SplashTimeline.wordmarkTv.argb(1.0))
@@ -122,9 +122,9 @@ class SplashTimelineTest {
         assertEquals(0.0, frame(1.70).tube!!.prism!!.glow, 1e-9)
 
         val warm = frame(0.50).tube!!
-        assertEquals(118.2, warm.flashColor.r, 0.05)
-        assertEquals(207.9, warm.flashColor.g, 0.05)
-        assertEquals(248.4, warm.flashColor.b, 0.05)
+        assertEquals(166.8, warm.flashColor.r, 0.05)
+        assertEquals(184.05, warm.flashColor.g, 0.05)
+        assertEquals(253.35, warm.flashColor.b, 0.05)
         assertTrue(warm.flashColor.r < 180.0)
 
         val earlyBand = frame(0.70).tube!!.bandY
@@ -138,8 +138,8 @@ class SplashTimelineTest {
         assertTrue(held.letterSpacingPx < rising.letterSpacingPx)
         assertEquals(1.0, held.alpha, 1e-9)
         assertTrue(rising.alpha in 0.15..0.7)
-        assertEquals("Yarmiplay", held.name)
-        assertEquals("TV", held.tv)
+        assertEquals("Comfy", held.name)
+        assertEquals("play", held.tv)
         assertEquals(SplashTimeline.wordmarkName.r, held.nameColor.r, 0.0)
         assertEquals(SplashTimeline.accent.b, held.tvColor.b, 0.0)
 
@@ -170,30 +170,27 @@ class SplashTimelineTest {
     @Test
     fun prismGeometryIsTheRealLogo() {
         val xml = repoFile("shared/src/androidMain/res/drawable/ic_logo.xml").readText()
-        assertTrue(xml.contains("M 50.30,54.00 L 81.48,54.00 L 36.48,81.64"))
-        assertTrue(xml.contains("M 36.48,26.36 L 50.30,54.00 L 36.48,81.64"))
-        assertTrue(xml.contains("M 36.48,26.36 L 81.48,54.00 L 50.30,54.00"))
-        assertTrue(xml.contains("#FF0284C7"))
-        assertTrue(xml.contains("#FF0369A1"))
-        assertTrue(xml.contains("#FF075985"))
-        assertTrue(xml.contains("#FF38BDF8"))
-        assertTrue(xml.contains("#FF0EA5E9"))
-        assertTrue(xml.contains("#FFA5F3FC"))
-        assertTrue(xml.contains("#FF67E8F9"))
-        assertEquals(50.30, PrismLogo.m.x, 1e-9)
-        assertEquals(54.0, PrismLogo.m.y, 1e-9)
-        assertEquals(81.64, PrismLogo.b.y, 1e-9)
-        assertEquals(26.36, PrismLogo.a.y, 1e-9)
-        assertEquals(81.48, PrismLogo.c.x, 1e-9)
+        assertTrue(xml.contains("M 52.6,35.24 L 81.82,52.91 L 54.87,53.17"))
+        assertTrue(xml.contains("M 54.87,53.17 L 45.67,71.81"))
+        assertTrue(xml.contains("M 81.82,52.91 L 50.8,73.45"))
+        assertTrue(xml.contains("#FF86E0FF"))
+        assertTrue(xml.contains("#FF56CCFE"))
+        assertTrue(xml.contains("#FF5EC0FD"))
+        assertTrue(xml.contains("#FF2C9FF7"))
+        assertTrue(xml.contains("#FF0875DC"))
+        assertTrue(xml.contains("#FF2696F4"))
+        assertTrue(xml.contains("#FFB98BE6"))
+        assertTrue(!xml.contains("insetLeft"))
+        assertEquals(54.87, PrismLogo.m.x, 1e-9)
+        assertEquals(53.17, PrismLogo.m.y, 1e-9)
+        assertEquals(71.81, PrismLogo.b.y, 1e-9)
+        assertEquals(36.87, PrismLogo.a.y, 1e-9)
+        assertEquals(81.82, PrismLogo.c.x, 1e-9)
         assertEquals(PrismLogo.b.y - PrismLogo.a.y, PrismLogo.HEIGHT_UNITS, 1e-9)
-        assertEquals(56.0, PrismLogo.OPTICAL_X, 0.0)
-        assertEquals(0x0284C7, PrismLogo.bottom.stops[0].second)
-        assertEquals(0xA5F3FC, PrismLogo.top.stops[0].second)
-        assertEquals(0.38, PrismLogo.creases[0].width, 0.0)
-        assertEquals(0.80, PrismLogo.creases[0].alpha, 0.0)
-        assertTrue(xml.contains("strokeWidth=\"0.38\""))
-        assertTrue(xml.contains("strokeWidth=\"0.32\""))
-        assertTrue(xml.contains("strokeWidth=\"0.26\""))
+        assertEquals(57.913333333333334, PrismLogo.OPTICAL_X, 0.0)
+        assertEquals(0x0875DC, PrismLogo.bottom.stops[0].second)
+        assertEquals(0x86E0FF, PrismLogo.top.stops[0].second)
+        assertTrue(PrismLogo.creases.isEmpty())
     }
 
     @Test

@@ -27,7 +27,7 @@ fun updateStageLead(stage: String): String = when (stage) {
     "unpack" -> "Couldn't unpack the update"
     "launch" -> "Couldn't start the installer"
     "replace" -> "Couldn't replace the app's files"
-    "restart" -> "The update installed, but YarmiplayTV didn't start again"
+    "restart" -> "The update installed, but Comfyplay didn't start again"
     else -> "The installer didn't finish"
 }
 

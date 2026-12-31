@@ -16,12 +16,14 @@ fun YarmiplayTvTheme(
     val scheme = with(palette) {
         if (isLight) {
             lightColorScheme(
-                primary = accent, onPrimary = onAccent, background = background, onBackground = text,
+                primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent,
+                background = background, onBackground = text,
                 surface = surface, onSurface = onSurface, surfaceVariant = surfaceHigh, onSurfaceVariant = textDim, error = error,
             )
         } else {
             darkColorScheme(
-                primary = accent, onPrimary = onAccent, background = background, onBackground = text,
+                primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent,
+                background = background, onBackground = text,
                 surface = surface, onSurface = onSurface, surfaceVariant = surfaceHigh, onSurfaceVariant = textDim, error = error,
             )
         }

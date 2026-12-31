@@ -91,12 +91,12 @@ internal fun fileIsAllZero(file: File, sample: Int = 8192): Boolean {
  */
 internal fun installHealthy(dir: File): Boolean {
     if (!dir.isDirectory) return false
-    val exe = File(dir, "YarmiplayTV.exe")
+    val exe = File(dir, "Comfyplay.exe")
     if (!exe.isFile || exe.length() == 0L || fileIsAllZero(exe)) return false
-    val cfg = File(dir, "app/YarmiplayTV.cfg")
+    val cfg = File(dir, "app/Comfyplay.cfg")
     if (!cfg.isFile || cfg.length() == 0L || fileIsAllZero(cfg)) return false
-    val inner = File(dir, "YarmiplayTV-app.exe")
-    val innerCfg = File(dir, "app/YarmiplayTV-app.cfg")
+    val inner = File(dir, "Comfyplay-app.exe")
+    val innerCfg = File(dir, "app/Comfyplay-app.cfg")
     if (inner.isFile && (!innerCfg.isFile || innerCfg.length() == 0L || fileIsAllZero(innerCfg))) return false
     val app = File(dir, "app")
     if (!app.isDirectory) return false
@@ -251,13 +251,13 @@ internal fun discardRollback(dest: File) {
 }
 
 /**
- * Shortcuts and "start the app again" should use `YarmiplayTV.exe`. The jpackage launcher may sit
- * beside it as `YarmiplayTV-app.exe` so a small guard can roll back before Java starts.
+ * Shortcuts and "start the app again" should use `Comfyplay.exe`. The jpackage launcher may sit
+ * beside it as `Comfyplay-app.exe` so a small guard can roll back before Java starts.
  */
 internal fun facingLauncher(launcher: File): File {
     val dir = parentDirOf(launcher) ?: return launcher
-    if (!launcher.name.equals("YarmiplayTV-app.exe", ignoreCase = true)) return launcher
-    val guard = File(dir, "YarmiplayTV.exe")
+    if (!launcher.name.equals("Comfyplay-app.exe", ignoreCase = true)) return launcher
+    val guard = File(dir, "Comfyplay.exe")
     return if (guard.isFile) guard else launcher
 }
 
@@ -604,7 +604,7 @@ private fun pathIsInsideInstall(command: String, root: String): Boolean {
     return cmd.startsWith(root + "\\", ignoreCase = true) || cmd.startsWith(root + "/", ignoreCase = true)
 }
 
-/** `%LOCALAPPDATA%\YarmiplayTV-update.log` when [dest] is the usual install folder: beside it, so a rename cannot hide it. */
+/** `%LOCALAPPDATA%\Comfyplay-update.log` when [dest] is the usual install folder: beside it, so a rename cannot hide it. */
 internal fun installUpdateLog(dest: File): File {
     val parent = dest.absoluteFile.parentFile ?: return File(dest.name + "-update.log")
     return File(parent, dest.name + "-update.log")
@@ -624,10 +624,10 @@ private val LOG_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-d
 
 private fun isInstallPayload(relative: String): Boolean {
     val name = relative.substringAfterLast('/')
-    return name.equals("YarmiplayTV.cfg", ignoreCase = true) ||
-        name.equals("YarmiplayTV-app.cfg", ignoreCase = true) ||
+    return name.equals("Comfyplay.cfg", ignoreCase = true) ||
+        name.equals("Comfyplay-app.cfg", ignoreCase = true) ||
         name.endsWith(".jar", ignoreCase = true) ||
-        name.equals("YarmiplayTV.exe", ignoreCase = true)
+        name.equals("Comfyplay.exe", ignoreCase = true)
 }
 
 private fun writeManifest(dir: File, manifest: InstallManifest, sync: (File) -> Unit) {

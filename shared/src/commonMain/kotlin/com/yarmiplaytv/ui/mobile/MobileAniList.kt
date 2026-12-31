@@ -74,7 +74,7 @@ import com.yarmiplaytv.ui.theme.AppColors
 import kotlinx.coroutines.launch
 
 const val ANILIST_PRIVACY_NOTE =
-    "YarmiplayTV connects directly to AniList (graphql.anilist.co) using OAuth without storing your password. " +
+    "Comfyplay connects directly to AniList (graphql.anilist.co) using OAuth without storing your password. " +
         "Your access token stays only on this device and is deleted when you sign out."
 
 /** Signing in to AniList using OAuth 2 Implicit Grant (in-app WebView on Android, localhost loopback on Desktop). */
@@ -137,7 +137,7 @@ fun MobileAniListLoginScreen(container: AppContainer, nav: Navigator) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             FormColumn {
                 if (!client.configured) {
-                    Text("AniList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+                    Text("AniList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
                     return@FormColumn
                 }
                 Text(ANILIST_PRIVACY_NOTE)
@@ -229,7 +229,7 @@ fun MobileAniListScreen(container: AppContainer, nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!container.anilist.client.configured) {
-                Text("AniList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+                Text("AniList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
                 return@Column
             }
             if (account == null) {

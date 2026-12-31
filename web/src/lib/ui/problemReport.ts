@@ -13,7 +13,7 @@ export function problemReportUrl(version: string, browser: string, lastError: st
   const error = lastError?.replace(PRIVATE_IN_ERRORS, "(removed)").replace(/\s+/g, " ").trim().slice(0, 200);
   const body = [
     "**What happened, and what did you expect?**\n\n",
-    `**Version:** YarmiplayTV ${version} in the browser`,
+    `**Version:** Comfyplay ${version} in the browser`,
     `**Browser:** ${browser}`,
     ...(error ? [`**Last playback error:** ${error}`] : []),
   ].join("\n");

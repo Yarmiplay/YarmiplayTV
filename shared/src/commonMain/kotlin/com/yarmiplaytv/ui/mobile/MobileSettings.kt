@@ -195,7 +195,7 @@ fun MobileSettingsScreen(container: AppContainer, nav: Navigator) {
                 actions = {
                     TopSearchButton(onClick = { nav.push(Screen.Search()) })
                     IconButton(onClick = { container.exitApp() }, modifier = Modifier.testTag("settings_exit_app")) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit YarmiplayTV", tint = AppColors.TextDim)
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit Comfyplay", tint = AppColors.TextDim)
                     }
                 },
             )
@@ -256,7 +256,7 @@ private fun CategoryRow(category: SettingsCategory, onClick: () -> Unit, modifie
 private fun ExitAppRow(container: AppContainer, modifier: Modifier = Modifier) {
     HomeCard(
         Icons.AutoMirrored.Filled.Logout,
-        "Exit YarmiplayTV",
+        "Exit Comfyplay",
         "Stop background playback and close app",
         { container.exitApp() },
         modifier.fillMaxWidth().testTag("settings_exit_app_button"),
@@ -1276,7 +1276,7 @@ private fun OpenSubtitlesAccountRow(container: AppContainer) {
 @Composable
 private fun AboutSettings(container: AppContainer, nav: Navigator) {
     val uriHandler = LocalUriHandler.current
-    Text("YarmiplayTV ${container.appVersion}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    Text("Comfyplay ${container.appVersion}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     Text(
         "Syncplay protocol 1.7 · mpv (libmpv) · free and open source",
         color = AppColors.TextDim,
@@ -1289,7 +1289,7 @@ private fun AboutSettings(container: AppContainer, nav: Navigator) {
         MenuCard(link.title, link.subtitle, Modifier.testTag(link.tag), external = true) { uriHandler.openUri(link.url) }
     }
     MenuCard("Open-source licenses", "mpv, FFmpeg and the other parts this app is built on") { nav.push(Screen.Licenses) }
-    MenuCard("Exit YarmiplayTV", "Close the app and stop background playback", Modifier.testTag("about_exit_app")) { container.exitApp() }
+    MenuCard("Exit Comfyplay", "Close the app and stop background playback", Modifier.testTag("about_exit_app")) { container.exitApp() }
     Text(
         ANIME_LISTS_DISCLAIMER,
         color = AppColors.TextDim,

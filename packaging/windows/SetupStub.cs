@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-// Extracts the app image appended to this exe and runs YarmiplayTV.exe --setup with the same arguments.
+// Extracts the app image appended to this exe and runs Comfyplay.exe --setup with the same arguments.
 // The bytes at the end are: zip, int64 little-endian zip length, ASCII "YPTVZIP1" (see writeSetupFooter).
 class SetupStub {
     const string Magic = "YPTVZIP1";
@@ -23,7 +23,7 @@ class SetupStub {
         try {
             return Run();
         } catch (Exception ex) {
-            MessageBox.Show(ex.Message, "YarmiplayTV", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ex.Message, "Comfyplay", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -35,7 +35,7 @@ class SetupStub {
         string self = Process.GetCurrentProcess().MainModule.FileName;
         // A name nobody can guess, and never a folder that is already there: the files in it run, elevated when
         // the install needs it.
-        string tempRoot = Path.Combine(Path.GetTempPath(), "YarmiplayTV-setup-" + Guid.NewGuid().ToString("N"));
+        string tempRoot = Path.Combine(Path.GetTempPath(), "Comfyplay-setup-" + Guid.NewGuid().ToString("N"));
         if (Directory.Exists(tempRoot) || File.Exists(tempRoot)) throw new InvalidOperationException("Couldn't prepare the installer.");
         Directory.CreateDirectory(tempRoot);
         try {
@@ -82,8 +82,8 @@ class SetupStub {
     }
 
     static string FindLauncher(string root) {
-        string[] hits = Directory.GetFiles(root, "YarmiplayTV.exe", SearchOption.AllDirectories);
-        if (hits.Length == 0) throw new InvalidOperationException("The setup package has no YarmiplayTV.exe.");
+        string[] hits = Directory.GetFiles(root, "Comfyplay.exe", SearchOption.AllDirectories);
+        if (hits.Length == 0) throw new InvalidOperationException("The setup package has no Comfyplay.exe.");
         foreach (string hit in hits) {
             string dir = Path.GetDirectoryName(hit);
             if (Directory.Exists(Path.Combine(dir, "runtime"))) return hit;

@@ -13,7 +13,7 @@ param(
     [string]$Password,
     # Managed room names are derived from it; without one the server picks a random salt on every start.
     [string]$Salt,
-    [string]$Motd = "YarmiplayTV local test server"
+    [string]$Motd = "Comfyplay local test server"
 )
 
 $ErrorActionPreference = "Stop"

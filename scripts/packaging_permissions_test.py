@@ -47,7 +47,7 @@ class PackagingPermissionsTest(unittest.TestCase):
         self.assertIn("never probes devices", text)
         self.assertNotRegex(text, r"(?m)^[^#]*\b(ls|cat|test|sleep)\b")
         self.assertIn("GAMESCOPE_WAYLAND_DISPLAY", text)
-        self.assertIn('exec "$APPDIR/usr/bin/YarmiplayTV"', text)
+        self.assertIn('exec "$APPDIR/usr/bin/Comfyplay"', text)
 
 
 if __name__ == "__main__":

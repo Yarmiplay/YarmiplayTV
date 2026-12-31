@@ -79,7 +79,7 @@ fun PipContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(nowPlaying?.title.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                IconButton(onBack, Modifier.testTag("pip_back")) { Icon(Icons.Filled.OpenInFull, "Back to YarmiplayTV", tint = Color.White) }
+                IconButton(onBack, Modifier.testTag("pip_back")) { Icon(Icons.Filled.OpenInFull, "Back to Comfyplay", tint = Color.White) }
                 IconButton(onClose, Modifier.testTag("pip_close")) { Icon(Icons.Filled.Close, "Close picture-in-picture", tint = Color.White) }
             }
             Surface(

@@ -54,4 +54,4 @@ const val DEBUG_MODE_TITLE = "Debug mode"
 const val DEBUG_MODE_NOTE =
     "Shows a panel over the video with the player's state, this device's audio outputs and the app's log (what adb logcat would show). Turn it on, play the file that misbehaves, then save the report here"
 const val DEBUG_SAVE_TITLE = "Save debug report"
-const val DEBUG_SAVE_NOTE = "Writes the panel and the whole log to a text file in Download/YarmiplayTV, ready to attach to a GitHub issue. Links' keys and tokens are removed"
+const val DEBUG_SAVE_NOTE = "Writes the panel and the whole log to a text file in Download/Comfyplay, ready to attach to a GitHub issue. Links' keys and tokens are removed"

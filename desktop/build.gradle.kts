@@ -119,7 +119,7 @@ tasks.test {
     testLogging { events("passed", "skipped", "failed") }
 }
 
-val appVersion = "3.7.25"
+val appVersion = "3.8.0"
 val libmpvDir = project(":player-mpv-desktop").layout.buildDirectory.dir("libmpv")
 
 /** Draws the app logo (the two play triangles of ic_logo.xml on the banner gradient) as png, ico and icns. */
@@ -166,10 +166,10 @@ abstract class GenerateAppIcons : DefaultTask() {
             drawImage(render(110), 20, 20, null)
             val f = Font("Segoe UI", Font.BOLD, 28)
             font = f
-            paint = Color(0xE8, 0xEA, 0xED)
-            drawString("Yarmiplay", 145, 75)
-            paint = Color(0x3D, 0xA5, 0xF4)
-            drawString("TV", 145, 108)
+            paint = Color(0xF5, 0xF0, 0xFC)
+            drawString("Comfy", 145, 75)
+            paint = Color(0xB9, 0x8B, 0xE6)
+            drawString("play", 145, 108)
             dispose()
         }
         msix.resolve("Wide310x150Logo.png").writeBytes(ByteArrayOutputStream().also { ImageIO.write(wide, "png", it) }.toByteArray())
@@ -312,36 +312,36 @@ compose.desktop {
             // The download-page installer is packageSetupExe (branded window), not jpackage's Exe wizard.
             // Msi stays so already-installed 2.6.x / 2.7.0 copies can still update, and for winget.
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
-            packageName = "YarmiplayTV"
+            packageName = "Comfyplay"
             packageVersion = appVersion
             // On Windows this becomes the launcher's FileDescription, which Task Manager shows as the process name.
-            description = if (System.getProperty("os.name").startsWith("Windows")) "YarmiplayTV"
+            description = if (System.getProperty("os.name").startsWith("Windows")) "Comfyplay"
                 else "Watch videos in sync with friends on Syncplay servers"
             vendor = "Yarmiplay"
             copyright = "© 2026 Yarmiplay"
             appResourcesRootDir.set(layout.dir(prepareDesktopAppResources.map { it.destinationDir }))
             // suggestRuntimeModules, plus the elliptic-curve TLS provider that HTTPS and Syncplay TLS servers need.
             modules("java.instrument", "jdk.management", "jdk.unsupported", "jdk.crypto.ec")
-            videoTypes.forEach { (mime, extension, label) -> fileAssociation(mime, extension, label) }
-
+            // File associations stay off the MSI so a silent install cannot take over Comfyplay's
+            // defaults. The branded setup.exe offers them as an unchecked choice.
             windows {
                 iconFile.set(generateAppIcons.flatMap { it.outputDir.file("icon.ico") })
-                menuGroup = "YarmiplayTV"
+                menuGroup = "Comfyplay"
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true
-                // Same UpgradeCode as today's MSI so .exe upgrades replace per-user MSI installs.
-                upgradeUuid = "6F0C2B1E-4E59-4C1B-9B7E-2D1A5C3F8E41"
+                // Distinct from YarmiplayTV's 6F0C2B1E-4E59-4C1B-9B7E-2D1A5C3F8E41 so the MSI installs beside it.
+                upgradeUuid = "533f475e-1807-4adc-9378-9c63e2a1ba15"
             }
             macOS {
                 iconFile.set(generateAppIcons.flatMap { it.outputDir.file("icon.icns") })
                 bundleID = "com.yarmiplaytv.desktop"
-                dockName = "YarmiplayTV"
+                dockName = "Comfyplay"
                 appCategory = "public.app-category.entertainment"
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
-                        <string>YarmiplayTV uses the microphone for optional room voice chat when you join a YarmiplayServerTV room with voice on. Listening alone does not need the microphone.</string>
+                        <string>Comfyplay uses the microphone for optional room voice chat when you join a YarmiplayServerTV room with voice on. Listening alone does not need the microphone.</string>
                     """.trimIndent()
                 }
             }
@@ -366,7 +366,7 @@ tasks.withType<AbstractJPackageTask>().configureEach {
 }
 
 // Branded setup.exe: a small stub with the app image appended. Running it extracts the image and opens the
-// install window (YarmiplayTV.exe --setup). The footer matches writeSetupFooter in WindowsSetup.kt.
+// install window (Comfyplay.exe --setup). The footer matches writeSetupFooter in WindowsSetup.kt.
 abstract class PackageSetupExe : DefaultTask() {
     @get:InputDirectory abstract val imageDir: DirectoryProperty
     @get:InputFile abstract val stubSource: RegularFileProperty
@@ -390,8 +390,8 @@ abstract class PackageSetupExe : DefaultTask() {
         assembly.writeText(
             """
             using System.Reflection;
-            [assembly: AssemblyTitle("YarmiplayTV Setup")]
-            [assembly: AssemblyProduct("YarmiplayTV")]
+            [assembly: AssemblyTitle("Comfyplay Setup")]
+            [assembly: AssemblyProduct("Comfyplay")]
             [assembly: AssemblyCompany("Yarmiplay")]
             [assembly: AssemblyVersion("$asmVersion")]
             [assembly: AssemblyFileVersion("$asmVersion")]
@@ -414,8 +414,8 @@ abstract class PackageSetupExe : DefaultTask() {
         if (compile.waitFor() != 0) error("setup stub failed to compile\n$compileLog")
 
         val image = imageDir.get().asFile
-        if (image.walkTopDown().none { it.isFile && it.name == "YarmiplayTV.exe" }) {
-            error("app image ${image.path} has no YarmiplayTV.exe")
+        if (image.walkTopDown().none { it.isFile && it.name == "Comfyplay.exe" }) {
+            error("app image ${image.path} has no Comfyplay.exe")
         }
         out.parentFile.mkdirs()
         out.outputStream().use { stream ->
@@ -461,11 +461,11 @@ tasks.register<PackageSetupExe>("packageSetupExe") {
     stubSource.set(rootProject.layout.projectDirectory.file("packaging/windows/SetupStub.cs"))
     iconFile.set(generateAppIcons.flatMap { it.outputDir.file("icon.ico") })
     packageVersion.set(appVersion)
-    setupExe.set(layout.buildDirectory.file("compose/binaries/main/exe/YarmiplayTV-$appVersion-setup.exe"))
+    setupExe.set(layout.buildDirectory.file("compose/binaries/main/exe/Comfyplay-$appVersion-setup.exe"))
 }
 
 // The jpackage launcher reads app\<exe-name>.cfg in-process, so a zeroed cfg exits 1 before Java. This task
-// renames that launcher to YarmiplayTV-app.exe (and copies the cfg) and puts LaunchGuard.cs in front of it.
+// renames that launcher to Comfyplay-app.exe (and copies the cfg) and puts LaunchGuard.cs in front of it.
 abstract class GuardWindowsLauncher : DefaultTask() {
     // The image is createDistributable's output. This task rewrites the launcher in place, so the directory
     // is not declared as an input or output (that would overlap the packaging tasks that read it next).
@@ -478,13 +478,13 @@ abstract class GuardWindowsLauncher : DefaultTask() {
         if (!System.getProperty("os.name").startsWith("Windows")) return
         val csc = File("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
         if (!csc.isFile) error("Windows launcher guard needs the .NET Framework compiler at ${csc.path}")
-        // createDistributable's directory is the parent of the image (…/app/YarmiplayTV/YarmiplayTV.exe).
+        // createDistributable's directory is the parent of the image (…/app/Comfyplay/Comfyplay.exe).
         val distribution = imageDir.get().asFile
-        val exe = distribution.walkTopDown().firstOrNull { it.isFile && it.name.equals("YarmiplayTV.exe", ignoreCase = true) }
-            ?: error("app image ${distribution.path} has no YarmiplayTV.exe")
+        val exe = distribution.walkTopDown().firstOrNull { it.isFile && it.name.equals("Comfyplay.exe", ignoreCase = true) }
+            ?: error("app image ${distribution.path} has no Comfyplay.exe")
         val image = exe.parentFile
         val work = File(distribution.parentFile, "launch-guard").apply { mkdirs() }
-        val compiled = File(work, "YarmiplayTV-guard.exe")
+        val compiled = File(work, "Comfyplay-guard.exe")
         val compile = ProcessBuilder(
             csc.absolutePath,
             "/nologo",
@@ -497,7 +497,7 @@ abstract class GuardWindowsLauncher : DefaultTask() {
         ).redirectErrorStream(true).start()
         val compileLog = compile.inputStream.bufferedReader().readText()
         if (compile.waitFor() != 0) error("launcher guard failed to compile\n$compileLog")
-        val inner = File(image, "YarmiplayTV-app.exe")
+        val inner = File(image, "Comfyplay-app.exe")
         // UTF-16LE, matching how the C# compiler stores the GuardId string.
         val needle = "YPTVGUARD".toByteArray(Charsets.UTF_16LE)
         if (!fileContains(exe, needle)) {
@@ -507,11 +507,11 @@ abstract class GuardWindowsLauncher : DefaultTask() {
                 if (!exe.delete()) error("Couldn't move the jpackage launcher aside")
             }
         }
-        if (!inner.isFile) error("YarmiplayTV-app.exe is missing from ${image.path}")
+        if (!inner.isFile) error("Comfyplay-app.exe is missing from ${image.path}")
         compiled.copyTo(exe, overwrite = true)
-        val cfg = File(image, "app/YarmiplayTV.cfg")
-        if (!cfg.isFile) error("app image is missing app/YarmiplayTV.cfg")
-        cfg.copyTo(File(image, "app/YarmiplayTV-app.cfg"), overwrite = true)
+        val cfg = File(image, "app/Comfyplay.cfg")
+        if (!cfg.isFile) error("app image is missing app/Comfyplay.cfg")
+        cfg.copyTo(File(image, "app/Comfyplay-app.cfg"), overwrite = true)
     }
 
     private fun fileContains(file: File, needle: ByteArray): Boolean {
@@ -566,7 +566,7 @@ tasks.register<Exec>("packageAppImage") {
     val versionCopy = version
     doFirst {
         val image = imageDir.get().asFile
-        val nested = image.listFiles()?.firstOrNull { File(it, "bin/YarmiplayTV").isFile } ?: image
+        val nested = image.listFiles()?.firstOrNull { File(it, "bin/Comfyplay").isFile } ?: image
         commandLine(
             "bash",
             scriptPath,
@@ -586,7 +586,7 @@ tasks.register<Zip>("packagePortableZip") {
     filesMatching("*/app/*.cfg") {
         filter { line: String -> if (line == "[JavaOptions]") "$line\r\njava-options=-Dyarmiplaytv.portable=true" else line }
     }
-    archiveFileName.set("YarmiplayTV-$appVersion-portable.zip")
+    archiveFileName.set("Comfyplay-$appVersion-portable.zip")
     destinationDirectory.set(layout.buildDirectory.dir("compose/binaries/main/portable"))
 }
 

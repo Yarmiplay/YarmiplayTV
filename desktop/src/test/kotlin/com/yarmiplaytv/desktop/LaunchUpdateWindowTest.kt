@@ -27,9 +27,9 @@ class LaunchUpdateWindowTest {
             val image = LaunchUpdateWindow.logoImage(size)
             assertEquals(size, image.width)
             assertEquals(size, image.height)
-            // The blue triangle is there, the corner is see-through.
-            val blue = image.getRGB(size * 40 / 108, size / 2)
-            assertTrue("blue at $size px", (blue and 0xFF) > 0xC0 && (blue shr 24 and 0xFF) == 0xFF)
+            // The mark is there, the corner is see-through.
+            val mark = image.getRGB(size / 2, size / 2)
+            assertTrue("mark at $size px", (mark ushr 24) == 0xFF)
             assertEquals(0, image.getRGB(0, 0) ushr 24)
         }
     }
@@ -51,8 +51,8 @@ class LaunchUpdateWindowTest {
             comp.setSize(52, 52)
             comp.paint(g2)
             g2.dispose()
-            val center = canvas.getRGB(expectedPx * 40 / 108, expectedPx / 2)
-            assertTrue("rendered HiDPI logo at ${scale}x is opaque blue", (center and 0xFF) > 0xC0 && (center ushr 24) == 0xFF)
+            val center = canvas.getRGB(expectedPx / 2, expectedPx / 2)
+            assertTrue("rendered HiDPI logo at ${scale}x is opaque", (center ushr 24) == 0xFF)
         }
     }
 

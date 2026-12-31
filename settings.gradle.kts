@@ -26,7 +26,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "YarmiplayTV"
+rootProject.name = "Comfyplay"
 
 // -PdesktopOnly: only the desktop app, without the Android SDK (the Linux packages).
 val desktopOnly = providers.gradleProperty("desktopOnly").isPresent

@@ -15,17 +15,17 @@ class WindowsInstallTest {
     @Test
     fun `a copy that stops halfway leaves the installed app in place`() {
         val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 3, 4))
-        val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 1, 2))
+        val dest = image(tmp.newFolder("Comfyplay"), "old-cfg", byteArrayOf(0x50, 0x4B, 1, 2))
         File(dest, "data").mkdirs()
         File(dest, "data/keep.txt").writeText("user")
-        val before = File(dest, "app/YarmiplayTV.cfg").readText()
+        val before = File(dest, "app/Comfyplay.cfg").readText()
         val staging = stagingDirOf(dest)
         assertThrows(IllegalStateException::class.java) {
             stageAppImage(source, staging, "3.6.0", sync = {}, beforeFile = { _, index, _ ->
                 if (index == 1) error("power loss")
             })
         }
-        assertEquals(before, File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals(before, File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
         assertFalse(File(staging, INSTALL_MARKER).exists())
         assertEquals(InstallRecovery.DiscardedStaging, recoverWindowsInstall(dest))
@@ -37,7 +37,7 @@ class WindowsInstallTest {
     @Test
     fun `staging flushes and checks hashes before the live tree is replaced`() {
         val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 9, 9, 9))
-        val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 1))
+        val dest = image(tmp.newFolder("Comfyplay"), "old-cfg", byteArrayOf(0x50, 0x4B, 1))
         File(dest, "data").mkdirs()
         File(dest, "data/keep.txt").writeText("user")
         val synced = mutableListOf<String>()
@@ -49,9 +49,9 @@ class WindowsInstallTest {
         assertEquals("3.6.0", verifyInstallTree(staging).version)
         assertTrue(stagingReady(staging))
         commitStagedInstall(dest, staging, rollbackDirOf(dest))
-        assertEquals("new-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("new-cfg", File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
-        assertEquals("old-cfg", File(rollbackDirOf(dest), "app/YarmiplayTV.cfg").readText())
+        assertEquals("old-cfg", File(rollbackDirOf(dest), "app/Comfyplay.cfg").readText())
         assertFalse("user data stays with the new tree", File(rollbackDirOf(dest), "data/keep.txt").exists())
         assertTrue(installHealthy(dest))
         discardRollback(dest)
@@ -60,15 +60,15 @@ class WindowsInstallTest {
 
     @Test
     fun `a zeroed install rolls back and a finished staging directory is swapped in`() {
-        val dest = image(tmp.newFolder("YarmiplayTV"), "live", byteArrayOf(0x50, 0x4B, 1))
+        val dest = image(tmp.newFolder("Comfyplay"), "live", byteArrayOf(0x50, 0x4B, 1))
         val rollback = image(rollbackDirOf(dest), "previous", byteArrayOf(0x50, 0x4B, 2))
-        File(dest, "app/YarmiplayTV.cfg").writeBytes(ByteArray(8405))
+        File(dest, "app/Comfyplay.cfg").writeBytes(ByteArray(8405))
         File(dest, "data").mkdirs()
         File(dest, "data/keep.txt").writeText("user")
         assertFalse(installHealthy(dest))
-        assertTrue(fileIsAllZero(File(dest, "app/YarmiplayTV.cfg")))
+        assertTrue(fileIsAllZero(File(dest, "app/Comfyplay.cfg")))
         assertEquals(InstallRecovery.RolledBack, recoverWindowsInstall(dest))
-        assertEquals("previous", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("previous", File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
         assertFalse(rollback.exists())
     }
@@ -76,25 +76,25 @@ class WindowsInstallTest {
     @Test
     fun `an interrupted rename is finished from the staging directory`() {
         val parent = tmp.newFolder("Local")
-        val dest = File(parent, "YarmiplayTV")
+        val dest = File(parent, "Comfyplay")
         val fresh = image(tmp.newFolder("fresh"), "staged", byteArrayOf(0x50, 0x4B, 4))
-        val staging = File(parent, "YarmiplayTV.new")
+        val staging = File(parent, "Comfyplay.new")
         stageAppImage(fresh, staging, "3.6.0", sync = {})
         File(staging, "data").mkdirs()
         File(staging, "data/keep.txt").writeText("user")
         assertFalse(dest.exists())
         assertEquals(InstallRecovery.FinishedSwap, recoverWindowsInstall(dest))
-        assertEquals("staged", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("staged", File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
         assertTrue(installHealthy(dest))
     }
 
     @Test
     fun `a healthy install with no marker is not rolled back`() {
-        val dest = image(tmp.newFolder("YarmiplayTV"), "current", byteArrayOf(0x50, 0x4B, 5))
+        val dest = image(tmp.newFolder("Comfyplay"), "current", byteArrayOf(0x50, 0x4B, 5))
         image(rollbackDirOf(dest), "previous", byteArrayOf(0x50, 0x4B, 6))
         assertEquals(InstallRecovery.None, recoverWindowsInstall(dest))
-        assertEquals("current", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("current", File(dest, "app/Comfyplay.cfg").readText())
         assertTrue(rollbackDirOf(dest).exists())
         discardRollback(dest)
         assertFalse(rollbackDirOf(dest).exists())
@@ -103,7 +103,7 @@ class WindowsInstallTest {
     @Test
     fun `a folder that cannot be renamed is updated in place and keeps cache`() {
         val parent = tmp.newFolder("Local")
-        val dest = image(File(parent, "YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 1, 1))
+        val dest = image(File(parent, "Comfyplay"), "old-cfg", byteArrayOf(0x50, 0x4B, 1, 1))
         File(dest, "cache").mkdirs()
         File(dest, "cache/poster.bin").writeText("cached")
         File(dest, "data").mkdirs()
@@ -113,7 +113,7 @@ class WindowsInstallTest {
         val staging = stagingDirOf(dest)
         stageAppImage(source, staging, "3.6.2", sync = {})
         commitStagedInstall(dest, staging, rollbackDirOf(dest), moveDir = { _, _ -> false })
-        assertEquals("new-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("new-cfg", File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("cached", File(dest, "cache/poster.bin").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
         assertFalse(File(dest, "app/old.jar").exists())
@@ -123,27 +123,27 @@ class WindowsInstallTest {
         val log = installUpdateLog(dest).readText()
         assertTrue(log.contains("Replacing files in place"))
         assertTrue(log.contains("The new version is in place"))
-        assertEquals(File(parent, "YarmiplayTV-update.log").path, installUpdateLog(dest).path)
+        assertEquals(File(parent, "Comfyplay-update.log").path, installUpdateLog(dest).path)
     }
 
     @Test
     fun `an in-place copy that stops before the rename leaves the installed files`() {
-        val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 3, 3))
+        val dest = image(tmp.newFolder("Comfyplay"), "old-cfg", byteArrayOf(0x50, 0x4B, 3, 3))
         val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 4, 4))
         val staging = stagingDirOf(dest)
         stageAppImage(source, staging, "3.6.2", sync = {})
         assertThrows(IllegalStateException::class.java) {
             replaceTreeInPlace(dest, staging) { error("stopped") }
         }
-        assertEquals("old-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("old-cfg", File(dest, "app/Comfyplay.cfg").readText())
         assertTrue(dest.walkTopDown().none { it.name.endsWith(INCOMING_SUFFIX) || it.name.endsWith(PREVIOUS_SUFFIX) })
         assertTrue(stagingReady(staging))
     }
 
     @Test
     fun `a half-renamed file is put back`() {
-        val dest = image(tmp.newFolder("YarmiplayTV"), "live", byteArrayOf(0x50, 0x4B, 5, 5))
-        val cfg = File(dest, "app/YarmiplayTV.cfg")
+        val dest = image(tmp.newFolder("Comfyplay"), "live", byteArrayOf(0x50, 0x4B, 5, 5))
+        val cfg = File(dest, "app/Comfyplay.cfg")
         cfg.renameTo(File(cfg.path + PREVIOUS_SUFFIX))
         File(cfg.path + INCOMING_SUFFIX).writeText("incoming")
         recoverPartialFileSwaps(dest)
@@ -154,8 +154,8 @@ class WindowsInstallTest {
 
     @Test
     fun `an incoming copy beside the live file is discarded`() {
-        val dest = image(tmp.newFolder("YarmiplayTV"), "live", byteArrayOf(0x50, 0x4B, 6, 6))
-        val cfg = File(dest, "app/YarmiplayTV.cfg")
+        val dest = image(tmp.newFolder("Comfyplay"), "live", byteArrayOf(0x50, 0x4B, 6, 6))
+        val cfg = File(dest, "app/Comfyplay.cfg")
         File(cfg.path + INCOMING_SUFFIX).writeText("incoming")
         recoverPartialFileSwaps(dest)
         assertEquals("live", cfg.readText())
@@ -165,29 +165,29 @@ class WindowsInstallTest {
     @Test
     fun `install writes shortcuts only after the new files are in place`() {
         val source = image(tmp.newFolder("source"), "new-cfg", byteArrayOf(0x50, 0x4B, 7, 7))
-        val dest = image(tmp.newFolder("YarmiplayTV"), "old-cfg", byteArrayOf(0x50, 0x4B, 8))
+        val dest = image(tmp.newFolder("Comfyplay"), "old-cfg", byteArrayOf(0x50, 0x4B, 8))
         File(dest, "data").mkdirs()
         File(dest, "data/keep.txt").writeText("user")
         val host = RecordingHost()
         val choices = SetupChoices(dest, desktopShortcut = true, startMenuShortcut = false, videoFiles = false, launchWhenFinished = false)
         val discovered = DiscoveredInstall(dest, true, false, false, emptyList(), true)
-        val desktop = File(tmp.root, "Desktop/YarmiplayTV.lnk")
-        val start = File(tmp.root, "Start/YarmiplayTV.lnk")
+        val desktop = File(tmp.root, "Desktop/Comfyplay.lnk")
+        val start = File(tmp.root, "Start/Comfyplay.lnk")
         performInstall(source, choices, discovered, SetupPaths(desktop, start, dest), { _, _ -> }, host)
-        assertEquals("new-cfg", File(dest, "app/YarmiplayTV.cfg").readText())
+        assertEquals("new-cfg", File(dest, "app/Comfyplay.cfg").readText())
         assertEquals("user", File(dest, "data/keep.txt").readText())
-        assertEquals("old-cfg", File(rollbackDirOf(dest), "app/YarmiplayTV.cfg").readText())
+        assertEquals("old-cfg", File(rollbackDirOf(dest), "app/Comfyplay.cfg").readText())
         val script = host.scripts.single()
-        val exe = File(dest, "YarmiplayTV.exe").absolutePath
+        val exe = File(dest, "Comfyplay.exe").absolutePath
         assertTrue(script.contains(psQuoted(exe)))
         assertTrue(script.contains("[YptvShortcut]::Write"))
         assertTrue("desktop shortcut is created", script.contains(psQuoted(desktop.absolutePath)))
         assertTrue("a missing start-menu shortcut is not created on upgrade", script.contains("Remove-Item"))
-        val repair = shortcutRepairScript(File(dest, "YarmiplayTV.exe"), dest, desktop, start)
+        val repair = shortcutRepairScript(File(dest, "Comfyplay.exe"), dest, desktop, start)
         val guard = repair.indexOf("Test-Path")
         val write = repair.indexOf("[YptvShortcut]::Write")
         assertTrue(guard >= 0 && write > guard)
-        assertEquals("YarmiplayTV.exe", facingLauncher(File(dest, "YarmiplayTV-app.exe")).name)
+        assertEquals("Comfyplay.exe", facingLauncher(File(dest, "Comfyplay-app.exe")).name)
     }
 
     @Test
@@ -195,11 +195,11 @@ class WindowsInstallTest {
         if (!System.getProperty("os.name").lowercase().startsWith("windows")) return
         val root = tmp.newFolder("install")
         val realExe = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32/notepad.exe")
-        val exe = File(root, "YarmiplayTV.exe")
+        val exe = File(root, "Comfyplay.exe")
         check(realExe.isFile) { "notepad.exe is missing" }
         realExe.copyTo(exe, overwrite = true)
-        val desktop = File(tmp.root, "Desktop/YarmiplayTV.lnk")
-        val start = File(tmp.root, "Start/YarmiplayTV/YarmiplayTV.lnk")
+        val desktop = File(tmp.root, "Desktop/Comfyplay.lnk")
+        val start = File(tmp.root, "Start/Comfyplay/Comfyplay.lnk")
         val choices = SetupChoices(root, desktopShortcut = true, startMenuShortcut = true, videoFiles = false, launchWhenFinished = false)
         runPowerShell(installScript(exe, root, "3.6.0", 10, choices, desktop, start))
         assertSameShortcut(exe, desktop)
@@ -210,7 +210,7 @@ class WindowsInstallTest {
             ${'$'}shell = New-Object -ComObject WScript.Shell
             foreach (${'$'}p in @(${psQuoted(desktop.absolutePath)}, ${psQuoted(start.absolutePath)})) {
               ${'$'}link = ${'$'}shell.CreateShortcut(${'$'}p)
-              ${'$'}link.TargetPath = 'C:\missing\YarmiplayTV.exe'
+              ${'$'}link.TargetPath = 'C:\missing\Comfyplay.exe'
               ${'$'}link.IconLocation = ',0'
               ${'$'}link.Save()
             }
@@ -228,9 +228,9 @@ class WindowsInstallTest {
 
     private fun image(root: File, cfg: String, jar: ByteArray): File {
         root.mkdirs()
-        File(root, "YarmiplayTV.exe").writeBytes(byteArrayOf(0x4D, 0x5A, 0x01, 0x02))
+        File(root, "Comfyplay.exe").writeBytes(byteArrayOf(0x4D, 0x5A, 0x01, 0x02))
         File(root, "app").mkdirs()
-        File(root, "app/YarmiplayTV.cfg").writeText(cfg)
+        File(root, "app/Comfyplay.cfg").writeText(cfg)
         File(root, "app/app.jar").writeBytes(jar)
         return root
     }

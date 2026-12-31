@@ -19,9 +19,9 @@ class UpdateSourceTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val noEnv: (String) -> String? = { null }
-    private val exe = File("C:/Users/Sam/AppData/Local/YarmiplayTV/YarmiplayTV.exe")
-    private val macLauncher = File("/Applications/YarmiplayTV.app/Contents/MacOS/YarmiplayTV")
-    private val linuxLauncher = File("/opt/yarmiplaytv/bin/YarmiplayTV")
+    private val exe = File("C:/Users/Sam/AppData/Local/Comfyplay/Comfyplay.exe")
+    private val macLauncher = File("/Applications/Comfyplay.app/Contents/MacOS/Comfyplay")
+    private val linuxLauncher = File("/opt/yarmiplaytv/bin/Comfyplay")
 
     private fun kind(
         os: String,
@@ -37,9 +37,9 @@ class UpdateSourceTest {
         assertEquals(InstallKind.MSI, kind("Windows 11", launcher = exe))
         assertEquals(InstallKind.PORTABLE, kind("Windows 11", launcher = exe, portable = true))
         assertEquals(InstallKind.MS_STORE, kind("Windows 11", store = "msstore", launcher = exe))
-        val storeExe = File("C:\\Program Files\\WindowsApps\\Yarmiplay.YarmiplayTV_3.7.21.0_x64__yxgrjh3bzf9p8\\YarmiplayTV-app.exe")
+        val storeExe = File("C:\\Program Files\\WindowsApps\\Yarmiplay.YarmiplayTV_3.7.21.0_x64__yxgrjh3bzf9p8\\Comfyplay-app.exe")
         assertEquals("a Store package without its mark", InstallKind.MS_STORE, kind("Windows 11", launcher = storeExe))
-        assertEquals("only the folder Windows uses", InstallKind.MSI, kind("Windows 11", launcher = File("C:/WindowsApps/YarmiplayTV.exe")))
+        assertEquals("only the folder Windows uses", InstallKind.MSI, kind("Windows 11", launcher = File("C:/WindowsApps/Comfyplay.exe")))
         assertEquals(InstallKind.DMG, kind("Mac OS X", launcher = macLauncher))
         assertEquals(InstallKind.DEB, kind("Linux", launcher = linuxLauncher, dpkg = true))
         assertEquals("an .rpm", InstallKind.LINUX_OTHER, kind("Linux", launcher = linuxLauncher, dpkg = false))
@@ -52,7 +52,7 @@ class UpdateSourceTest {
         assertEquals(InstallKind.SNAP, kind("Linux", env = mapOf("SNAP" to "/snap/yarmiplaytv/12")::get))
         assertEquals(InstallKind.OTHER_STORE, kind("Linux", store = "something"))
         assertEquals("run from a build", InstallKind.WINDOWS_OTHER, kind("Windows 11"))
-        assertEquals(InstallKind.MAC_OTHER, kind("Mac OS X", launcher = File("/usr/local/bin/YarmiplayTV")))
+        assertEquals(InstallKind.MAC_OTHER, kind("Mac OS X", launcher = File("/usr/local/bin/Comfyplay")))
     }
 
     @Test
@@ -87,10 +87,10 @@ class UpdateSourceTest {
 
     @Test
     fun `the portable update keeps the settings and starts the app again`() {
-        val launcher = File("C:/Apps/YarmiplayTV/YarmiplayTV.exe")
-        val script = PortableUpdater.script(File("C:/Temp/YarmiplayTV-1.9.0-portable.zip"), launcher, listOf("--room", "it's mine"), "1.9.0", listOf(10, 20), relaunch = true)
+        val launcher = File("C:/Apps/Comfyplay/Comfyplay.exe")
+        val script = PortableUpdater.script(File("C:/Temp/Comfyplay-1.9.0-portable.zip"), launcher, listOf("--room", "it's mine"), "1.9.0", listOf(10, 20), relaunch = true)
         assertTrue(script.startsWith("Wait-Process -Id 10,20 "))
-        assertTrue(script.contains("Expand-Archive -LiteralPath 'C:\\Temp\\YarmiplayTV-1.9.0-portable.zip'") || script.contains("Expand-Archive -LiteralPath 'C:/Temp/YarmiplayTV-1.9.0-portable.zip'"))
+        assertTrue(script.contains("Expand-Archive -LiteralPath 'C:\\Temp\\Comfyplay-1.9.0-portable.zip'") || script.contains("Expand-Archive -LiteralPath 'C:/Temp/Comfyplay-1.9.0-portable.zip'"))
         assertTrue("data stays", script.contains("Where-Object { \$_.Name -ne 'data' }"))
         assertTrue("only the app's folders are swapped", script.contains("foreach (\$n in 'app','runtime')"))
         assertTrue("put back on failure", script.contains("Move-Item -LiteralPath (\$d + '.old') -Destination \$d"))
@@ -108,13 +108,13 @@ class UpdateSourceTest {
 
     @Test
     fun `the mac update mounts the image, swaps the bundle and opens it`() {
-        val launcher = File("/Applications/Yarmiplay's TV.app/Contents/MacOS/YarmiplayTV")
+        val launcher = File("/Applications/Yarmiplay's TV.app/Contents/MacOS/Comfyplay")
         val script = MacUpdater.script(
-            File("/tmp/YarmiplayTV-1.9.0.dmg"), launcher, File("/tmp/swap.sh"), listOf("--file", "a b.mkv"), "1.9.0", pid = 42, relaunch = true,
+            File("/tmp/Comfyplay-1.9.0.dmg"), launcher, File("/tmp/swap.sh"), listOf("--file", "a b.mkv"), "1.9.0", pid = 42, relaunch = true,
         )
         val lines = script.lines()
         assertEquals("while kill -0 42 2>/dev/null; do sleep 0.5; done", lines[0])
-        assertTrue(script.contains("hdiutil attach -nobrowse -readonly -noautoopen -mountpoint \"\$mnt\" '/tmp/YarmiplayTV-1.9.0.dmg'"))
+        assertTrue(script.contains("hdiutil attach -nobrowse -readonly -noautoopen -mountpoint \"\$mnt\" '/tmp/Comfyplay-1.9.0.dmg'"))
         val app = "'/Applications/Yarmiplay'\\''s TV.app'"
         assertTrue(script.contains("/bin/sh '/tmp/swap.sh' \"\$src\" $app 2>&1"))
         assertTrue(script.contains("ok=1"))
@@ -122,7 +122,7 @@ class UpdateSourceTest {
         assertTrue("asks for an administrator when it can't write", script.contains("with administrator privileges"))
         assertTrue(script.contains("hdiutil detach \"\$mnt\""))
         assertTrue(script.contains("open -n $app --args '--file' 'a b.mkv'"))
-        assertTrue(script.contains("YARMIPLAYTV_UPDATE_FAILED=\"\$ver|stage=\$stage|exit=\$code|\$detail_one\" nohup '/Applications/Yarmiplay'\\''s TV.app/Contents/MacOS/YarmiplayTV' '--file' 'a b.mkv' >/dev/null 2>&1 &"))
+        assertTrue(script.contains("YARMIPLAYTV_UPDATE_FAILED=\"\$ver|stage=\$stage|exit=\$code|\$detail_one\" nohup '/Applications/Yarmiplay'\\''s TV.app/Contents/MacOS/Comfyplay' '--file' 'a b.mkv' >/dev/null 2>&1 &"))
         assertTrue(script.contains("update-failure.txt"))
         assertTrue(script.contains("the disk image has no application"))
         assertTrue(script.indexOf("hdiutil attach") < script.indexOf("hdiutil detach"))
@@ -136,14 +136,14 @@ class UpdateSourceTest {
     @Test
     fun `the deb update uses pkexec, or the software installer without it`() {
         val deb = File("/tmp/yarmiplaytv_1.9.0_amd64.deb")
-        val launcher = File("/opt/yarmiplaytv/bin/YarmiplayTV")
+        val launcher = File("/opt/yarmiplaytv/bin/Comfyplay")
         val withPkexec = DebUpdater.script(deb, launcher, listOf("x y"), "1.9.0", 7, relaunch = true, pkexec = true)
         assertTrue(withPkexec.contains("pkexec apt-get install -y '/tmp/yarmiplaytv_1.9.0_amd64.deb'"))
         assertTrue("apt has to exit 0 before the install counts", withPkexec.indexOf("pkexec apt-get") < withPkexec.indexOf("ok=1"))
         assertTrue(withPkexec.contains("export YARMIPLAYTV_UPDATE_FAILED=\"\$ver|stage=\$stage|exit=\$code|\$detail_one\""))
         assertTrue(withPkexec.contains("tail -c 400"))
         assertTrue(withPkexec.contains("update-failure.txt"))
-        assertTrue(withPkexec.contains("nohup '/opt/yarmiplaytv/bin/YarmiplayTV' 'x y' >/dev/null 2>&1 &"))
+        assertTrue(withPkexec.contains("nohup '/opt/yarmiplaytv/bin/Comfyplay' 'x y' >/dev/null 2>&1 &"))
         val without = DebUpdater.script(deb, launcher, emptyList(), "1.9.0", 7, relaunch = true, pkexec = false)
         assertTrue(without.contains("xdg-open '/tmp/yarmiplaytv_1.9.0_amd64.deb'"))
         assertTrue(without.indexOf("exit 0") < without.indexOf("nohup"))
@@ -160,9 +160,9 @@ class UpdateSourceTest {
 
     @Test
     fun `the windows setup exe installs silently into the current folder`() {
-        val launcher = File("C:/Users/Sam/AppData/Local/Yarmiplay TV/YarmiplayTV.exe")
+        val launcher = File("C:/Users/Sam/AppData/Local/Yarmiplay TV/Comfyplay.exe")
         val updater = WindowsUpdater(launcher, listOf("keep"))
-        val script = updater.exeScript(File("C:/Temp/YarmiplayTV-2.7.4-setup.exe"), listOf(1, 2), relaunch = true)
+        val script = updater.exeScript(File("C:/Temp/Comfyplay-2.7.4-setup.exe"), listOf(1, 2), relaunch = true)
         val dir = launcher.parentFile.path
         val setupArgs = windowsCommandLine(listOf("--silent", "--dir", dir))
         assertTrue(script.contains("\$psi.Arguments = ${psQuoted(setupArgs)}"))
@@ -173,7 +173,7 @@ class UpdateSourceTest {
         assertTrue(script.contains("Wait-Process -Id 1,2"))
         assertTrue(script.contains("YARMIPLAYTV_UPDATE_FAILED"))
         assertTrue(script.contains("Unblock-File"))
-        assertTrue(script.contains("Get-Process -Name 'YarmiplayTV'"))
+        assertTrue(script.contains("Get-Process -Name 'Comfyplay'"))
         assertTrue(script.contains("Set-Location -LiteralPath \$env:TEMP"))
         assertTrue(script.contains("[System.IO.Directory]::SetCurrentDirectory(\$env:TEMP)"))
         assertTrue(script.contains("Win32_Process"))
@@ -198,7 +198,7 @@ class UpdateSourceTest {
     fun `the scripts parse in their shells`() {
         val windows = System.getProperty("os.name").lowercase().startsWith("windows")
         if (windows) {
-            val launcher = File("C:/Apps/Yarmiplay's TV/YarmiplayTV.exe")
+            val launcher = File("C:/Apps/Yarmiplay's TV/Comfyplay.exe")
             val scripts = listOf(
                 PortableUpdater.script(File("C:/Temp/it's.zip"), launcher, listOf("a b", "it's"), "1.9.0", listOf(1, 2), relaunch = true),
                 WindowsUpdater(launcher, listOf("x")).script(File("C:/Temp/it's.msi"), listOf(1), relaunch = true),
@@ -206,7 +206,7 @@ class UpdateSourceTest {
                     File("C:/Temp/d'1/it's.zip"), launcher, listOf("a b"), "1.9.0", listOf(1), relaunch = true, cleanupDir = File("C:/Temp/d'1"),
                 ),
                 WindowsUpdater(launcher, listOf("x")).msiScript(File("C:/Temp/d'1/it's.msi"), listOf(1), relaunch = true, cleanupDir = File("C:/Temp/d'1")),
-                WindowsUpdater(File("C:/Program Files/Yarmiplay's TV/YarmiplayTV.exe"), listOf("x")).exeScript(
+                WindowsUpdater(File("C:/Program Files/Yarmiplay's TV/Comfyplay.exe"), listOf("x")).exeScript(
                     File("C:/Temp/d'1/it's-setup.exe"), listOf(1), relaunch = true, expectedSha256 = "ab".repeat(32), cleanupDir = File("C:/Temp/d'1"),
                 ),
             )
@@ -220,13 +220,13 @@ class UpdateSourceTest {
                 file.delete()
             }
         } else {
-            val launcher = File("/Applications/Yarmiplay's TV.app/Contents/MacOS/YarmiplayTV")
+            val launcher = File("/Applications/Yarmiplay's TV.app/Contents/MacOS/Comfyplay")
             val scripts = listOf(
                 MacUpdater.script(File("/tmp/it's.dmg"), launcher, File("/tmp/swap.sh"), listOf("a b"), "1.9.0", 1, relaunch = true),
                 MacUpdater.swapScript(),
                 DebUpdater.script(File("/tmp/it's.deb"), File("/opt/x/bin/Y"), listOf("a b"), "1.9.0", 1, relaunch = true, pkexec = true),
                 AppImageUpdater.script(
-                    File("/tmp/YarmiplayTV-1.9.0-x86_64.AppImage"),
+                    File("/tmp/Comfyplay-1.9.0-x86_64.AppImage"),
                     File("/home/deck/YarmiplayTV.AppImage"),
                     listOf("a b"),
                     "1.9.0",
@@ -252,8 +252,8 @@ class UpdateSourceTest {
 
     @Test
     fun `MacUpdater finds the bundle around the launcher`() {
-        assertEquals("/Applications/YarmiplayTV.app", MacUpdater.bundleOf(macLauncher)?.invariantSeparatorsPath)
-        assertNull(MacUpdater.bundleOf(File("/usr/bin/YarmiplayTV")))
+        assertEquals("/Applications/Comfyplay.app", MacUpdater.bundleOf(macLauncher)?.invariantSeparatorsPath)
+        assertNull(MacUpdater.bundleOf(File("/usr/bin/Comfyplay")))
     }
 
     @Test
@@ -291,9 +291,9 @@ class UpdateSourceTest {
 
     @Test
     fun `a windows install folder with spaces stays one argument`() {
-        val launcher = File("C:/Users/Dor Farhi/AppData/Local/YarmiplayTV/YarmiplayTV.exe")
+        val launcher = File("C:/Users/Dor Farhi/AppData/Local/Comfyplay/Comfyplay.exe")
         val script = WindowsUpdater(launcher, listOf("--room", "movie night")).exeScript(
-            File("C:/Users/Dor Farhi/AppData/Local/Temp/YarmiplayTV-2.9.8-setup.exe"),
+            File("C:/Users/Dor Farhi/AppData/Local/Temp/Comfyplay-2.9.8-setup.exe"),
             listOf(4),
             relaunch = true,
         )
@@ -313,7 +313,7 @@ class UpdateSourceTest {
         assertTrue(script.contains("update-failure.txt"))
         assertTrue(script.contains("GetFolderPath('LocalApplicationData')"))
         assertTrue(script.indexOf("[System.Diagnostics.Process]::Start") < script.indexOf("\$ok = \$code -in 0, 3010"))
-        val msiPath = "C:\\Users\\Dor Farhi\\AppData\\Local\\Temp\\YarmiplayTV-2.9.9.msi"
+        val msiPath = "C:\\Users\\Dor Farhi\\AppData\\Local\\Temp\\Comfyplay-2.9.9.msi"
         val msi = WindowsUpdater(launcher, emptyList()).msiScript(File(msiPath), listOf(4), relaunch = false)
         assertTrue(msi.contains(psQuoted(msiPath)) || msi.contains(psQuoted(File(msiPath).path)))
         assertTrue(msi.contains("\$psi.UseShellExecute = \$false"))
@@ -321,23 +321,23 @@ class UpdateSourceTest {
         assertFalse(msi.contains("Start-Process"))
         assertFalse("msiexec is not elevated through a shell", msi.contains("runas"))
         assertTrue(msi.contains("update-failure.txt"))
-        val backslashDir = "C:\\Users\\Dor Farhi\\AppData\\Local\\YarmiplayTV"
-        val backslashExe = File("$backslashDir\\YarmiplayTV.exe")
+        val backslashDir = "C:\\Users\\Dor Farhi\\AppData\\Local\\Comfyplay"
+        val backslashExe = File("$backslashDir\\Comfyplay.exe")
         assertEquals(backslashDir, parentDirOf(backslashExe)!!.path)
         val backslashCommand = windowsCommandLine(listOf("--silent", "--dir", backslashDir))
         assertEquals(listOf("--silent", "--dir", backslashDir), splitWindowsCommandLine(backslashCommand))
         val fromBackslash = WindowsUpdater(backslashExe, emptyList()).exeScript(File("C:\\Temp\\setup.exe"), listOf(4), relaunch = false)
         assertTrue(fromBackslash.contains(psQuoted(backslashCommand)))
         assertEquals(
-            "C:/Users/Dor Farhi/AppData/Local/YarmiplayTV",
+            "C:/Users/Dor Farhi/AppData/Local/Comfyplay",
             resolveWindowsInstallDir(backslashExe, home = "C:\\Users\\Dor Farhi") { null }.path.replace('\\', '/'),
         )
     }
 
     @Test
     fun `an elevated setup is checked against its checksum again right before it starts`() {
-        val launcher = File("C:/Program Files/YarmiplayTV/YarmiplayTV.exe")
-        val setup = File("C:/Users/Sam/AppData/Local/Temp/yarmiplaytv-update-1/YarmiplayTV-3.1.4-setup.exe")
+        val launcher = File("C:/Program Files/Comfyplay/Comfyplay.exe")
+        val setup = File("C:/Users/Sam/AppData/Local/Temp/yarmiplaytv-update-1/Comfyplay-3.1.4-setup.exe")
         val sha = "ab".repeat(32)
         val script = WindowsUpdater(launcher, emptyList()).exeScript(
             setup, listOf(4), relaunch = false, expectedSha256 = sha, cleanupDir = setup.parentFile,
@@ -378,41 +378,41 @@ class UpdateSourceTest {
         }
 
         val deb = File("/tmp/yarmiplaytv-update-1/yarmiplaytv_1.9.0_amd64.deb")
-        val launcher = File("/opt/yarmiplaytv/bin/YarmiplayTV")
+        val launcher = File("/opt/yarmiplaytv/bin/Comfyplay")
         val installed = DebUpdater.script(deb, launcher, emptyList(), "1.9.0", 7, relaunch = true, pkexec = true, cleanupDir = deb.parentFile)
         assertTrue(installed.indexOf("rm -f \"\$log\" '${deb.invariantSeparatorsPath}'") < installed.indexOf("rmdir '/tmp/yarmiplaytv-update-1'"))
         val opened = DebUpdater.script(deb, launcher, emptyList(), "1.9.0", 7, relaunch = true, pkexec = false, cleanupDir = deb.parentFile)
         assertFalse("the software installer still needs the package", opened.contains("rmdir"))
         val mac = MacUpdater.script(
-            File("/tmp/d/YarmiplayTV-1.9.0.dmg"), macLauncher, File("/tmp/d/yarmiplaytv-swap.sh"), emptyList(), "1.9.0", 1, relaunch = true,
+            File("/tmp/d/Comfyplay-1.9.0.dmg"), macLauncher, File("/tmp/d/yarmiplaytv-swap.sh"), emptyList(), "1.9.0", 1, relaunch = true,
             cleanupDir = File("/tmp/d"),
         )
-        assertTrue(mac.indexOf("rm -f '/tmp/d/YarmiplayTV-1.9.0.dmg'") < mac.indexOf("rmdir '/tmp/d'"))
+        assertTrue(mac.indexOf("rm -f '/tmp/d/Comfyplay-1.9.0.dmg'") < mac.indexOf("rmdir '/tmp/d'"))
     }
 
     @Test
     fun `mac and portable paths with spaces stay quoted`() {
-        val mac = File("/Users/Dor Farhi/Applications/YarmiplayTV.app/Contents/MacOS/YarmiplayTV")
+        val mac = File("/Users/Dor Farhi/Applications/Comfyplay.app/Contents/MacOS/Comfyplay")
         val script = MacUpdater.script(
-            File("/tmp/YarmiplayTV-2.9.8.dmg"), mac, File("/tmp/swap.sh"), emptyList(), "2.9.8", pid = 9, relaunch = true,
+            File("/tmp/Comfyplay-2.9.8.dmg"), mac, File("/tmp/swap.sh"), emptyList(), "2.9.8", pid = 9, relaunch = true,
         )
-        assertTrue(script.contains("'/Users/Dor Farhi/Applications/YarmiplayTV.app'"))
-        assertTrue(script.contains("'/Users/Dor Farhi/Applications/YarmiplayTV.app/Contents/MacOS/YarmiplayTV'"))
-        assertTrue(script.contains("\"\$HOME/Library/Application Support/YarmiplayTV/update-failure.txt\""))
+        assertTrue(script.contains("'/Users/Dor Farhi/Applications/Comfyplay.app'"))
+        assertTrue(script.contains("'/Users/Dor Farhi/Applications/Comfyplay.app/Contents/MacOS/Comfyplay'"))
+        assertTrue(script.contains("\"\$HOME/Library/Application Support/Comfyplay/update-failure.txt\""))
         val portable = PortableUpdater.script(
-            File("C:/Temp/YarmiplayTV-2.9.8-portable.zip"),
-            File("C:/Users/Dor Farhi/YarmiplayTV/YarmiplayTV.exe"),
+            File("C:/Temp/Comfyplay-2.9.8-portable.zip"),
+            File("C:/Users/Dor Farhi/Comfyplay/Comfyplay.exe"),
             emptyList(),
             "2.9.8",
             listOf(3),
             relaunch = true,
         )
-        val dir = parentDirOf(File("C:/Users/Dor Farhi/YarmiplayTV/YarmiplayTV.exe"))!!.path
+        val dir = parentDirOf(File("C:/Users/Dor Farhi/Comfyplay/Comfyplay.exe"))!!.path
         assertTrue(portable.contains(psQuoted(dir)))
         assertTrue("the spaced folder is one quoted path", psQuoted(dir).contains("Dor Farhi"))
         assertFalse(portable.contains("'C:/Users/Dor'"))
         assertTrue(portable.contains("LiteralPath"))
-        assertTrue(portable.contains("the archive has no YarmiplayTV.exe"))
+        assertTrue(portable.contains("the archive has no Comfyplay.exe"))
     }
 
     @Test
@@ -428,35 +428,35 @@ class UpdateSourceTest {
             }
         }
 
-        // User profile root is never accepted as an install dir; falls back to %LOCALAPPDATA%\YarmiplayTV
+        // User profile root is never accepted as an install dir; falls back to %LOCALAPPDATA%\Comfyplay
         val fromProfile = resolveWindowsInstallDir(
-            launcher = File("C:\\Users\\Dor\\YarmiplayTV.exe"),
+            launcher = File("C:\\Users\\Dor\\Comfyplay.exe"),
             appImageDir = File("C:\\Users\\Dor"),
             registryDir = null,
             home = "C:\\Users\\Dor",
             env = dorEnv,
         )
-        assertEquals("C:/Users/Dor/AppData/Local/YarmiplayTV", fromProfile.path.replace('\\', '/'))
+        assertEquals("C:/Users/Dor/AppData/Local/Comfyplay", fromProfile.path.replace('\\', '/'))
 
         // Corrupted path with multiple colons is rejected; falls back to registry or LocalAppData
         val fromCorrupted = resolveWindowsInstallDir(
-            launcher = File("C:\\Users\\Dor: C:\\Users\\Dor\\app\\YarmiplayTV.exe"),
+            launcher = File("C:\\Users\\Dor: C:\\Users\\Dor\\app\\Comfyplay.exe"),
             appImageDir = File("C:\\Users\\Dor: C:\\Users\\Dor\\app"),
-            registryDir = File("C:\\Program Files\\YarmiplayTV"),
+            registryDir = File("C:\\Program Files\\Comfyplay"),
             home = "C:\\Users\\Dor",
             env = dorEnv,
         )
-        assertEquals("C:/Program Files/YarmiplayTV", fromCorrupted.path.replace('\\', '/'))
+        assertEquals("C:/Program Files/Comfyplay", fromCorrupted.path.replace('\\', '/'))
 
         // Per-machine install in Program Files is preserved and recognized as per-machine
         val perMachine = resolveWindowsInstallDir(
-            launcher = File("C:\\Program Files\\YarmiplayTV\\YarmiplayTV.exe"),
-            appImageDir = File("C:\\Program Files\\YarmiplayTV"),
+            launcher = File("C:\\Program Files\\Comfyplay\\Comfyplay.exe"),
+            appImageDir = File("C:\\Program Files\\Comfyplay"),
             registryDir = null,
             home = "C:\\Users\\Dor",
             env = dorEnv,
         )
-        assertEquals("C:/Program Files/YarmiplayTV", perMachine.path.replace('\\', '/'))
+        assertEquals("C:/Program Files/Comfyplay", perMachine.path.replace('\\', '/'))
         assertTrue(isPerMachineInstallDir(perMachine, env = dorEnv))
         assertFalse(isSafePortableDir(perMachine, home = "C:\\Users\\Dor", env = dorEnv))
 
@@ -469,19 +469,19 @@ class UpdateSourceTest {
                 else -> null
             }
         }
-        val oneDriveApp = File("$hebrewHome\\OneDrive\\Documenten\\YarmiplayTV")
+        val oneDriveApp = File("$hebrewHome\\OneDrive\\Documenten\\Comfyplay")
         assertTrue(isSafeWindowsInstallDir(oneDriveApp, home = hebrewHome, env = hebrewEnv))
         assertTrue(isSafePortableDir(oneDriveApp, home = hebrewHome, env = hebrewEnv))
         assertFalse(isSafeWindowsInstallDir(File("$hebrewHome\\OneDrive"), home = hebrewHome, env = hebrewEnv))
         assertFalse(isSafeWindowsInstallDir(File("$hebrewHome\\OneDrive\\Documenten"), home = hebrewHome, env = hebrewEnv))
 
         // Running app image resolves from java.home (<installDir>/runtime) when jpackage.app-path is missing or in user profile
-        val fakeInstall = tmp.newFolder("YarmiplayTV-install")
-        val fakeExe = File(fakeInstall, "YarmiplayTV.exe").apply { writeText("exe") }
+        val fakeInstall = tmp.newFolder("Comfyplay-install")
+        val fakeExe = File(fakeInstall, "Comfyplay.exe").apply { writeText("exe") }
         val fakeRuntime = File(fakeInstall, "runtime").apply { mkdirs() }
         val resolvedLauncher = resolveInstalledLauncher(
             osName = "Windows 11",
-            appPath = "C:\\Users\\Dor\\YarmiplayTV.exe",
+            appPath = "C:\\Users\\Dor\\Comfyplay.exe",
             javaHome = fakeRuntime.path,
             classPath = null,
             processCommand = null,
@@ -491,14 +491,14 @@ class UpdateSourceTest {
         assertEquals(fakeExe.absolutePath.replace('\\', '/'), resolvedLauncher?.path?.replace('\\', '/'))
 
         // When a portable marker exists in an unsafe or per-machine folder, it falls back to the proper setup.exe installer
-        val unsafePortableLauncher = File("C:\\Program Files\\YarmiplayTV\\YarmiplayTV.exe")
+        val unsafePortableLauncher = File("C:\\Program Files\\Comfyplay\\Comfyplay.exe")
         assertEquals(InstallKind.MSI, kind("Windows 11", env = dorEnv, launcher = unsafePortableLauncher, portable = true))
         val unsafeSource = updateSource(InstallKind.PORTABLE, unsafePortableLauncher) as UpdateSource.DownloadPage
         assertEquals("windows", unsafeSource.platform)
         assertTrue(unsafeSource.installer is WindowsUpdater)
 
         // Command-line building with non-ASCII, spaces, quotes, and backslashes
-        val nonAsciiDir = "$localAppData\\YarmiplayTV"
+        val nonAsciiDir = "$localAppData\\Comfyplay"
         val cmd = windowsCommandLine(listOf("--silent", "--dir", nonAsciiDir))
         assertEquals("--silent --dir \"$nonAsciiDir\"", cmd)
     }

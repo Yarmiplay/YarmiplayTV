@@ -101,7 +101,7 @@
 
 <main class="lab">
   <header>
-    <a href="#/">← YarmiplayTV</a>
+    <a href="#/">← Comfyplay</a>
     <h1>Player lab</h1>
   </header>
 

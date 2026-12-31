@@ -59,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
@@ -156,7 +157,7 @@ class HomeUiTest {
     /** Labels that must stay on one line from the smallest window up to a maximized one. */
     private fun ComposeUiTest.assertHomeLabels() {
         listOf(
-            "YarmiplayTV", "Home", "Library", "Room", "Settings", "Exit",
+            "Comfyplay", "Home", "Library", "Room", "Settings", "Exit",
             "Join a Syncplay room", "Media servers", "Network shares", "Files on this device",
         ).forEach { assertOneLine(it) }
         listOf(
@@ -211,16 +212,41 @@ class HomeUiTest {
     }
 
     @Test
-    fun `the home screen in the light, noire and monochrome themes`() = runDesktopComposeUiTest(1280, 800) {
+    fun `a fresh install home screen uses Lilac`() = runDesktopComposeUiTest(1280, 800) {
+        // setUp writes a saved room first, which pins an existing install to Dark. A fresh store
+        // has no saved keys, so Lilac stays the default.
+        app.scope.cancel()
+        storeScope.cancel()
+        storeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        store = desktopSettingsStore(tmp.newFolder("fresh-lilac"), storeScope)
+        app = AppContainer(
+            settingsStore = store,
+            deviceName = "desk",
+            appVersion = "1.9.1",
+            createPlayer = { IdlePlayer() },
+            createLocalLibrary = { s, scope, folders -> FileLocalLibrary(s, scope, folders, watchForChanges = false) },
+            malClientId = "test",
+        ).also { it.deviceKind = DeviceKind.DESKTOP }
+        runBlocking { store.saveRoomVisit(SavedRoom("syncplay.example-friends-server.net", 8999, false, "desk", "Saturday anime night")) }
+        runBlocking { app.settings.first { it.savedRooms.isNotEmpty() } }
+        assertEquals("lilac", app.settings.value.theme)
+        show(1280, 800)
+        screenshot("home_lilac")
+        assertHomeLabels()
+    }
+
+    @Test
+    fun `the home screen in the light, lilac and monochrome themes`() = runDesktopComposeUiTest(1280, 800) {
         saveTheme("light")
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
         show(1280, 800)
         screenshot("home_light")
         assertTrue("cut off: ${cutOff()}", cutOff().isEmpty())
+        // A saved "noire" is the previous name of Lilac.
         saveTheme("noire")
-        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "noire" }
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "lilac" }
         waitForIdle()
-        screenshot("home_noire")
+        screenshot("home_lilac")
         saveTheme("monochrome")
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "monochrome" }
         waitForIdle()

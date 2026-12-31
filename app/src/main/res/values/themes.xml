@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.YarmiplayTV" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Comfyplay" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorPrimary">@color/accent</item>
         <item name="android:colorAccent">@color/accent</item>
@@ -11,12 +11,12 @@
       Android 12+ system splash: flat #0E1116, no icon. installSplashScreen() dismisses it on the first
       frame and the Compose intro (LaunchSplash) plays from there. pre-12 uses the same window background.
     -->
-    <style name="Theme.YarmiplayTV.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.Comfyplay.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty_icon</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/background</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.YarmiplayTV</item>
+        <item name="postSplashScreenTheme">@style/Theme.Comfyplay</item>
         <item name="android:windowBackground">@color/background</item>
     </style>
 </resources>

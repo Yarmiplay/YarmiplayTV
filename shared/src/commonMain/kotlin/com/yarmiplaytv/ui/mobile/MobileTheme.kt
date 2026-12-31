@@ -36,7 +36,7 @@ fun MobileTheme(
         if (isLight) {
             lightColorScheme(
                 primary = accent, onPrimary = onAccent, primaryContainer = surfaceHigh, onPrimaryContainer = text,
-                secondary = accent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
+                secondary = accent, onSecondary = onAccent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
                 background = background, onBackground = text, surface = background, onSurface = text,
                 surfaceVariant = surfaceHigh, onSurfaceVariant = textDim,
                 surfaceContainer = surface, surfaceContainerLow = surface, surfaceContainerHigh = surfaceHigh, surfaceContainerHighest = surfaceHigh,
@@ -45,7 +45,7 @@ fun MobileTheme(
         } else {
             darkColorScheme(
                 primary = accent, onPrimary = onAccent, primaryContainer = surfaceHigh, onPrimaryContainer = text,
-                secondary = accent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
+                secondary = accent, onSecondary = onAccent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
                 background = background, onBackground = text, surface = background, onSurface = text,
                 surfaceVariant = surfaceHigh, onSurfaceVariant = textDim,
                 surfaceContainer = surface, surfaceContainerLow = surface, surfaceContainerHigh = surfaceHigh, surfaceContainerHighest = surfaceHigh,
@@ -76,8 +76,8 @@ fun MobileTheme(
 fun appPalette(container: AppContainer): Palette {
     val settings by container.settings.collectAsStateWithLifecycle()
     val theme = AppTheme.of(settings.theme)
-    // Classic is a desktop reskin. A saved key on a phone, tablet or TV still draws Dark.
-    val shown = if (theme.desktopOnly && container.deviceKind != DeviceKind.DESKTOP) AppTheme.DARK else theme
+    // Classic is a desktop reskin. A saved key on a phone, tablet or TV still draws Lilac.
+    val shown = if (theme.desktopOnly && container.deviceKind != DeviceKind.DESKTOP) AppTheme.LILAC else theme
     return shown.palette(systemDark = isSystemInDarkTheme())
 }
 

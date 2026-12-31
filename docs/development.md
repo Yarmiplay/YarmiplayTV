@@ -1,6 +1,6 @@
 # Development
 
-Architecture, build, test, CI, download-site, and release documentation for YarmiplayTV. For end-user documentation, see the [README](../README.md) and the [user manual](manual.md).
+Architecture, build, test, CI, download-site, and release documentation for Comfyplay. For end-user documentation, see the [README](../README.md) and the [user manual](manual.md).
 
 ## Project layout
 
@@ -40,7 +40,7 @@ Windows uses the committed slim `libmpv-2.dll` (built with [scripts/build-window
 Command-line flags follow the official Syncplay client:
 
 ```text
-YarmiplayTV [--host host[:port]] [--name name] [--room room] [--password pw] [file]
+Comfyplay [--host host[:port]] [--name name] [--room room] [--password pw] [file]
 ```
 
 ## Development on Windows (Android & TV emulators)
@@ -260,14 +260,14 @@ Locally, `:app:bundleRelease` reads a gitignored `keystore.properties` at the re
 
 The tag builds the Windows setup `.exe`, `.msi`, and portable `.zip`, attaches them to the GitHub release, and republishes the download page.
 
-`release.yml` is wired for code signing via [SignPath](https://signpath.io): create a SignPath project with slug `YarmiplayTV` linked to the GitHub.com trusted build system, with a `release-signing` policy and [.github/signpath/artifact-configuration.xml](../.github/signpath/artifact-configuration.xml), then set `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN`. Each release then waits up to 6 hours for an approver and checks the signed binaries. Signing through the SignPath Foundation also requires a "Code signing policy" section in the README, linked from `scripts/download_site.py`.
+`release.yml` is wired for code signing via [SignPath](https://signpath.io): create a SignPath project with slug `Comfyplay` linked to the GitHub.com trusted build system, with a `release-signing` policy and [.github/signpath/artifact-configuration.xml](../.github/signpath/artifact-configuration.xml), then set `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN`. Each release then waits up to 6 hours for an approver and checks the signed binaries. Signing through the SignPath Foundation also requires a "Code signing policy" section in the README, linked from `scripts/download_site.py`.
 
 ### winget
 
 Initial submission uses [wingetcreate](https://github.com/microsoft/winget-create) (`winget install Microsoft.WingetCreate`):
 
 ```powershell
-wingetcreate new https://github.com/Yarmiplay/YarmiplayTV/releases/download/v1.4.0/YarmiplayTV-1.4.0.msi
+wingetcreate new https://github.com/Yarmiplay/YarmiplayTV/releases/download/v1.4.0/Comfyplay-1.4.0.msi
 ```
 
 Use identifier `Yarmiplay.YarmiplayTV`, scope `user`, and the `.msi` only. Once merged, set `WINGET_PACKAGE_ID` (`Yarmiplay.YarmiplayTV`) and `WINGET_TOKEN` (classic PAT with `public_repo` on an account with a fork of `microsoft/winget-pkgs`) so each release tag opens the update PR automatically.
@@ -280,7 +280,7 @@ Build locally with `scripts/make-msix.ps1` (needs the Windows SDK), or `scripts/
 
 ### Linux stores
 
-The tag builds `yarmiplaytv_<desktop version>_amd64.deb` (on Ubuntu 22.04) and `YarmiplayTV-<desktop version>-x86_64.AppImage` (on Ubuntu 24.04, with libmpv bundled) and attaches both with their `.sha256` files to the GitHub release. The AppImage is the portable Steam Deck / SteamOS package: it needs no writable root and keeps host access to the network, PulseAudio/PipeWire, the GPU and `/dev/input`. AUR and Snap repackage the `.deb`; Flathub builds the tag from source. The Flatpak manifest grants Wayland, X11, DRI, PulseAudio (playback and microphone) and `--device=all` so SteamOS / Flatpak can open gamepads. Metadata lives in [packaging/linux](../packaging/linux), and [.github/workflows/linux-packages.yml](../.github/workflows/linux-packages.yml) builds, installs, and smoke-tests all packages on commits. Each store job stays off until its variable is set; manual `Release` runs accept `aur`, `snap`, and `flathub` inputs.
+The tag builds `yarmiplaytv_<desktop version>_amd64.deb` (on Ubuntu 22.04) and `Comfyplay-<desktop version>-x86_64.AppImage` (on Ubuntu 24.04, with libmpv bundled) and attaches both with their `.sha256` files to the GitHub release. The AppImage is the portable Steam Deck / SteamOS package: it needs no writable root and keeps host access to the network, PulseAudio/PipeWire, the GPU and `/dev/input`. AUR and Snap repackage the `.deb`; Flathub builds the tag from source. The Flatpak manifest grants Wayland, X11, DRI, PulseAudio (playback and microphone) and `--device=all` so SteamOS / Flatpak can open gamepads. Metadata lives in [packaging/linux](../packaging/linux), and [.github/workflows/linux-packages.yml](../.github/workflows/linux-packages.yml) builds, installs, and smoke-tests all packages on commits. Each store job stays off until its variable is set; manual `Release` runs accept `aur`, `snap`, and `flathub` inputs.
 
 - **AUR** ([packaging/aur/PKGBUILD](../packaging/aur/PKGBUILD)): register on [aur.archlinux.org](https://aur.archlinux.org/register), add a passphrase-less SSH public key, and set `AUR_SSH_PRIVATE_KEY` and `AUR_PACKAGE` (`yarmiplaytv-bin`).
 - **Snap Store** ([snap/snapcraft.yaml](../snap/snapcraft.yaml)): run `snapcraft register yarmiplaytv`, export credentials with `snapcraft export-login --snaps yarmiplaytv --acls package_access,package_push,package_update,package_release -`, and set `SNAPCRAFT_STORE_CREDENTIALS` and `SNAP_NAME` (`yarmiplaytv`; optional `SNAP_CHANNEL`).

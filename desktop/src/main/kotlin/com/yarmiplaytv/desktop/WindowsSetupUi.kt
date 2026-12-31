@@ -29,7 +29,7 @@ class WindowsSetupUi {
     private val status = JLabel(" ")
     private val bar = SetupProgressBar()
 
-    fun show(version: String, titleText: String = "Installing YarmiplayTV") = SwingUtilities.invokeLater {
+    fun show(version: String, titleText: String = "Installing Comfyplay") = SwingUtilities.invokeLater {
         status.apply {
             foreground = Palette.dim
             font = uiFont(Font.PLAIN, 13f)
@@ -39,7 +39,7 @@ class WindowsSetupUi {
             foreground = Palette.text
             font = uiFont(Font.BOLD, 16f)
         }
-        val hint = JLabel("YarmiplayTV opens when it's done").apply {
+        val hint = JLabel("Comfyplay opens when it's done").apply {
             foreground = Palette.faint
             font = uiFont(Font.PLAIN, 12f)
         }
@@ -62,7 +62,7 @@ class WindowsSetupUi {
             add(bar, BorderLayout.CENTER)
             add(hint, BorderLayout.SOUTH)
         }
-        frame = JFrame("YarmiplayTV").apply {
+        frame = JFrame("Comfyplay").apply {
             isUndecorated = true
             if (translucencySupported()) background = Color(0, 0, 0, 0)
             defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
@@ -201,7 +201,7 @@ object WindowsSetupArgs {
     /**
      * Extracts the target install directory from `--dir <path>` or `--dir=<path>`.
      * Also reconstructs paths that were split at spaces by unquoted PowerShell `Start-Process -ArgumentList`
-     * in older updaters (e.g. `["--dir", "C:\\Users\\Dor", "Farhi\\AppData\\Local\\YarmiplayTV"]`).
+     * in older updaters (e.g. `["--dir", "C:\\Users\\Dor", "Farhi\\AppData\\Local\\Comfyplay"]`).
      */
     fun installDir(args: Array<String>): String? {
         for (i in args.indices) {

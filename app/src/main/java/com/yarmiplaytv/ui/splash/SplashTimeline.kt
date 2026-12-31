@@ -26,16 +26,16 @@ object SplashTimeline {
      */
     const val REDUCED_MOTION_HOLD_MS = 450L
 
-    val background = Rgb(14.0, 17.0, 22.0) // #0E1116
+    val background = Rgb(16.0, 12.0, 22.0) // #100C16
     val off = Rgb(2.0, 3.0, 5.0) // #020305
-    val accent = Rgb(61.0, 165.0, 244.0) // #3DA5F4
+    val accent = Rgb(169.0, 112.0, 255.0) // #A970FF
     val cyan = Rgb(165.0, 243.0, 252.0) // #A5F3FC
     val white = Rgb(255.0, 255.0, 255.0)
     val wordmarkName = Rgb(232.0, 236.0, 242.0) // #E8ECF2
     val wordmarkTv = accent
 
-    const val WORDMARK_NAME = "Yarmiplay"
-    const val WORDMARK_TV = "TV"
+    const val WORDMARK_NAME = "Comfy"
+    const val WORDMARK_TV = "play"
 
     /** Core of the dot is this far from [cyan] toward [white] (cyan-white, not a flat accent). */
     const val DOT_CORE_WHITE_MIX = 0.70
@@ -237,44 +237,40 @@ data class Rgb(val r: Double, val g: Double, val b: Double) {
     }
 }
 
-/** The play-prism in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
+/** The play prism in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
 object PrismLogo {
-    val a = Vertex(36.48, 26.36)
-    val b = Vertex(36.48, 81.64)
-    val c = Vertex(81.48, 54.0)
-    val m = Vertex(50.30, 54.0)
+    val a = Vertex(46.25, 36.87)
+    val b = Vertex(45.67, 71.81)
+    val c = Vertex(81.82, 52.91)
+    val m = Vertex(54.87, 53.17)
 
-    /** Optical centre of the triangle. The bbox centre sits further right; the preview recentres on this. */
-    const val OPTICAL_X = 56.0
-    const val OPTICAL_Y = 54.0
+    /** Optical centre of the play triangle. */
+    const val OPTICAL_X = 57.913333333333334
+    const val OPTICAL_Y = 53.86333333333334
 
     /** Bottom of the triangle minus the top, the height the preview scales to [SplashTimeline.prismHeight]. */
-    const val HEIGHT_UNITS = 55.28
+    const val HEIGHT_UNITS = 34.94
 
     val bottom = Facet(
-        m, c, b,
-        from = Vertex(65.89, 54.0),
-        to = Vertex(36.48, 81.64),
-        stops = listOf(0.0 to 0x0284C7, 0.5 to 0x0369A1, 1.0 to 0x075985),
+        b, c, m,
+        from = Vertex(48.523, 58.874),
+        to = Vertex(74.437, 58.874),
+        stops = listOf(0.0 to 0x0875DC, 1.0 to 0x2696F4),
     )
     val spine = Facet(
         a, m, b,
-        from = Vertex(36.48, 26.36),
-        to = Vertex(36.48, 81.64),
-        stops = listOf(0.0 to 0x38BDF8, 0.5 to 0x0EA5E9, 1.0 to 0x0284C7),
+        from = Vertex(43.988, 31.794),
+        to = Vertex(43.988, 75.070),
+        stops = listOf(0.0 to 0x5EC0FD, 1.0 to 0x2C9FF7),
     )
     val top = Facet(
         a, c, m,
-        from = Vertex(36.48, 26.36),
-        to = Vertex(81.48, 40.18),
-        stops = listOf(0.0 to 0xA5F3FC, 0.35 to 0x67E8F9, 1.0 to 0x38BDF8),
+        from = Vertex(43.599, 31.664),
+        to = Vertex(74.437, 53.173),
+        stops = listOf(0.0 to 0x86E0FF, 1.0 to 0x56CCFE),
     )
 
-    val creases = listOf(
-        Crease(m, c, 0xFFFFFF, 0.80, 0.38),
-        Crease(a, m, 0xFFFFFF, 0.60, 0.32),
-        Crease(b, m, 0x38BDF8, 0.50, 0.26),
-    )
+    val creases = emptyList<Crease>()
 }
 
 data class Vertex(val x: Double, val y: Double)

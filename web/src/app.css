@@ -3,12 +3,13 @@
  * subtree sets data-theme="dark" itself, as it stays dark over the video in every theme.
  */
 :root,
-[data-theme="dark"] {
-  --background: #0e1116;
-  --surface: #171b22;
-  --surface-high: #212733;
-  --accent: #3da5f4;
-  --on-accent: #04121f;
+[data-theme="lilac"],
+[data-theme="noire"] {
+  --background: #100c16;
+  --surface: #1a1522;
+  --surface-high: #261e33;
+  --accent: #a970ff;
+  --on-accent: #12051f;
   --text: #e8ecf2;
   --text-dim: #9aa4b2;
   --ready: #4cc38a;
@@ -18,12 +19,12 @@
   color-scheme: dark;
 }
 
-[data-theme="noire"] {
-  --background: #100c16;
-  --surface: #1a1522;
-  --surface-high: #261e33;
-  --accent: #a970ff;
-  --on-accent: #12051f;
+[data-theme="dark"] {
+  --background: #0e1116;
+  --surface: #171b22;
+  --surface-high: #212733;
+  --accent: #3da5f4;
+  --on-accent: #04121f;
   --text: #e8ecf2;
   --text-dim: #9aa4b2;
   --ready: #4cc38a;
@@ -231,3 +232,4 @@ html[data-theme="snow"] :is(.sections, nav) a.on {
   opacity: 0.5;
   cursor: default;
 }
+

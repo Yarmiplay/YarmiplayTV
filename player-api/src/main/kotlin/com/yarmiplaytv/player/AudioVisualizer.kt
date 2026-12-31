@@ -39,8 +39,8 @@ data class VisualizerProfile(
 
 /** libavfilter graphs. [bars] takes the theme colour; [spectrum] is the older filter, in blue. */
 object AudioVisualizerGraph {
-    /** The app's night-blue accent, used until the screen says which theme is showing. */
-    const val DEFAULT_ACCENT: Int = 0x3DA5F4
+    /** The app's Lilac accent, used until the screen says which theme is showing. */
+    const val DEFAULT_ACCENT: Int = 0xA970FF
 
     /**
      * Spectrum bars in [rgb] (`0xRRGGBB`). `[ao]` is `asplit`'s first pad, with no filter of its own,

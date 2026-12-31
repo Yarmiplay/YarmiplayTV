@@ -166,7 +166,7 @@ fun HomeScreen(container: AppContainer, nav: Navigator) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppMark(48.dp)
                 Spacer(Modifier.width(14.dp))
-                Text("YarmiplayTV", style = MaterialTheme.typography.headlineMedium)
+                Text("Comfyplay", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.weight(1f))
                 // The tiles under these buttons would otherwise win over the full-width update notice.
                 val toNotice = if (update != null || storeUpdate != null) Modifier.focusProperties { down = updateFocus } else Modifier
@@ -375,7 +375,7 @@ private fun UpdateNotice(container: AppContainer, state: UpdateState, onDismiss:
                     Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(32.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("YarmiplayTV ${state.update.version} is available", style = MaterialTheme.typography.titleMedium)
+                        Text("Comfyplay ${state.update.version} is available", style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (canInstall) updateStateLine(updates, state)
                             else if (hasStore) "Select to update in Google Play Store"
@@ -430,7 +430,7 @@ private fun StoreUpdateNotice(container: AppContainer, store: StoreUpdates, onDi
             Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(16.dp))
-                Text("A new version of YarmiplayTV is available in ${store.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("A new version of Comfyplay is available in ${store.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(16.dp))
                 Pill("Update", AppColors.Accent)
             }

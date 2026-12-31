@@ -29,7 +29,7 @@ data class Palette(
 )
 
 object Palettes {
-    /** Night blue: the app's own look, and what the player always uses. */
+    /** Night blue: the previous default look. */
     val Dark = Palette(
         isLight = false,
         background = Color(0xFF0E1116),
@@ -47,8 +47,8 @@ object Palettes {
         onSurfaceDim = Color(0xFF9AA4B2),
     )
 
-    /** Dark purple: violet-tinted black, purple cards and a bright violet for what's chosen. */
-    val Noire = Palette(
+    /** Dark purple: violet-tinted black, purple cards and a bright violet for what's chosen. Fresh installs start here. */
+    val Lilac = Palette(
         isLight = false,
         background = Color(0xFF100C16),
         surface = Color(0xFF1A1522),
@@ -216,7 +216,7 @@ object Palettes {
     )
 }
 
-/** The themes to pick from in Settings; [SYSTEM] is Light or Dark as the device's own setting is. */
+/** The themes to pick from in Settings; [SYSTEM] is Light or Lilac as the device's own setting is. */
 enum class AppTheme(
     val key: String,
     val label: String,
@@ -224,8 +224,8 @@ enum class AppTheme(
     /** Shown in the desktop Appearance list only. Phones, tablets and TV never offer it. */
     val desktopOnly: Boolean = false,
 ) {
-    DARK("dark", "Dark", "Night blue, the app's own look"),
-    NOIRE("noire", "Noire", "Dark purple"),
+    LILAC("lilac", "Lilac", "Dark purple"),
+    DARK("dark", "Dark", "Night blue"),
     MONOCHROME("monochrome", "Monochrome", "Black and white: true black, darkest on OLED screens"),
     LIGHT("light", "Light", "Light backgrounds and dark text"),
     EMBER("ember", "Ember", "Warm black and copper"),
@@ -235,21 +235,21 @@ enum class AppTheme(
     CLASSIC(
         "classic",
         "Classic (Syncplay-style)",
-        "The Syncplay desktop client's windows, colours and controls. YarmiplayTV is not Syncplay",
+        "The Syncplay desktop client's windows, colours and controls. Comfyplay is not Syncplay",
         desktopOnly = true,
     ),
     CLASSIC_DARK(
         "classic-dark",
         "Classic Dark (Syncplay-style)",
-        "The Syncplay desktop client's dark windows. YarmiplayTV is not Syncplay",
+        "The Syncplay desktop client's dark windows. Comfyplay is not Syncplay",
         desktopOnly = true,
     ),
-    SYSTEM("system", "Match the system", "Light or dark, as your device is set");
+    SYSTEM("system", "Match the system", "Light or lilac, as your device is set");
 
     /** The palette this theme draws with; [systemDark] is whether the device is in dark mode. */
     fun palette(systemDark: Boolean): Palette = when (this) {
+        LILAC -> Palettes.Lilac
         DARK -> Palettes.Dark
-        NOIRE -> Palettes.Noire
         MONOCHROME -> Palettes.Monochrome
         LIGHT -> Palettes.Light
         EMBER -> Palettes.Ember
@@ -258,11 +258,15 @@ enum class AppTheme(
         SKY -> Palettes.Sky
         CLASSIC -> Palettes.Classic
         CLASSIC_DARK -> Palettes.ClassicDark
-        SYSTEM -> if (systemDark) Palettes.Dark else Palettes.Light
+        SYSTEM -> if (systemDark) Palettes.Lilac else Palettes.Light
     }
 
     companion object {
-        fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: DARK
+        fun of(key: String?): AppTheme = when (key) {
+            // Older installs saved Noire. Earlier builds of this branch saved the separate Lilac palette.
+            "noire" -> LILAC
+            else -> entries.firstOrNull { it.key == key } ?: LILAC
+        }
 
         /** Themes for the Appearance list. [desktop] includes the desktop-only Classic themes. */
         fun choices(desktop: Boolean): List<AppTheme> = entries.filter { desktop || !it.desktopOnly }
@@ -273,7 +277,7 @@ enum class AppTheme(
 const val THEME_NOTE = "The player takes the theme too; what's written on the video stays white, on see-through black."
 
 /** The palette for what's below it. What the player draws straight on the video is [OnVideo]'s instead. */
-val LocalPalette = staticCompositionLocalOf { Palettes.Dark }
+val LocalPalette = staticCompositionLocalOf { Palettes.Lilac }
 
 /**
  * True while a desktop Classic (Syncplay-style) theme is drawing, light or dark. Phones, tablets and TV leave

@@ -1,5 +1,5 @@
 /**
- * Finding openings and endings by listening (YarmiplayTV 1.9.5's tracking/detect, for the browser). The app gives a
+ * Finding openings and endings by listening (Comfyplay 1.9.5's tracking/detect, for the browser). The app gives a
  * [SkipDetector] its [AudioDecoder] (the player's FFmpeg), a [FingerprintCache] over an [OpfsCacheStore], an
  * [EpisodeSiblings] (or its own [SiblingFinder]), the network rule, and a [FingerprintWorker] to do the heavy work.
  */

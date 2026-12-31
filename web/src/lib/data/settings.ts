@@ -163,7 +163,27 @@ function deviceId(): string {
   return id;
 }
 
+/** Existing browsers with other saved keys and no theme stay on Dark. Fresh visits stay Lilac. */
+export function pinThemeForExistingInstall() {
+  try {
+    if (localStorage.getItem(PREFIX + "theme_default_migrated") === "true") return;
+    let hadOther = false;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIX) && k !== PREFIX + "theme_default_migrated") {
+        hadOther = true;
+        break;
+      }
+    }
+    if (read("app_theme") === null && hadOther) write("app_theme", "dark");
+    write("theme_default_migrated", "true");
+  } catch {
+    // Storage refused; the in-memory default still applies.
+  }
+}
+
 export function load(): Settings {
+  pinThemeForExistingInstall();
   const sync = defaultSyncSettings();
   const unpause = read("sync_unpause_mode");
   return {

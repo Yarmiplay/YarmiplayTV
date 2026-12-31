@@ -674,7 +674,7 @@ class DesktopMpvPlayer(
                 put("embeddedfonts", "yes")
             }
             put("user-agent", "YarmiplayTV")
-            put("audio-client-name", "YarmiplayTV")
+            put("audio-client-name", "Comfyplay")
             // libmpv 0.42 paints uncovered pixels as a checkerboard (`background=tiles`). The
             // spectrum filter's frames are transparent, so the window behind them is solid black.
             put("background", "color")

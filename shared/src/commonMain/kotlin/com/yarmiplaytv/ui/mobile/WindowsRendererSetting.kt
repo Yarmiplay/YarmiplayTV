@@ -88,7 +88,7 @@ internal fun WindowsRendererSetting(container: AppContainer) {
         }
         if (restartFailed) {
             Text(
-                "Couldn't start YarmiplayTV again. Quit it and open it yourself.",
+                "Couldn't start Comfyplay again. Quit it and open it yourself.",
                 color = AppColors.TextDim,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("renderer_restart_failed"),

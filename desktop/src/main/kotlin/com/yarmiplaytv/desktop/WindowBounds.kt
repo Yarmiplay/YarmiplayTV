@@ -58,7 +58,7 @@ internal data class WindowBounds(
             }
             runCatching {
                 file.parentFile?.mkdirs()
-                file.outputStream().use { p.store(it, "YarmiplayTV window") }
+                file.outputStream().use { p.store(it, "Comfyplay window") }
             }
         }
 

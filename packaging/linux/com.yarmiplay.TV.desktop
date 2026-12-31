@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=YarmiplayTV
+Name=Comfyplay
 GenericName=Video Player
 Comment=Watch videos in sync with friends
 Exec=yarmiplaytv %f

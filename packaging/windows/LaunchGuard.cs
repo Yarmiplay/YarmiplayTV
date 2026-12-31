@@ -6,13 +6,13 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-// Sits in front of the jpackage launcher (YarmiplayTV-app.exe). A power loss during an update can leave
-// app\YarmiplayTV.cfg and jars full-size but all zeros, and the jpackage launcher then exits 1 before Java
+// Sits in front of the jpackage launcher (Comfyplay-app.exe). A power loss during an update can leave
+// app\Comfyplay.cfg and jars full-size but all zeros, and the jpackage launcher then exits 1 before Java
 // starts. This process checks the tree and rolls back, or finishes a rename, before that launcher runs.
 // The string YPTVGUARD is how the packaging task tells this exe from the jpackage one. It is UTF-16 in the binary.
 class LaunchGuard {
     const string GuardId = "YPTVGUARD";
-    const string InnerExe = "YarmiplayTV-app.exe";
+    const string InnerExe = "Comfyplay-app.exe";
     const string MarkerName = ".install-complete";
 
     [STAThread]
@@ -40,7 +40,7 @@ class LaunchGuard {
         if (string.IsNullOrEmpty(install)) install = ownDir;
         bool fromCopy = !SamePath(ownDir, install);
         if (!fromCopy && NeedsRecover(install)) {
-            string temp = Path.Combine(Path.GetTempPath(), "YarmiplayTV-recover-" + Process.GetCurrentProcess().Id + ".exe");
+            string temp = Path.Combine(Path.GetTempPath(), "Comfyplay-recover-" + Process.GetCurrentProcess().Id + ".exe");
             File.Copy(self, temp, true);
             ProcessStartInfo relaunch = new ProcessStartInfo();
             relaunch.FileName = temp;
@@ -57,12 +57,12 @@ class LaunchGuard {
         }
         if (NeedsRecover(install)) Recover(install);
         if (!Healthy(install)) {
-            Fail("YarmiplayTV's last update didn't finish, and there is no previous version to restore. Download YarmiplayTV again and run the installer.", args);
+            Fail("Comfyplay's last update didn't finish, and there is no previous version to restore. Download Comfyplay again and run the installer.", args);
             return 1;
         }
         string inner = Path.Combine(install, InnerExe);
         if (!File.Exists(inner)) {
-            Fail("YarmiplayTV is missing its launcher (" + GuardId + ").", args);
+            Fail("Comfyplay is missing its launcher (" + GuardId + ").", args);
             return 1;
         }
         ProcessStartInfo start = new ProcessStartInfo();
@@ -72,7 +72,7 @@ class LaunchGuard {
         start.Arguments = Join(forward);
         Process child = Process.Start(start);
         if (child == null) {
-            Fail("Couldn't start YarmiplayTV.", args);
+            Fail("Couldn't start Comfyplay.", args);
             return 1;
         }
         child.WaitForExit();
@@ -164,12 +164,12 @@ class LaunchGuard {
 
     static bool Healthy(string dir) {
         if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
-        string exe = Path.Combine(dir, "YarmiplayTV.exe");
+        string exe = Path.Combine(dir, "Comfyplay.exe");
         if (!File.Exists(exe) || new FileInfo(exe).Length == 0 || AllZero(exe)) return false;
-        string cfg = Path.Combine(dir, "app", "YarmiplayTV.cfg");
+        string cfg = Path.Combine(dir, "app", "Comfyplay.cfg");
         if (!File.Exists(cfg) || new FileInfo(cfg).Length == 0 || AllZero(cfg)) return false;
         string inner = Path.Combine(dir, InnerExe);
-        string innerCfg = Path.Combine(dir, "app", "YarmiplayTV-app.cfg");
+        string innerCfg = Path.Combine(dir, "app", "Comfyplay-app.cfg");
         if (File.Exists(inner) && (!File.Exists(innerCfg) || new FileInfo(innerCfg).Length == 0 || AllZero(innerCfg))) return false;
         string app = Path.Combine(dir, "app");
         if (!Directory.Exists(app)) return false;
@@ -248,7 +248,7 @@ class LaunchGuard {
             }
         }
         if (version) Console.Error.WriteLine(message);
-        else MessageBox.Show(message, "YarmiplayTV", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        else MessageBox.Show(message, "Comfyplay", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     static string Join(System.Collections.Generic.List<string> args) {

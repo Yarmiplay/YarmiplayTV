@@ -17,7 +17,7 @@ class ProblemReportTest {
     @Test
     fun `the form names the version, the device and the last error`() {
         val text = body("Connection   reset")
-        assertTrue(text, "**Version:** YarmiplayTV 3.7.24" in text)
+        assertTrue(text, "**Version:** Comfyplay 3.7.24" in text)
         assertTrue(text, "**Device:** Android 14, Sony BRAVIA (tv)" in text)
         assertTrue(text, "**Last playback error:** Connection reset" in text)
         assertFalse("nothing failed", "playback error" in body(null))

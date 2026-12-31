@@ -2,7 +2,7 @@ package com.yarmiplaytv.ui.shared
 
 /** The community rules, agreed to once before the first room join; the same as docs/terms.md. */
 val ROOM_RULES = listOf(
-    "Rooms run on Syncplay servers hosted by other people, not by YarmiplayTV. Anyone who knows a room's name can join it and chat.",
+    "Rooms run on Syncplay servers hosted by other people, not by Comfyplay. Anyone who knows a room's name can join it and chat.",
     "Don't post anything illegal, hateful, harassing or sexual, and don't share links to such content.",
     "If someone bothers you, block their name in the room's list of people, hide room chat (in the chat panel or Settings), or leave the room.",
     "Report abuse on a server to the people who run that server.",

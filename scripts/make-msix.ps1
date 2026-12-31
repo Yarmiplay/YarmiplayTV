@@ -2,7 +2,7 @@
 .SYNOPSIS
   Builds the Microsoft Store package of the desktop app: wraps the jpackage app image
   (:desktop:createDistributable) with desktop/msix/AppxManifest.xml and the generated logos into an
-  unsigned desktop/build/msix/YarmiplayTV-<version>.msix. The Store signs it when it is uploaded in
+  unsigned desktop/build/msix/Comfyplay-<version>.msix. The Store signs it when it is uploaded in
   Partner Center. The Store build doesn't look for updates (-Dyarmiplaytv.store).
 
   -Register installs the unpacked package for a local check instead (needs Developer Mode, Settings >
@@ -21,7 +21,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
 $desktop = Join-Path $root "desktop"
 $version = (Select-String -Path "$desktop\build.gradle.kts" -Pattern '^val appVersion = "(.*)"').Matches[0].Groups[1].Value
-$appImage = "$desktop\build\compose\binaries\main\app\YarmiplayTV"
+$appImage = "$desktop\build\compose\binaries\main\app\Comfyplay"
 $out = "$desktop\build\msix"
 $layout = "$out\layout"
 
@@ -33,9 +33,9 @@ if (-not $NoBuild) {
     Pop-Location
     if ($code -ne 0) { throw "Gradle build failed." }
 }
-if (-not (Test-Path "$appImage\YarmiplayTV.exe")) { throw "No app image at $appImage; run without -NoBuild first." }
+if (-not (Test-Path "$appImage\Comfyplay.exe")) { throw "No app image at $appImage; run without -NoBuild first." }
 
-Write-Host "==> Laying out YarmiplayTV $version" -ForegroundColor Cyan
+Write-Host "==> Laying out Comfyplay $version" -ForegroundColor Cyan
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 Copy-Item $appImage $layout -Recurse
 Copy-Item "$desktop\build\icons\msix" "$layout\Assets" -Recurse
@@ -44,7 +44,7 @@ $manifest = (Get-Content "$desktop\msix\AppxManifest.xml" -Raw).Replace("{VERSIO
 [System.IO.File]::WriteAllText("$layout\AppxManifest.xml", $manifest, $utf8)
 
 # A launcher passes the [JavaOptions] lines of its .cfg to the JVM; it doesn't expect a byte order mark. After
-# guardWindowsLauncher there are two: YarmiplayTV-app.exe is the one that starts Java, with its own .cfg.
+# guardWindowsLauncher there are two: Comfyplay-app.exe is the one that starts Java, with its own .cfg.
 foreach ($cfg in (Get-ChildItem "$layout\app\*.cfg").FullName) {
     $lines = [System.Collections.Generic.List[string]](Get-Content $cfg)
     $at = $lines.IndexOf("[JavaOptions]")
@@ -52,7 +52,7 @@ foreach ($cfg in (Get-ChildItem "$layout\app\*.cfg").FullName) {
     $lines.Insert($at + 1, "java-options=-Dyarmiplaytv.store=msstore")
     [System.IO.File]::WriteAllLines($cfg, $lines, $utf8)
 }
-foreach ($exe in (Get-ChildItem "$layout\YarmiplayTV*.exe").BaseName) {
+foreach ($exe in (Get-ChildItem "$layout\Comfyplay*.exe").BaseName) {
     if (-not (Select-String "$layout\app\$exe.cfg" -Pattern "-Dyarmiplaytv.store=msstore" -SimpleMatch -Quiet)) {
         throw "$exe.exe isn't marked as the Store's"
     }
@@ -81,13 +81,13 @@ if ($LASTEXITCODE -ne 0) { throw "makepri new failed." }
 if ($Register) {
     Write-Host "==> Registering the package" -ForegroundColor Cyan
     Add-AppxPackage -Register "$layout\AppxManifest.xml" -ForceApplicationShutdown
-    Write-Host "Installed; start YarmiplayTV from the Start menu."
+    Write-Host "Installed; start Comfyplay from the Start menu."
     return
 }
 
 $makeappx = Find-SdkTool "makeappx.exe"
 
-$msix = "$out\YarmiplayTV-$version.msix"
+$msix = "$out\Comfyplay-$version.msix"
 Write-Host "==> Packing $msix" -ForegroundColor Cyan
 & $makeappx pack /d $layout /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx failed." }

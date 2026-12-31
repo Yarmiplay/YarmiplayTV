@@ -137,7 +137,7 @@ class Scenarios(private val state: AppState, private val syncplay: FakeSyncplayS
 
     companion object {
         const val CLIP_NAME = "Orbit Station S01E02.mp4"
-        private val CLIP_FOLDER = "${Environment.DIRECTORY_MOVIES}/YarmiplayTV-tests"
+        private val CLIP_FOLDER = "${Environment.DIRECTORY_MOVIES}/Comfyplay-tests"
         const val CLIP_DURATION = 3.0
         const val ALEX_CLIP_SIZE = 700L shl 20
 

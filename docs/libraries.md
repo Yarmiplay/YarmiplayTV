@@ -1,7 +1,7 @@
 # Server libraries
 
 A Syncplay server can offer one or more libraries on the same host and port as its file relay
-(`/yarmiplay/files`). YarmiplayTV lists them, lets someone browse and search, and sends one request
+(`/yarmiplay/files`). Comfyplay lists them, lets someone browse and search, and sends one request
 per item. The server decides what happens after that. The entry is hidden unless the connected
 server advertises it and the extension session is up, so any other server looks the same as before.
 

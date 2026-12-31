@@ -113,18 +113,18 @@ fun MobileHomeScreen(container: AppContainer, nav: Navigator, kind: DeviceKind) 
                 MobileTopBar("Home", nav, showBack = false, actions = {
                     TopSearchButton(onClick = { nav.push(Screen.Search()) })
                     IconButton(onClick = { container.exitApp() }, modifier = Modifier.testTag("home_exit_app")) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit YarmiplayTV", tint = AppColors.TextDim)
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit Comfyplay", tint = AppColors.TextDim)
                     }
                 })
             } else {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     AppMark(32.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("YarmiplayTV", style = MaterialTheme.typography.headlineSmall)
+                    Text("Comfyplay", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.weight(1f))
                     TopSearchButton(onClick = { nav.push(Screen.Search()) })
                     IconButton(onClick = { container.exitApp() }, modifier = Modifier.testTag("home_exit_app")) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit YarmiplayTV", tint = AppColors.TextDim)
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit Comfyplay", tint = AppColors.TextDim)
                     }
                 }
             }

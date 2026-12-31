@@ -87,8 +87,8 @@ fun UpdateBanner(container: AppContainer, modifier: Modifier = Modifier) {
                 Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(14.dp))
                 Text(
-                    if (s is UpdateState.Failed) "Couldn't update to YarmiplayTV ${s.update.version}"
-                    else "YarmiplayTV ${s.update.version} is available",
+                    if (s is UpdateState.Failed) "Couldn't update to Comfyplay ${s.update.version}"
+                    else "Comfyplay ${s.update.version} is available",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -154,7 +154,7 @@ private fun StoreUpdateBanner(container: AppContainer, store: StoreUpdates, modi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(14.dp))
-                Text("A new version of YarmiplayTV is available in ${store.name}", style = MaterialTheme.typography.titleMedium)
+                Text("A new version of Comfyplay is available in ${store.name}", style = MaterialTheme.typography.titleMedium)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -272,7 +272,7 @@ internal fun UpdatesSettings(container: AppContainer, nav: Navigator) {
     val scope = rememberCoroutineScope()
     val check = remember(updates) { UpdateCheckModel(updates, scope) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("YarmiplayTV ${container.appVersion}", style = MaterialTheme.typography.titleMedium)
+        Text("Comfyplay ${container.appVersion}", style = MaterialTheme.typography.titleMedium)
         Text(updateSourceLine(updates), color = AppColors.TextDim, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(check::check, Modifier.testTag("check_updates"), enabled = !check.checking) { Text("Check for updates") }
@@ -284,12 +284,12 @@ internal fun UpdatesSettings(container: AppContainer, nav: Navigator) {
             UpdateCheck.UpToDate -> CheckLine("You're up to date.")
             is UpdateCheck.Failed -> CheckLine(result.message, error = true)
             is UpdateCheck.InStore -> StoreUpdate(result.store, result.available)
-            is UpdateCheck.Found -> if (s == null) CheckLine("YarmiplayTV ${result.update.version} is available.")
+            is UpdateCheck.Found -> if (s == null) CheckLine("Comfyplay ${result.update.version} is available.")
         }
         if (s != null) {
             Text(
-                if (s is UpdateState.Failed) "Couldn't update to YarmiplayTV ${s.update.version}"
-                else "YarmiplayTV ${s.update.version} is available",
+                if (s is UpdateState.Failed) "Couldn't update to Comfyplay ${s.update.version}"
+                else "Comfyplay ${s.update.version} is available",
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (s is UpdateState.Failed) AppColors.Error else AppColors.Accent,
             )

@@ -7,12 +7,12 @@ import java.io.File
 
 /**
  * Updates the macOS app from the download page's disk image: once the app has exited, the image is mounted, its
- * YarmiplayTV.app copied next to the running bundle and swapped in, and the image detached. When the bundle's
+ * Comfyplay.app copied next to the running bundle and swapped in, and the image detached. When the bundle's
  * folder isn't writable (an administrator installed it in /Applications), macOS asks for an administrator's
  * password for that step.
  */
 internal class MacUpdater(
-    /** The running app's launcher, YarmiplayTV.app/Contents/MacOS/YarmiplayTV. */
+    /** The running app's launcher, Comfyplay.app/Contents/MacOS/Comfyplay. */
     private val launcher: File,
     private val args: List<String>,
 ) : UpdateInstaller {
@@ -20,7 +20,7 @@ internal class MacUpdater(
     private var version: String? = null
 
     override suspend fun download(update: Update, progress: (Float?) -> Unit) {
-        dmg = downloadIntoNewDir(update, "YarmiplayTV-${update.version}.dmg", progress)
+        dmg = downloadIntoNewDir(update, "Comfyplay-${update.version}.dmg", progress)
         version = update.version
     }
 
@@ -80,8 +80,8 @@ internal class MacUpdater(
                 appendLine("code=0")
                 appendLine("detail=")
                 appendLine("ver=${shellQuoted(version)}")
-                appendLine("failfile=\"\$HOME/Library/Application Support/YarmiplayTV/update-failure.txt\"")
-                appendLine("mnt=\$(mktemp -d \"\${TMPDIR:-/tmp}/YarmiplayTV-update.XXXXXX\")")
+                appendLine("failfile=\"\$HOME/Library/Application Support/Comfyplay/update-failure.txt\"")
+                appendLine("mnt=\$(mktemp -d \"\${TMPDIR:-/tmp}/Comfyplay-update.XXXXXX\")")
                 appendLine("attach_log=\$(hdiutil attach -nobrowse -readonly -noautoopen -mountpoint \"\$mnt\" ${shellQuoted(dmg.invariantSeparatorsPath)} 2>&1)")
                 appendLine("attach_code=\$?")
                 appendLine("if [ \"\$attach_code\" -ne 0 ]; then")
@@ -131,7 +131,7 @@ internal class MacUpdater(
             }
         }
 
-        /** The .app bundle around jpackage's launcher (YarmiplayTV.app/Contents/MacOS/YarmiplayTV), or null. */
+        /** The .app bundle around jpackage's launcher (Comfyplay.app/Contents/MacOS/Comfyplay), or null. */
         fun bundleOf(launcher: File): File? {
             val macos = launcher.parentFile ?: return null
             val contents = macos.parentFile ?: return null

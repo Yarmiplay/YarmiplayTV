@@ -44,7 +44,7 @@ internal class ApkUpdater(
         val expected = update.sha256 ?: error("the download page lists no checksum")
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val target = File(dir, "YarmiplayTV-${update.version}.apk")
+        val target = File(dir, "Comfyplay-${update.version}.apk")
         val partial = File(target.path + ".part")
         http.newCall(updateDownloadRequest(update.downloadUrl)).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
@@ -121,7 +121,7 @@ internal class ApkUpdater(
 
     override fun pendingStep(): String? =
         if (context.packageManager.canRequestPackageInstalls()) null
-        else "Allow YarmiplayTV to install updates: tap Install, turn on “Allow from this source”, then come back."
+        else "Allow Comfyplay to install updates: tap Install, turn on “Allow from this source”, then come back."
 
     override fun openPendingStep() {
         val manage = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))

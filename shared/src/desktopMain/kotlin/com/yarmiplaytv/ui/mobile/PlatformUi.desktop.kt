@@ -317,7 +317,7 @@ actual fun rememberFullscreenToggle(isPortrait: Boolean): (() -> Unit)? = null
 
 actual val autoPictureInPictureSetting = true
 actual val autoPictureInPictureTitle = "Picture-in-picture when minimized"
-actual val autoPictureInPictureSubtitle = "A playing video keeps going in a small window on top when you minimize YarmiplayTV"
+actual val autoPictureInPictureSubtitle = "A playing video keeps going in a small window on top when you minimize Comfyplay"
 actual val pictureInPictureLabel = "Picture-in-picture (F12)"
 
 actual val skipKeyHint: String? = "Y"

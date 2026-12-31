@@ -158,7 +158,7 @@ fun homeCards(container: AppContainer, nav: Navigator, tv: Boolean, showServerLi
             )
         }
         if (tv) {
-            add(HomeCard(HomeCardKind.EXIT, Icons.AutoMirrored.Filled.Logout, "Exit YarmiplayTV", "Close the app completely", null, { container.exitApp() }, warning = true))
+            add(HomeCard(HomeCardKind.EXIT, Icons.AutoMirrored.Filled.Logout, "Exit Comfyplay", "Close the app completely", null, { container.exitApp() }, warning = true))
         }
     }
 }

@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Monochrome brand marks for MyAnimeList and AniList (unaltered 24x24 geometry, used strictly to identify and
- * attribute each service's controls and data; never used as YarmiplayTV's own logo).
+ * attribute each service's controls and data; never used as Comfyplay's own logo).
  *
  * MyAnimeList and AniList are trademarks of their respective owners.
  */

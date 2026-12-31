@@ -1,11 +1,11 @@
-# YarmiplayTV community rules
+# Comfyplay community rules
 
 Effective 5 October 2026. The app asks you to agree to these rules before you join your first room.
 
 ## How rooms work
 
-YarmiplayTV joins rooms on Syncplay servers. Those servers are run by other people (the default, syncplay.pl,
-by the Syncplay project), not by the developer of YarmiplayTV, who runs no servers and can't see or remove
+Comfyplay joins rooms on Syncplay servers. Those servers are run by other people (the default, syncplay.pl,
+by the Syncplay project), not by the developer of Comfyplay, who runs no servers and can't see or remove
 anything said in a room.
 
 There are no accounts. Your name in a room is just the name you type when you join, and anyone can rejoin
@@ -15,7 +15,7 @@ viewing pick a room name that's hard to guess, or use your own server with a pas
 ## Rules
 
 - Don't post anything illegal, hateful, harassing or sexual in room chat, and don't share links to such content.
-- Don't impersonate other people or pretend to speak for YarmiplayTV, Syncplay, Jellyfin or Plex.
+- Don't impersonate other people or pretend to speak for Comfyplay, Syncplay, Jellyfin or Plex.
 - Only play media you have the right to watch.
 
 ## If someone bothers you

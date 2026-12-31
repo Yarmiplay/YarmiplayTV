@@ -411,7 +411,7 @@
       {:else if shown === "about"}
         <h2>About</h2>
         <div class="card group">
-          <p>YarmiplayTV {version} in the browser</p>
+          <p>Comfyplay {version} in the browser</p>
           <div class="links">
             <a href="https://tv.yarmiplay.com/manual/" target="_blank" rel="noopener"><Icon name="menu_book" />User manual</a>
             <a href="https://tv.yarmiplay.com/changelog/" target="_blank" rel="noopener"><Icon name="new_releases" />All patch notes</a>

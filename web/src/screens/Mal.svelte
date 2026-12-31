@@ -99,7 +99,7 @@
       {:else}
         <p class="dim small">Join a room on a YarmiplayServerTV first: its server, or a saved room's, can then be chosen.</p>
       {/if}
-      <p class="dim small">You sign in on MyAnimeList's own page; YarmiplayTV never sees your password.</p>
+      <p class="dim small">You sign in on MyAnimeList's own page; Comfyplay never sees your password.</p>
       <button class="button" onclick={signIn} disabled={!picked || !understood}><Icon name="login" size={18} />Sign in to MyAnimeList</button>
     </section>
   {:else}

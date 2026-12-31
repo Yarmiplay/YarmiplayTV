@@ -95,7 +95,7 @@ class PlaybackService : Service() {
     }
 
     private fun initMediaSession() {
-        mediaSession = MediaSession(this, "YarmiplayTV").apply {
+        mediaSession = MediaSession(this, "Comfyplay").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
                     container.player.setPaused(false)
@@ -172,7 +172,7 @@ class PlaybackService : Service() {
     private fun acquireWakeLock() {
         runCatching {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YarmiplayTV:PlaybackWakeLock").apply {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Comfyplay:PlaybackWakeLock").apply {
                 setReferenceCounted(false)
                 acquire(10 * 60 * 1000L)
             }
@@ -331,7 +331,7 @@ class PlaybackService : Service() {
         val isAudio = FileNames.isAudio(nowPlaying?.fileName ?: playerState.url.orEmpty())
         val title = nowPlaying?.title
             ?: FileNames.baseName(playerState.url.orEmpty()).ifEmpty {
-                if (inRoom) "Room: ${room.room}" else "YarmiplayTV"
+                if (inRoom) "Room: ${room.room}" else "Comfyplay"
             }
         val series = nowPlaying?.episode?.seriesName
         val roomInfo = if (inRoom) "Room: ${room.room} (${room.users.size} viewers)" else null
@@ -399,7 +399,7 @@ class PlaybackService : Service() {
         val isAudio = FileNames.isAudio(nowPlaying?.fileName ?: playerState.url.orEmpty())
         val title = nowPlaying?.title
             ?: FileNames.baseName(playerState.url.orEmpty()).ifEmpty {
-                if (inRoom) "Room: ${room.room}" else "YarmiplayTV"
+                if (inRoom) "Room: ${room.room}" else "Comfyplay"
             }
         val series = nowPlaying?.episode?.seriesName
         val roomInfo = if (inRoom) "Room: ${room.room} (${room.users.size} viewers)" else null
