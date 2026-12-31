@@ -128,6 +128,68 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      # One-off side-by-side test APK for this branch. Artifact only: not a GitHub release, Play upload, or download page.
+      - name: Comfyplay Test APK
+        run: |
+          ./gradlew --stacktrace :app:assembleComfytest :app:processComfytestMainManifest :app:generateComfytestBuildConfig :app:processDebugMainManifest
+          python3 - <<'PY'
+          import glob, os, subprocess, sys, zipfile
+          fail = lambda msg: (_ for _ in ()).throw(SystemExit(msg))
+          apks = glob.glob("app/build/outputs/apk/comfytest/*.apk")
+          if len(apks) != 1:
+              fail(f"expected one comfytest APK, got {apks}")
+          apk = apks[0]
+          bt = os.path.join(os.environ["ANDROID_HOME"], "build-tools", "36.0.0")
+          badging = subprocess.check_output([os.path.join(bt, "aapt"), "dump", "badging", apk], text=True)
+          if "package: name='com.yarmiplaytv.comfytest'" not in badging:
+              fail("comfytest package is not com.yarmiplaytv.comfytest\n" + badging.splitlines()[0])
+          if "Comfyplay Test" not in badging:
+              fail("comfytest label is not Comfyplay Test")
+          if "launchable-activity:" not in badging:
+              fail("comfytest APK has no launchable activity")
+          debug_apks = glob.glob("app/build/outputs/apk/debug/*.apk")
+          if len(debug_apks) != 1:
+              fail(f"expected one debug APK, got {debug_apks}")
+          debug_badging = subprocess.check_output([os.path.join(bt, "aapt"), "dump", "badging", debug_apks[0]], text=True)
+          if "package: name='com.yarmiplaytv'" not in debug_badging:
+              fail("debug package ID changed; release ID must stay com.yarmiplaytv")
+          certs = subprocess.check_output([os.path.join(bt, "apksigner"), "verify", "--print-certs", apk], text=True)
+          print(certs)
+          if "CN=Android Debug" not in certs:
+              fail("comfytest APK is not signed with the debug key")
+          manifest = "app/build/intermediates/merged_manifest/comfytest/processComfytestMainManifest/AndroidManifest.xml"
+          text = open(manifest, encoding="utf-8").read()
+          if 'android:banner="@drawable/banner"' not in text and "android:banner=" not in text:
+              fail("comfytest manifest lost the TV banner")
+          if "LEANBACK_LAUNCHER" not in text:
+              fail("comfytest manifest lost the TV launcher category")
+          for line in text.splitlines():
+              if "android:authorities=" not in line:
+                  continue
+              if "com.yarmiplaytv.comfytest" not in line and "${applicationId}" not in line:
+                  fail("provider authority is not scoped to the test applicationId: " + line.strip())
+              if 'com.yarmiplaytv"' in line or "com.yarmiplaytv'" in line:
+                  fail("provider authority still uses the release package: " + line.strip())
+          os.makedirs("app/build/comfytest-artifact", exist_ok=True)
+          out = "app/build/comfytest-artifact/Comfyplay-Test-3.8.0.apk"
+          with open(apk, "rb") as src, open(out, "wb") as dst:
+              dst.write(src.read())
+          print(f"apk={out} size={os.path.getsize(out)} package=com.yarmiplaytv.comfytest")
+          # Universal APK must carry the ARM libraries phones and Google TV need.
+          with zipfile.ZipFile(out) as z:
+              names = z.namelist()
+          if not any(n.startswith("lib/arm64-v8a/") for n in names):
+              fail("APK is missing arm64-v8a libraries")
+          if not any(n.startswith("lib/armeabi-v7a/") for n in names):
+              fail("APK is missing armeabi-v7a libraries")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: comfyplay-test-apk
+          path: app/build/comfytest-artifact/Comfyplay-Test-3.8.0.apk
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
