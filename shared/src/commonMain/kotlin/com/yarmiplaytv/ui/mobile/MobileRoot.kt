@@ -399,7 +399,7 @@ private fun MobileScaffold(
                         NavigationRailItem(
                             selected = false,
                             onClick = { container.exitApp() },
-                            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit YarmiplayTV") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Exit Comfyplay") },
                             label = { Text("Exit") },
                             colors = railColors,
                             modifier = Modifier.testTag("rail_exit"),
@@ -587,7 +587,7 @@ private fun Sidebar(
                         DesktopAppMark(40.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "YarmiplayTV",
+                            "Comfyplay",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.Text,

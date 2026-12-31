@@ -151,12 +151,12 @@ interface LibMpv : Library {
         }
 
         fun installHint(): String = when {
-            os.startsWith("windows") -> "libmpv-2.dll is missing from the installation. Reinstall YarmiplayTV."
-            os.contains("mac") -> "YarmiplayTV needs mpv's library. Install it with Homebrew: brew install mpv"
+            os.startsWith("windows") -> "libmpv-2.dll is missing from the installation. Reinstall Comfyplay."
+            os.contains("mac") -> "Comfyplay needs mpv's library. Install it with Homebrew: brew install mpv"
             else -> if (!System.getenv("APPIMAGE").isNullOrBlank() || !System.getenv("APPDIR").isNullOrBlank()) {
-                "This AppImage is missing its bundled libmpv. Download YarmiplayTV again from tv.yarmiplay.com."
+                "This AppImage is missing its bundled libmpv. Download Comfyplay again from tv.yarmiplay.com."
             } else {
-                "YarmiplayTV needs libmpv. Install it with your package manager, e.g. sudo apt install libmpv2"
+                "Comfyplay needs libmpv. Install it with your package manager, e.g. sudo apt install libmpv2"
             }
         }
     }

@@ -1,11 +1,11 @@
-YarmiplayTV — Classic (Syncplay-style) theme
+Comfyplay — Classic (Syncplay-style) theme
 =============================================
 
 This theme is an independent recreation of the look of the Syncplay desktop
 client (https://github.com/Syncplay/syncplay). Syncplay is licensed under the
 Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
 
-YarmiplayTV does not include Syncplay's source code or logo, is not the
+Comfyplay does not include Syncplay's source code or logo, is not the
 official Syncplay client, and is not affiliated with the Syncplay project.
 Nothing in this folder is the Syncplay logo.
 

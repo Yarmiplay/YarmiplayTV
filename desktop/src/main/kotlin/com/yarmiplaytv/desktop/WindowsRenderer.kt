@@ -44,7 +44,8 @@ internal fun applyWindowsSkiaRenderer(
 internal fun applySavedWindowsSkiaRenderer() {
     if (!isWindows) return
     val choice = runCatching {
-        val dir = DesktopPaths.portableDir() ?: DesktopPaths.migrateLegacyConfig()
+        val dir = DesktopPaths.portableDir()?.also { DesktopPaths.copyPortableDataIfNeeded() }
+            ?: DesktopPaths.migrateLegacyConfig()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         try {
             runBlocking { desktopSettingsStore(dir, scope).current().windowsRenderer }

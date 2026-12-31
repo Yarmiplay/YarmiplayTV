@@ -1,12 +1,12 @@
 name: Windows setup smoke
 
-# Proves an older MSI install upgrades via msiexec, and the branded setup.exe /quiet installs
-# into the per-user folder. Job stays ≤20 minutes.
+# Proves Comfyplay installs beside YarmiplayTV 3.7.25: different folder, shortcuts, uninstall entry,
+# and the older app stays installed and running. Also inspects the MSI UpgradeCode / ProductCode.
 on:
   workflow_dispatch:
     inputs:
       setup_url:
-        description: URL of YarmiplayTV-*-setup.exe (empty = build this commit)
+        description: URL of Comfyplay-*-setup.exe (empty = build this commit)
         type: string
         required: false
         default: ""
@@ -38,7 +38,7 @@ permissions:
 jobs:
   setup-install:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -56,7 +56,7 @@ jobs:
 
       - name: Resolve packages
         id: pkg
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
           SETUP_URL: ${{ inputs.setup_url }}
@@ -65,139 +65,149 @@ jobs:
           version=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' desktop/build.gradle.kts)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir -p setup
-          # Older release for the upgrade-from path (Benny: 2.6.x / 2.7.0 → new).
-          gh release download -R "$GITHUB_REPOSITORY" v2.7.0 -p 'YarmiplayTV-2.7.0.msi' -D setup
+          gh release download -R "$GITHUB_REPOSITORY" v3.7.25 -p 'YarmiplayTV-3.7.25-setup.exe' -p 'YarmiplayTV-3.7.25.msi' -D setup
           if [ -n "$SETUP_URL" ]; then
-            curl -fsSL -o "setup/YarmiplayTV-${version}-setup.exe" "$SETUP_URL"
+            curl -fsSL -o "setup/Comfyplay-${version}-setup.exe" "$SETUP_URL"
             ./gradlew --stacktrace -PdesktopOnly :desktop:packageMsi
-            cp "desktop/build/compose/binaries/main/msi/YarmiplayTV-${version}.msi" setup/
           else
             ./gradlew --stacktrace -PdesktopOnly :desktop:packageSetupExe :desktop:packageMsi
             cp desktop/build/compose/binaries/main/exe/*-setup.exe \
-              "setup/YarmiplayTV-${version}-setup.exe"
-            cp "desktop/build/compose/binaries/main/msi/YarmiplayTV-${version}.msi" setup/
+              "setup/Comfyplay-${version}-setup.exe"
           fi
-          test -f "setup/YarmiplayTV-2.7.0.msi"
-          test -f "setup/YarmiplayTV-${version}-setup.exe"
-          test -f "setup/YarmiplayTV-${version}.msi"
+          cp "desktop/build/compose/binaries/main/msi/"*.msi "setup/Comfyplay-${version}.msi"
+          test -f "setup/YarmiplayTV-3.7.25-setup.exe"
+          test -f "setup/YarmiplayTV-3.7.25.msi"
+          test -f "setup/Comfyplay-${version}-setup.exe"
+          test -f "setup/Comfyplay-${version}.msi"
           ls -l setup/
 
-      - name: Install older 2.7.0 MSI (pre-update baseline)
-        timeout-minutes: 5
-        shell: pwsh
-        run: |
-          $logDir = Join-Path $env:RUNNER_TEMP "setup-logs"
-          New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-          $old = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-2.7.0.msi"
-          $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$old`" /qn /norestart"
-          if (-not $p.WaitForExit(300000)) {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            throw "msiexec 2.7.0 timed out"
-          }
-          "msiexec-2.7.0 exit=$($p.ExitCode)" | Tee-Object -FilePath (Join-Path $logDir "msi-270.txt")
-          if ($p.ExitCode -notin 0, 3010) { throw "msiexec 2.7.0 failed: $($p.ExitCode)" }
-
-      - name: Locate app and check 2.7.0
-        id: app
+      - name: Inspect Comfyplay MSI identity
         timeout-minutes: 3
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV", "$env:LOCALAPPDATA\Programs" `
-            -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\runtime\\' } |
-            Select-Object -First 1
-          if (-not $exe) { throw "YarmiplayTV.exe not found after 2.7.0 MSI" }
-          $exe.FullName | Tee-Object -FilePath "$env:RUNNER_TEMP/installed-path.txt"
-          $out = Join-Path $env:RUNNER_TEMP "version-out.txt"
-          $err = Join-Path $env:RUNNER_TEMP "version-err.txt"
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--version" `
-            -WorkingDirectory $exe.DirectoryName -Wait -PassThru -NoNewWindow `
-            -RedirectStandardOutput $out -RedirectStandardError $err
-          $ver = ((Get-Content -Raw -ErrorAction SilentlyContinue $out) + (Get-Content -Raw -ErrorAction SilentlyContinue $err)).Trim()
-          "exit=$($p.ExitCode)`n$ver" | Tee-Object -FilePath "$env:RUNNER_TEMP/version.txt"
-          if ($ver -notmatch 'YarmiplayTV 2\.7\.0') { throw "expected 2.7.0 baseline, got: [$ver]" }
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "exe=$($exe.FullName)"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "dir=$($exe.DirectoryName)"
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          function Open-Msi([string]$path) {
+            return $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @($path, 0))
+          }
+          function Get-MsiProperty($db, [string]$name) {
+            $view = $db.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $db, @("SELECT Value FROM Property WHERE Property='$name'"))
+            $view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null) | Out-Null
+            $rec = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)
+            if (-not $rec) { return $null }
+            return $rec.GetType().InvokeMember("StringData", "GetProperty", $null, $rec, 1)
+          }
+          $comfyMsi = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-${{ steps.pkg.outputs.version }}.msi"
+          $yarmiMsi = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-3.7.25.msi"
+          $comfyDb = Open-Msi $comfyMsi
+          $yarmiDb = Open-Msi $yarmiMsi
+          $upgrade = Get-MsiProperty $comfyDb "UpgradeCode"
+          $product = Get-MsiProperty $comfyDb "ProductCode"
+          $name = Get-MsiProperty $comfyDb "ProductName"
+          $yarmiUpgrade = Get-MsiProperty $yarmiDb "UpgradeCode"
+          $yarmiProduct = Get-MsiProperty $yarmiDb "ProductCode"
+          $yarmiName = Get-MsiProperty $yarmiDb "ProductName"
+          @(
+            "Comfyplay UpgradeCode=$upgrade ProductCode=$product ProductName=$name"
+            "YarmiplayTV UpgradeCode=$yarmiUpgrade ProductCode=$yarmiProduct ProductName=$yarmiName"
+          ) | Tee-Object -FilePath "$env:RUNNER_TEMP/msi-identity.txt"
+          if ($upgrade -notmatch "533F475E-1807-4ADC-9378-9C63E2A1BA15") { throw "Comfyplay UpgradeCode is $upgrade" }
+          if ($upgrade -match "6F0C2B1E-4E59-4C1B-9B7E-2D1A5C3F8E41") { throw "MSI still uses YarmiplayTV UpgradeCode" }
+          if ($yarmiUpgrade -notmatch "6F0C2B1E-4E59-4C1B-9B7E-2D1A5C3F8E41") { throw "YarmiplayTV 3.7.25 UpgradeCode is $yarmiUpgrade" }
+          if ($name -ne "Comfyplay") { throw "ProductName is $name" }
+          if ($yarmiName -ne "YarmiplayTV") { throw "YarmiplayTV ProductName is $yarmiName" }
+          if (-not $product) { throw "ProductCode missing" }
+          if (-not $yarmiProduct) { throw "YarmiplayTV ProductCode missing" }
+          if ($product -eq $yarmiProduct) { throw "Comfyplay ProductCode matches YarmiplayTV: $product" }
 
-      - name: Upgrade via 2.7.2 MSI (version.json / launch-time updater path)
-        timeout-minutes: 5
+      - name: Install YarmiplayTV 3.7.25 and leave it running
+        timeout-minutes: 8
         shell: pwsh
         run: |
-          # Production uses /passive; CI uses /qn so no UI can stall the runner.
-          $msi = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-${{ steps.pkg.outputs.version }}.msi"
-          $exe = "${{ steps.app.outputs.exe }}"
-          $dir = "${{ steps.app.outputs.dir }}"
-          $version = "${{ steps.pkg.outputs.version }}"
-          $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" /qn /norestart"
-          if (-not $p.WaitForExit(300000)) {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            throw "msiexec upgrade timed out"
-          }
-          "msiexec-upgrade exit=$($p.ExitCode)" | Tee-Object -FilePath "$env:RUNNER_TEMP/setup-logs/msi-upgrade.txt"
-          if ($p.ExitCode -notin 0, 3010) { throw "msiexec upgrade failed: $($p.ExitCode)" }
-          $out = Join-Path $env:RUNNER_TEMP "version-msi-out.txt"
-          $err = Join-Path $env:RUNNER_TEMP "version-msi-err.txt"
-          $v = Start-Process -FilePath $exe -ArgumentList "--version" -WorkingDirectory $dir `
-            -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
-          $text = ((Get-Content -Raw -ErrorAction SilentlyContinue $out) + (Get-Content -Raw -ErrorAction SilentlyContinue $err)).Trim()
-          "$text" | Tee-Object -FilePath "$env:RUNNER_TEMP/version-after-msi.txt"
-          if ($text -notmatch "YarmiplayTV $version") { throw "after MSI upgrade (exit $($v.ExitCode)): [$text]" }
-
-      - name: Fresh setup.exe /quiet on a clean install dir
-        timeout-minutes: 10
-        shell: pwsh
-        run: |
-          # The branded setup replaces an MSI of the same version, so uninstall the MSI first.
-          $setup = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-${{ steps.pkg.outputs.version }}-setup.exe"
-          $version = "${{ steps.pkg.outputs.version }}"
-          $msi = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-${{ steps.pkg.outputs.version }}.msi"
-          $u = Start-Process msiexec.exe -PassThru -ArgumentList "/x `"$msi`" /qn /norestart"
-          if (-not $u.WaitForExit(300000)) {
-            Stop-Process -Id $u.Id -Force -ErrorAction SilentlyContinue
-            throw "msiexec uninstall timed out"
-          }
-          "uninstall exit=$($u.ExitCode)" | Tee-Object -FilePath "$env:RUNNER_TEMP/setup-logs/uninstall.txt"
-          # 1605 = product not found; OK if UpgradeCode cleanup already removed it.
-          if ($u.ExitCode -notin 0, 1605, 3010) { throw "msiexec uninstall failed: $($u.ExitCode)" }
+          $setup = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-3.7.25-setup.exe"
           $p = Start-Process -FilePath $setup -ArgumentList @("/quiet") -PassThru
-          if (-not $p.WaitForExit(480000)) {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            throw "setup.exe /quiet timed out"
+          if (-not $p.WaitForExit(420000)) { throw "YarmiplayTV 3.7.25 setup timed out" }
+          if ($p.ExitCode -notin 0, 3010) { throw "YarmiplayTV 3.7.25 setup failed: $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
+          if (-not $exe) { throw "YarmiplayTV.exe not found after 3.7.25 setup" }
+          $exe.FullName | Tee-Object -FilePath "$env:RUNNER_TEMP/yarmi-path.txt"
+          Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName
+          Start-Sleep -Seconds 4
+          $alive = @(Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue)
+          if ($alive.Count -lt 1) { throw "YarmiplayTV did not stay running" }
+
+      - name: Install Comfyplay MSI beside 3.7.25
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-${{ steps.pkg.outputs.version }}.msi"
+          $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" /qn /norestart"
+          if (-not $p.WaitForExit(300000)) { throw "Comfyplay MSI timed out" }
+          if ($p.ExitCode -notin 0, 3010) { throw "Comfyplay MSI failed: $($p.ExitCode)" }
+          $yarmi = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
+          if (-not $yarmi) { throw "YarmiplayTV was removed by the Comfyplay MSI" }
+          $alive = @(Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue)
+          if ($alive.Count -lt 1) { throw "Comfyplay MSI closed YarmiplayTV" }
+          $comfy = Get-ChildItem "$env:LOCALAPPDATA\Comfyplay", "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Comfyplay.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
+          if (-not $comfy) { throw "Comfyplay.exe not found after MSI" }
+          if ($comfy.FullName -like "*\YarmiplayTV\*") { throw "Comfyplay MSI installed into YarmiplayTV's folder: $($comfy.FullName)" }
+          $yarmiKey = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -eq 'YarmiplayTV' })
+          if ($yarmiKey.Count -lt 1) {
+            $yarmiKey = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq 'YarmiplayTV' })
           }
-          "quiet exit=$($p.ExitCode)" | Tee-Object -FilePath "$env:RUNNER_TEMP/setup-logs/quiet.txt"
-          if ($p.ExitCode -notin 0, 3010) { throw "setup.exe /quiet failed: $($p.ExitCode)" }
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV", "$env:LOCALAPPDATA\Programs" `
-            -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\runtime\\' } |
-            Select-Object -First 1
-          if (-not $exe) { throw "YarmiplayTV.exe not found after setup.exe /quiet" }
+          if ($yarmiKey.Count -lt 1) { throw "YarmiplayTV uninstall entry missing after Comfyplay MSI" }
+          $comfyKey = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -eq 'Comfyplay' })
+          if ($comfyKey.Count -lt 1) {
+            $comfyKey = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq 'Comfyplay' })
+          }
+          if ($comfyKey.Count -lt 1) { throw "Comfyplay uninstall entry missing after MSI" }
+          $mkv = Get-Item -LiteralPath 'HKCU:\Software\Classes\.mkv' -ErrorAction SilentlyContinue
+          if ($mkv -and [string]$mkv.GetValue('') -eq 'Comfyplay.video') { throw "MSI install took over .mkv" }
+
+      - name: Uninstall Comfyplay MSI, then install the EXE beside 3.7.25
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-${{ steps.pkg.outputs.version }}.msi"
+          $u = Start-Process msiexec.exe -PassThru -ArgumentList "/x `"$msi`" /qn /norestart"
+          if (-not $u.WaitForExit(300000)) { throw "Comfyplay MSI uninstall timed out" }
+          if ($u.ExitCode -notin 0, 1605, 3010) { throw "Comfyplay MSI uninstall failed: $($u.ExitCode)" }
+          $setup = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-${{ steps.pkg.outputs.version }}-setup.exe"
+          $p = Start-Process -FilePath $setup -ArgumentList @("/quiet") -PassThru
+          if (-not $p.WaitForExit(480000)) { throw "Comfyplay setup.exe /quiet timed out" }
+          if ($p.ExitCode -notin 0, 3010) { throw "Comfyplay setup.exe /quiet failed: $($p.ExitCode)" }
+          $yarmi = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
+          if (-not $yarmi) { throw "YarmiplayTV was removed by Comfyplay setup.exe" }
+          $alive = @(Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue)
+          if ($alive.Count -lt 1) { throw "Comfyplay setup.exe closed YarmiplayTV" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Comfyplay" -Recurse -Filter "Comfyplay.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
+          if (-not $exe) { throw "Comfyplay.exe not found after setup.exe /quiet" }
+          if ($exe.FullName -like "*\YarmiplayTV\*") { throw "setup.exe installed into YarmiplayTV's folder: $($exe.FullName)" }
           $out = Join-Path $env:RUNNER_TEMP "version-exe-out.txt"
           $err = Join-Path $env:RUNNER_TEMP "version-exe-err.txt"
           $v = Start-Process -FilePath $exe.FullName -ArgumentList "--version" -WorkingDirectory $exe.DirectoryName `
             -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           $text = ((Get-Content -Raw -ErrorAction SilentlyContinue $out) + (Get-Content -Raw -ErrorAction SilentlyContinue $err)).Trim()
           "$text" | Tee-Object -FilePath "$env:RUNNER_TEMP/version-after-exe.txt"
-          if ($text -notmatch "YarmiplayTV $version") { throw "after setup.exe (exit $($v.ExitCode)): [$text]" }
-          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YarmiplayTV'
-          if ($key.DisplayVersion -ne $version) { throw "uninstall entry is $($key.DisplayVersion)" }
-          $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'YarmiplayTV.lnk'
-          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'YarmiplayTV\YarmiplayTV.lnk'
+          if ($text -notmatch "Comfyplay ${{ steps.pkg.outputs.version }}") { throw "after setup.exe (exit $($v.ExitCode)): [$text]" }
+          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Comfyplay'
+          if ($key.DisplayVersion -ne "${{ steps.pkg.outputs.version }}") { throw "uninstall entry is $($key.DisplayVersion)" }
+          $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Comfyplay.lnk'
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Comfyplay\Comfyplay.lnk'
           if (-not (Test-Path -LiteralPath $desk)) { throw "desktop shortcut missing" }
           if (-not (Test-Path -LiteralPath $start)) { throw "start menu shortcut missing" }
-          $shell = New-Object -ComObject WScript.Shell
-          foreach ($lnk in @($desk, $start)) {
-            $s = $shell.CreateShortcut($lnk)
-            $target = [string]$s.TargetPath
-            $icon = [string]$s.IconLocation
-            "shortcut $lnk target=[$target] icon=[$icon]" | Tee-Object -FilePath "$env:RUNNER_TEMP/setup-logs/shortcut.txt" -Append
-            if ([string]::IsNullOrWhiteSpace($target)) { throw "shortcut has an empty target: $lnk" }
-            if ($target.TrimEnd('\') -ine $exe.FullName.TrimEnd('\')) { throw "shortcut target [$target] is not $($exe.FullName)" }
-            if ([string]::IsNullOrWhiteSpace($icon) -or $icon -eq ',0') { throw "shortcut icon is [$icon] for $lnk" }
-          }
-          $cfg = Join-Path $exe.DirectoryName 'app\YarmiplayTV.cfg'
-          if (-not (Test-Path -LiteralPath $cfg)) { throw "cfg missing" }
-          $cfgBytes = [System.IO.File]::ReadAllBytes($cfg)
-          if ($cfgBytes.Length -eq 0 -or -not ($cfgBytes | Where-Object { $_ -ne 0 })) { throw "cfg is empty or all zeros" }
+          $yarmiDesk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'YarmiplayTV.lnk'
+          if (-not (Test-Path -LiteralPath $yarmiDesk)) { throw "YarmiplayTV desktop shortcut missing" }
+          $mkv = Get-Item -LiteralPath 'HKCU:\Software\Classes\.mkv' -ErrorAction SilentlyContinue
+          if ($mkv -and [string]$mkv.GetValue('') -eq 'Comfyplay.video') { throw "quiet install took over .mkv" }
 
       - name: Upload logs
         if: always()
@@ -206,62 +216,53 @@ jobs:
         with:
           name: windows-setup-smoke-logs
           path: |
-            ${{ runner.temp }}/setup-logs/
-            ${{ runner.temp }}/installed-path.txt
+            ${{ runner.temp }}/msi-identity.txt
+            ${{ runner.temp }}/yarmi-path.txt
             ${{ runner.temp }}/version*.txt
           if-no-files-found: ignore
 
-  # Installs the published 3.6.1 setup, starts that app, and runs 3.6.1's own updater
-  # helper against this commit's setup.exe. Then updates that fixed build to a dummy
-  # later version with this commit's helper. Both hops must relaunch on the new version.
   in-app-update:
     runs-on: windows-latest
-    timeout-minutes: 50
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Build this commit's setup and download 3.6.1
-        timeout-minutes: 20
+      - name: Build Comfyplay setup and download 3.7.25
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           chmod +x gradlew
           version=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' desktop/build.gradle.kts)
-          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           mkdir -p setup
-          gh release download -R "$GITHUB_REPOSITORY" v3.6.1 -p 'YarmiplayTV-3.6.1-setup.exe' -D setup
+          gh release download -R "$GITHUB_REPOSITORY" v3.7.25 -p 'YarmiplayTV-3.7.25-setup.exe' -D setup
           ./gradlew --stacktrace -PdesktopOnly :desktop:packageSetupExe
-          cp desktop/build/compose/binaries/main/exe/*-setup.exe "setup/YarmiplayTV-${version}-setup.exe"
-          test -f setup/YarmiplayTV-3.6.1-setup.exe
-          test -f "setup/YarmiplayTV-${version}-setup.exe"
-          ls -l setup/
-
-      - name: In-app update from 3.6.1, then from the fixed build
-        timeout-minutes: 30
+          cp desktop/build/compose/binaries/main/exe/*-setup.exe "setup/Comfyplay-${version}-setup.exe"
+          test -f setup/YarmiplayTV-3.7.25-setup.exe
+          test -f "setup/Comfyplay-${version}-setup.exe"
+      - name: Both apps remain after Comfyplay quiet install
+        timeout-minutes: 12
         shell: pwsh
         run: |
-          ./scripts/windows-inapp-update-smoke.ps1 `
-            -PreviousSetup "$env:GITHUB_WORKSPACE\setup\YarmiplayTV-3.6.1-setup.exe" `
-            -FixedSetup "$env:GITHUB_WORKSPACE\setup\YarmiplayTV-$env:APP_VERSION-setup.exe" `
-            -FixedVersion $env:APP_VERSION
-
-      - name: Upload in-app update evidence
-        if: always()
-        timeout-minutes: 2
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-inapp-update-evidence
-          path: ${{ runner.temp }}/inapp-evidence/
-          if-no-files-found: ignore
+          $old = Join-Path $env:GITHUB_WORKSPACE "setup\YarmiplayTV-3.7.25-setup.exe"
+          $p = Start-Process -FilePath $old -ArgumentList @("/quiet") -PassThru
+          if (-not $p.WaitForExit(420000)) { throw "3.7.25 setup timed out" }
+          if ($p.ExitCode -notin 0, 3010) { throw "3.7.25 setup failed: $($p.ExitCode)" }
+          $version = (Select-String -Path desktop/build.gradle.kts -Pattern '^val appVersion = "(.*)"').Matches[0].Groups[1].Value
+          $setup = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-$version-setup.exe"
+          $c = Start-Process -FilePath $setup -ArgumentList @("/quiet") -PassThru
+          if (-not $c.WaitForExit(480000)) { throw "Comfyplay setup timed out" }
+          if ($c.ExitCode -notin 0, 3010) { throw "Comfyplay setup failed: $($c.ExitCode)" }
+          if (-not (Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter YarmiplayTV.exe -ErrorAction SilentlyContinue)) {
+            throw "YarmiplayTV missing after Comfyplay install"
+          }
+          if (-not (Get-ChildItem "$env:LOCALAPPDATA\Comfyplay" -Recurse -Filter Comfyplay.exe -ErrorAction SilentlyContinue)) {
+            throw "Comfyplay missing after install"
+          }

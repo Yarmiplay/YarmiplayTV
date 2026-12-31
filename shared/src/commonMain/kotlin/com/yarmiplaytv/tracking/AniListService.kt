@@ -47,7 +47,7 @@ sealed interface AniListState {
 }
 
 /**
- * AniList for YarmiplayTV: account, episode matching, 90% auto-updates (with Undo or Ask-first),
+ * AniList for Comfyplay: account, episode matching, 90% auto-updates (with Undo or Ask-first),
  * manual entry matching, ignored shows, and offline retry queue. Runs independently of MyAnimeList
  * so users can use MAL, AniList, or both at the same time.
  */

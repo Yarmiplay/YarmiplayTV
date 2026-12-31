@@ -62,7 +62,7 @@ fun LaunchSplash(
     Canvas(
         Modifier
             .fillMaxSize()
-            .semantics { contentDescription = "YarmiplayTV" }
+            .semantics { contentDescription = "Comfyplay" }
             .pointerInput(onFinished) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

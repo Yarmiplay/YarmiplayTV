@@ -37,24 +37,24 @@ fun updateSourceLine(updates: Updates): String = when {
     else -> "This build doesn't look for updates"
 }
 
-/** The sentence under "YarmiplayTV 1.9 is available" for [state]. */
+/** The sentence under "Comfyplay 1.9 is available" for [state]. */
 fun updateStateLine(updates: Updates, state: UpdateState): String {
     val installer = updates.installer
     return when (state) {
         is UpdateState.Available -> when {
-            installer == null -> "Get it from the YarmiplayTV download page."
+            installer == null -> "Get it from the Comfyplay download page."
             installer.installsNow -> "Install it now: it downloads, then Android asks to update the app."
             else -> "Install it now, or turn on Automatic updates in Settings."
         }
         is UpdateState.Downloading -> state.progress?.let { "Downloading… ${percent(it)}" } ?: "Downloading…"
         is UpdateState.Ready -> when {
             installer?.installsNow == true -> installer.pendingStep() ?: "Downloaded. Select Install to finish."
-            else -> "It installs when you close YarmiplayTV."
+            else -> "It installs when you close Comfyplay."
         }
         is UpdateState.Installing -> when {
             state.progress != null -> "Installing… ${percent(state.progress)}"
             installer?.installsNow == true -> "Installing…"
-            else -> "Installing… YarmiplayTV will close while it finishes."
+            else -> "Installing… Comfyplay will close while it finishes."
         }
         is UpdateState.Failed -> state.message
     }

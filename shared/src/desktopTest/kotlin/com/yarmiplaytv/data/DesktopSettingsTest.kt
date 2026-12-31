@@ -38,31 +38,31 @@ class DesktopSettingsTest {
     fun `config directory follows each platform's convention`() {
         val env = mapOf("APPDATA" to "C:\\Users\\sam\\AppData\\Roaming")
         assertEquals(
-            File("C:\\Users\\sam\\AppData\\Roaming", "YarmiplayTV"),
+            File("C:\\Users\\sam\\AppData\\Roaming", "Comfyplay"),
             DesktopPaths.configDir("Windows 11", env::get, "C:\\Users\\sam"),
         )
         assertEquals(
-            File("/Users/sam", "Library/Application Support/YarmiplayTV"),
+            File("/Users/sam", "Library/Application Support/Comfyplay"),
             DesktopPaths.configDir("Mac OS X", { null }, "/Users/sam"),
         )
-        assertEquals(File("/home/sam/.config", "yarmiplaytv"), DesktopPaths.configDir("Linux", { null }, "/home/sam"))
+        assertEquals(File("/home/sam/.config", "comfyplay"), DesktopPaths.configDir("Linux", { null }, "/home/sam"))
         assertEquals(
-            File("/tmp/xdg", "yarmiplaytv"),
+            File("/tmp/xdg", "comfyplay"),
             DesktopPaths.configDir("Linux", mapOf("XDG_CONFIG_HOME" to "/tmp/xdg")::get, "/home/sam"),
         )
     }
 
     @Test
     fun `portable app keeps its settings next to its launcher`() {
-        val launcher = File(tmp.root, "YarmiplayTV/YarmiplayTV.exe").path
-        assertEquals(File(tmp.root, "YarmiplayTV/data"), DesktopPaths.portableDir("true", launcher))
+        val launcher = File(tmp.root, "Comfyplay/Comfyplay.exe").path
+        assertEquals(File(tmp.root, "Comfyplay/data"), DesktopPaths.portableDir("true", launcher))
         assertNull("installed app", DesktopPaths.portableDir(null, launcher))
         assertNull("run from Gradle", DesktopPaths.portableDir("true", null))
     }
 
     @Test
     fun `settings survive a restart`() = runBlocking {
-        val dir = tmp.newFolder("YarmiplayTV")
+        val dir = tmp.newFolder("Comfyplay")
         val profile = SyncplayProfile(host = "syncplay.example.org", port = 8999, username = "Sam", room = "movie-night", useTls = false)
         val den = PlexSession("https://10-0-0-5.abc.plex.direct:32400", "Benny", "mid", "sam", "srvtok", "acct")
         val office = PlexSession("https://10-0-0-9.def.plex.direct:32400", "Office", "mid2", "sam", "srvtok2", "acct")
@@ -135,27 +135,61 @@ class DesktopSettingsTest {
     }
 
     @Test
+    fun `a fresh store defaults to lilac without writing a theme`() = runBlocking {
+        val store = desktopSettingsStore(tmp.newFolder("fresh-theme"))
+        store.pinThemeForExistingInstall()
+        assertEquals("lilac", store.current().theme)
+    }
+
+    @Test
+    fun `an existing install with no theme is pinned to dark`() = runBlocking {
+        val dir = tmp.newFolder("existing-theme")
+        val store = desktopSettingsStore(dir)
+        store.deviceId()
+        store.pinThemeForExistingInstall()
+        assertEquals("dark", store.current().theme)
+        store.saveTheme("lilac")
+        store.pinThemeForExistingInstall()
+        assertEquals("lilac", store.current().theme)
+    }
+
+    @Test
     fun `settings from before the rename move to the new folder once`() {
         assertEquals(
             File("/home/sam/.config", "syncplaytv"),
             DesktopPaths.legacyConfigDir("Linux", { null }, "/home/sam"),
         )
         val legacy = tmp.newFolder("SyncplayTV").apply { resolve("settings.preferences_pb").writeText("old") }
-        val target = File(tmp.root, "YarmiplayTV")
-        assertEquals(target, DesktopPaths.migrateLegacyConfig(target, legacy))
+        val target = File(tmp.root, "Comfyplay")
+        assertEquals(target, DesktopPaths.migrateLegacyConfig(target, legacy = File(tmp.root, "missing-yarmi"), older = legacy))
         assertEquals("old", target.resolve("settings.preferences_pb").readText())
-        assertFalse(legacy.exists())
+        assertTrue("copy leaves the old folder", legacy.exists())
 
-        val stale = tmp.newFolder("SyncplayTV").apply { resolve("settings.preferences_pb").writeText("stale") }
-        DesktopPaths.migrateLegacyConfig(target, stale)
+        val stale = tmp.newFolder("SyncplayTV-stale").apply { resolve("settings.preferences_pb").writeText("stale") }
+        DesktopPaths.migrateLegacyConfig(target, legacy = File(tmp.root, "missing-yarmi"), older = stale)
         assertEquals("old", target.resolve("settings.preferences_pb").readText())
         assertTrue(stale.exists())
     }
 
     @Test
+    fun `YarmiplayTV settings are copied and the old folder is left untouched`() {
+        val old = tmp.newFolder("YarmiplayTV").apply {
+            resolve("settings.preferences_pb").writeText("from-yarmi")
+            resolve("keep.txt").writeText("stay")
+        }
+        val target = File(tmp.root, "Comfyplay-copy")
+        DesktopPaths.migrateLegacyConfig(target, legacy = old, older = File(tmp.root, "no-syncplay"))
+        assertEquals("from-yarmi", target.resolve("settings.preferences_pb").readText())
+        assertEquals("from-yarmi", old.resolve("settings.preferences_pb").readText())
+        assertEquals("stay", old.resolve("keep.txt").readText())
+        old.resolve("settings.preferences_pb").writeText("changed-after")
+        assertEquals("from-yarmi", target.resolve("settings.preferences_pb").readText())
+    }
+
+    @Test
     fun `the settings folder and file are the owner's alone on macOS and Linux`() {
         val posix = java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
-        val fresh = File(tmp.root, "fresh/YarmiplayTV")
+        val fresh = File(tmp.root, "fresh/Comfyplay")
         val freshFile = File(fresh, "settings.preferences_pb")
         makeSettingsPrivate(fresh, freshFile)
         assertTrue(fresh.isDirectory)

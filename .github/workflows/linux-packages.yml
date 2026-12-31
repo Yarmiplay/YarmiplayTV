@@ -128,7 +128,7 @@ jobs:
           image=desktop/build/compose/binaries/main/appimage/YarmiplayTV-${version}-x86_64.AppImage
           test -x "$image"
           timeout 30 "$image" --appimage-extract-and-run --version | tee /tmp/appimage-version.txt
-          grep -qE "YarmiplayTV $version, libmpv [0-9]" /tmp/appimage-version.txt
+          grep -qE "Comfyplay $version, libmpv [0-9]" /tmp/appimage-version.txt
 
       - uses: actions/upload-artifact@v7
         with:
@@ -180,7 +180,7 @@ jobs:
           # install has and the runner image lacks.
           sudo mkdir -p /etc/xdg/menus/applications-merged /usr/share/applications /usr/share/desktop-directories
           sudo apt-get install -y -q ./deb/*.deb
-          bash scripts/linux-play-test.sh "$VERSION" /opt/yarmiplaytv/bin/YarmiplayTV
+          bash scripts/linux-play-test.sh "$VERSION" /opt/yarmiplaytv/bin/Comfyplay
 
   # The AppImage is how a Steam Deck gets the app: run on SteamOS's own packages, at the Deck's screen size.
   steamos:

@@ -84,13 +84,13 @@ fun windowsRendererMessages(
     val restart = if (windowsRendererUsesOpenGl(choice) == usingOpenGl) {
         null
     } else if (canRestart) {
-        "Restart YarmiplayTV to apply this. $active"
+        "Restart Comfyplay to apply this. $active"
     } else {
-        "Quit YarmiplayTV and open it again to apply this. $active"
+        "Quit Comfyplay and open it again to apply this. $active"
     }
     return WindowsRendererMessages(if (restart == null) active else null, restart)
 }
 
 internal const val WINDOWS_RENDERER_NOTE =
     "On Windows, Direct3D stutters the mouse while a focused window is moved when G-SYNC is on. OpenGL does not. " +
-        "The choice applies to every window the next time YarmiplayTV starts."
+        "The choice applies to every window the next time Comfyplay starts."

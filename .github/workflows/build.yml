@@ -229,13 +229,13 @@ jobs:
           # desktop install has and the runner image lacks.
           sudo mkdir -p /etc/xdg/menus/applications-merged /usr/share/applications /usr/share/desktop-directories
           sudo apt-get install -y -q "./$deb"
-          app=$(dpkg -L yarmiplaytv | grep '/bin/YarmiplayTV$')
+          app=$(dpkg -L yarmiplaytv | grep '/bin/Comfyplay$')
           # Desktops run with a language locale, which libmpv refuses unless the app resets it.
           locale -a | grep -qi '^en_US\.utf-\?8$' || sudo locale-gen en_US.UTF-8
           export LC_ALL=en_US.UTF-8
           # Bound --version / --benchmark: libmpv can hang headless the same way as release packaging (#21).
           if ! timeout 30 "$app" --version | tee "$RUNNER_TEMP/version.txt"; then
-            echo "::error::YarmiplayTV --version failed or timed out"; exit 1
+            echo "::error::Comfyplay --version failed or timed out"; exit 1
           fi
           grep -q "libmpv [0-9]" "$RUNNER_TEMP/version.txt"
           timeout 60 xvfb-run -a -s "-screen 0 1920x1080x24" "$app" --benchmark app/src/androidTest/assets/yarmiplaytv-sync-clip.mp4 \

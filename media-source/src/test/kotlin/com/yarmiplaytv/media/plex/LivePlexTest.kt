@@ -14,7 +14,7 @@ import java.io.File
  */
 class LivePlexTest {
     private val savedToken = File("build/live-plex-token")
-    private val client = PlexClient(ClientInfo(deviceName = "YarmiplayTV live test", deviceId = "yarmiplaytv-live-test", version = "0.1"))
+    private val client = PlexClient(ClientInfo(deviceName = "Comfyplay live test", deviceId = "yarmiplaytv-live-test", version = "0.1"))
 
     @Test
     fun linkListConnectAndBrowse() = runBlocking {

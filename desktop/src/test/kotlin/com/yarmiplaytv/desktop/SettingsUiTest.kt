@@ -251,9 +251,11 @@ class SettingsUiTest {
     fun `Appearance picks the theme, and the settings take its colours at once`() = runComposeUiTest {
         show(1280, 800)
         onNodeWithTag("settings_category_appearance").performClick()
-        onNodeWithTag("settings_themes").assertIsDisplayed().assertTextContains("Dark", substring = true)
+        onNodeWithTag("settings_themes").assertIsDisplayed().assertTextContains("Lilac", substring = true)
+        screenshot("settings_appearance_lilac")
         onNodeWithTag("theme_dark").assertDoesNotExist()
         onNodeWithTag("settings_themes").performClick()
+        screenshot("settings_appearance_lilac_picker")
         onNodeWithTag("theme_dark").assertIsDisplayed()
         onNodeWithTag("theme_light").performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
@@ -435,7 +437,7 @@ class SettingsUiTest {
 
         offered = "99.0"
         onNodeWithTag("check_updates").performClick()
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("YarmiplayTV 99.0 is available")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Comfyplay 99.0 is available")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("99.0", app.updates.state.value?.update?.version)
         onNodeWithTag("update_state").assertIsDisplayed()
         screenshot("settings_updates")
@@ -453,7 +455,7 @@ class SettingsUiTest {
             show(1280, 900)
             onNodeWithTag("settings_category_playback").performClick()
             onNodeWithTag("renderer").performScrollTo().assertIsDisplayed().assertTextContains("OpenGL", substring = true)
-            onNodeWithTag("renderer_restart_note").assertTextContains("Restart YarmiplayTV", substring = true)
+            onNodeWithTag("renderer_restart_note").assertTextContains("Restart Comfyplay", substring = true)
             onNodeWithTag("renderer_restart").performScrollTo().performClick()
             waitUntil(timeoutMillis = 5_000) { restarted }
             onNodeWithTag("renderer_restart_failed").assertIsDisplayed()
@@ -468,7 +470,7 @@ class SettingsUiTest {
             onNodeWithTag("renderer").performScrollTo().performClick()
             onNodeWithTag("renderer_opengl").performClick()
             waitUntil(timeoutMillis = 5_000) { app.settings.value.windowsRenderer == WindowsRenderer.OPENGL }
-            onNodeWithTag("renderer_restart_note").assertTextContains("Restart YarmiplayTV", substring = true)
+            onNodeWithTag("renderer_restart_note").assertTextContains("Restart Comfyplay", substring = true)
         } finally {
             System.clearProperty("yarmiplaytv.windowsRendererSetting")
             WindowsRendererRuntime.usingOpenGl = openGl

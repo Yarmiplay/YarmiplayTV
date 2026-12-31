@@ -746,7 +746,7 @@ internal fun DesktopPlaylist(container: AppContainer, modifier: Modifier) {
 
 /**
  * Syncplay 1.7's playlist: a plain list (the current file marked with a bullet), drag to reorder, and the
- * right-click menu. The toolbar the other themes use is not drawn. YarmiplayTV's extra playlist actions sit at
+ * right-click menu. The toolbar the other themes use is not drawn. Comfyplay's extra playlist actions sit at
  * the bottom of that menu.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)

@@ -633,7 +633,7 @@ fun SettingsScreen(container: AppContainer, nav: Navigator) {
                     }
                     TvSettingsCategory.UPDATES -> UpdatesSection(container) { qr = it }
                     TvSettingsCategory.ABOUT -> {
-                Text("YarmiplayTV ${BuildConfig.VERSION_NAME} · Syncplay protocol 1.7 · mpv (libmpv)", color = AppColors.TextDim)
+                Text("Comfyplay ${BuildConfig.VERSION_NAME} · Syncplay protocol 1.7 · mpv (libmpv)", color = AppColors.TextDim)
                 ValueRow("What's new", "Open", { nav.push(Screen.WhatsNew) }, subtitle = "This version's changes")
                 aboutLinks(container).forEach { link ->
                     ValueRow(link.title, shortUrl(link.url), { qr = link }, Modifier.testTag(link.tag), subtitle = link.subtitle)
@@ -670,7 +670,7 @@ private fun UpdatesSection(container: AppContainer, showLink: (AboutLink) -> Uni
     val check = remember(updates) { UpdateCheckModel(updates, scope) }
     // Coming back from Android's "install unknown apps" setting changes what's shown.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    Text("YarmiplayTV ${BuildConfig.VERSION_NAME} · ${updateSourceLine(updates)}", color = AppColors.TextDim)
+    Text("Comfyplay ${BuildConfig.VERSION_NAME} · ${updateSourceLine(updates)}", color = AppColors.TextDim)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         ActionButton(if (check.checking) "Checking…" else "Check for updates", check::check, Modifier.testTag("check_updates"), icon = Icons.Filled.SystemUpdate, enabled = !check.checking)
         when (val result = check.result) {
@@ -707,7 +707,7 @@ private fun UpdatesSection(container: AppContainer, showLink: (AboutLink) -> Uni
     if (s != null) {
         key(lifecycleState) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YarmiplayTV ${s.update.version} is available", style = MaterialTheme.typography.titleMedium, color = AppColors.Accent)
+                Text("Comfyplay ${s.update.version} is available", style = MaterialTheme.typography.titleMedium, color = AppColors.Accent)
                 Text(updateStateLine(updates, s), color = AppColors.TextDim, modifier = Modifier.testTag("update_state"))
                 UpdateProgressBar(s)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

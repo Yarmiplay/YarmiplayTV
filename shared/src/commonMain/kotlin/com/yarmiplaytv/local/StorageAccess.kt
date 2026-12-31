@@ -66,7 +66,7 @@ fun sidecarPrompt(canPickFolder: Boolean, canPickSubtitle: Boolean, canBrowseSto
         SidecarAction.BrowseStorage ->
             "Choose the folder on this device that contains the video so subtitle files next to it can load."
         SidecarAction.ChooseFolder ->
-            "Choose the folder containing this video so YarmiplayTV can find external subtitle files next to it."
+            "Choose the folder containing this video so Comfyplay can find external subtitle files next to it."
         SidecarAction.ChooseSubtitle ->
             "This device has no folder picker. Choose the subtitle file next to the video, or play without it."
         SidecarAction.PlayWithout ->

@@ -131,7 +131,7 @@ fun MobileLocalFilesScreen(container: AppContainer, nav: Navigator) {
                     }
                     Text(
                         "Media folders work like Syncplay's media directories: when the room's playlist moves to a file, " +
-                            "YarmiplayTV looks for it here first, including subfolders.",
+                            "Comfyplay looks for it here first, including subfolders.",
                         color = AppColors.TextDim,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 16.dp),

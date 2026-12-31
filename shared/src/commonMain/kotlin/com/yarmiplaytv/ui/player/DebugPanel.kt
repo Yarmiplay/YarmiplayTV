@@ -56,7 +56,7 @@ fun DebugPanel(info: PlayerDebugInfo, appVersion: String, modifier: Modifier = M
         val narrow = maxWidth < 600.dp
         Column(Modifier.fillMaxSize()) {
             Text(
-                "DEBUG MODE · YarmiplayTV $appVersion · log: ${info.logSource} · save it in Settings > Playback > Save debug report",
+                "DEBUG MODE · Comfyplay $appVersion · log: ${info.logSource} · save it in Settings > Playback > Save debug report",
                 color = Accent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,

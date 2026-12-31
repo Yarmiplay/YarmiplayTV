@@ -110,7 +110,7 @@ class Screenshots(
         fun fileName(title: String?, at: LocalDateTime, format: String = "png"): String {
             val base = title.orEmpty().replace(unsafe, " ").replace(Regex("\\s+"), " ").take(80).trim(' ', '.')
             val extension = format.takeIf { it in FORMATS } ?: "png"
-            return "${base.ifEmpty { "YarmiplayTV" }} ${stamp.format(at)}.$extension"
+            return "${base.ifEmpty { "Comfyplay" }} ${stamp.format(at)}.$extension"
         }
     }
 }

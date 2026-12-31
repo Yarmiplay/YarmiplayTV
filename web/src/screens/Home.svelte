@@ -70,7 +70,7 @@
 <main class="home">
   <header>
     <img class="app-mark" src="./favicon.svg" alt="" width="32" height="32" />
-    <h1>YarmiplayTV</h1>
+    <h1>Comfyplay</h1>
   </header>
 
   {#if whatsNew.length}

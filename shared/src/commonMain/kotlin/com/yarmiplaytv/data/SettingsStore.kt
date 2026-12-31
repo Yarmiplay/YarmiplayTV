@@ -451,8 +451,8 @@ data class AppSettings(
     val voiceTvMicHintShown: Boolean = false,
     /** TV: friendly label of a remote key that successfully toggled the mic, when known. */
     val voiceTvRemoteKeyLabel: String = "",
-    /** The look: one of com.yarmiplaytv.ui.theme.AppTheme's keys, e.g. "dark", "light" or "system". */
-    val theme: String = "dark",
+    /** The look: one of com.yarmiplaytv.ui.theme.AppTheme's keys, e.g. "lilac", "dark", "light" or "system". */
+    val theme: String = "lilac",
     /** A short name under the icon-only buttons (player bar, menu tabs, playlist tools); off leaves just the icons. Starts off; Advanced mode turns it on with the other extras. */
     val iconLabels: Boolean = false,
     /** Shared playlist entries on one short line each; off gives each entry more room (and the thumbnail on desktop). */
@@ -478,7 +478,7 @@ data class AppSettings(
     val shareFiles: Boolean = true,
     /** Folder URI that saved copies of relayed files go to; empty asks where each time. */
     val downloadDirectory: String = "",
-    /** Folder URI that screenshots are saved to without asking; empty uses the platform's Pictures/YarmiplayTV. */
+    /** Folder URI that screenshots are saved to without asking; empty uses the platform's Pictures/Comfyplay. */
     val screenshotDirectory: String = "",
     /** The screenshot button's file format: "png" (lossless, the default) or "jpg" (smaller files). */
     val screenshotFormat: String = "png",
@@ -633,6 +633,7 @@ class SettingsStore(
         val voiceTvMicHintShown = booleanPreferencesKey("voice_tv_mic_hint_shown")
         val voiceTvRemoteKeyLabel = stringPreferencesKey("voice_tv_remote_key_label")
         val theme = stringPreferencesKey("app_theme")
+        val themeDefaultMigrated = booleanPreferencesKey("theme_default_migrated")
         val iconLabels = booleanPreferencesKey("icon_labels")
         val compactPlaylist = booleanPreferencesKey("compact_playlist")
         val showPlayerTab = booleanPreferencesKey("show_player_tab")
@@ -746,6 +747,21 @@ class SettingsStore(
     val settings: Flow<AppSettings> = dataStore.data.map(::read).distinctUntilChanged().flowOn(Dispatchers.Default)
 
     suspend fun current(): AppSettings = settings.first()
+
+    /**
+     * Lilac is the default for a fresh install only. An existing install that never saved a theme
+     * is pinned to Dark before [deviceId] or any other startup write. Idempotent.
+     */
+    suspend fun pinThemeForExistingInstall() {
+        dataStore.edit { prefs ->
+            if (prefs[Keys.themeDefaultMigrated] == true) return@edit
+            val hadOtherSettings = prefs.asMap().keys.any { it.name != Keys.themeDefaultMigrated.name }
+            if (prefs[Keys.theme] == null && hadOtherSettings) {
+                prefs[Keys.theme] = "dark"
+            }
+            prefs[Keys.themeDefaultMigrated] = true
+        }
+    }
 
     private fun read(p: Preferences): AppSettings {
         val defaults = AppSettings(
@@ -1071,7 +1087,7 @@ class SettingsStore(
     /** Empty goes back to asking where to save each time. */
     suspend fun saveDownloadDirectory(uri: String) = dataStore.edit { it[Keys.downloadDirectory] = uri }
 
-    /** Empty goes back to the default Pictures/YarmiplayTV. */
+    /** Empty goes back to the default Pictures/Comfyplay. */
     suspend fun saveScreenshotDirectory(uri: String) = dataStore.edit { it[Keys.screenshotDirectory] = uri }
     suspend fun saveScreenshotFormat(format: String) = dataStore.edit { it[Keys.screenshotFormat] = format }
 

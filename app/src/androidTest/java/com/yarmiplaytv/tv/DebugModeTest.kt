@@ -25,7 +25,7 @@ import java.io.File
 
 /**
  * Debug mode, for bug reports from devices nobody here has (issue #59): the panel over the video shows this app's
- * logcat with mpv's lines in it, and the report lands in Download/YarmiplayTV.
+ * logcat with mpv's lines in it, and the report lands in Download/Comfyplay.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -36,7 +36,7 @@ class DebugModeTest {
     private val container get() = TestSupport.container
     private lateinit var restoreRoom: () -> Unit
     private var clip: Uri? = null
-    private val clipName = "YarmiplayTV Debug Clip - ${System.currentTimeMillis() % 100000}.mp4"
+    private val clipName = "Comfyplay Debug Clip - ${System.currentTimeMillis() % 100000}.mp4"
 
     @Before
     fun setUp() {
@@ -117,7 +117,7 @@ class DebugModeTest {
         out.outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         val saved = runBlocking { container.saveDebugReport() }
-        assertTrue(saved, saved.startsWith("Saved to Download/YarmiplayTV/yarmiplaytv-debug-"))
+        assertTrue(saved, saved.startsWith("Saved to Download/Comfyplay/yarmiplaytv-debug-"))
         val name = saved.substringAfterLast('/')
         val report = TestSupport.app.contentResolver.query(
             android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -132,7 +132,7 @@ class DebugModeTest {
                 .also { TestSupport.app.contentResolver.delete(uri, null, null) }
         }
         assertNotNull("report $name not found in Downloads", report)
-        assertTrue(report!!.startsWith("YarmiplayTV "))
+        assertTrue(report!!.startsWith("Comfyplay "))
         assertTrue("== Player and device ==" in report)
         assertTrue("Surround setting: " in report)
         assertTrue("[cplayer" in report)

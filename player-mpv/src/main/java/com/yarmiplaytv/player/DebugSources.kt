@@ -135,7 +135,7 @@ internal object DeviceDebugFacts {
 }
 
 /**
- * Saves a debug report where the user can get at it without adb: Download/YarmiplayTV through MediaStore on
+ * Saves a debug report where the user can get at it without adb: Download/Comfyplay through MediaStore on
  * Android 10 and later (no permission needed), otherwise the app's own folder on shared storage
  * (Android/data/<package>/files/debug), which file managers on older versions can open.
  */
@@ -147,7 +147,7 @@ internal object DebugReportFile {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/YarmiplayTV")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Comfyplay")
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IOException("Downloads didn't take the file")
@@ -157,7 +157,7 @@ internal object DebugReportFile {
                 resolver.delete(uri, null, null)
                 throw e
             }
-            return "${Environment.DIRECTORY_DOWNLOADS}/YarmiplayTV/$name"
+            return "${Environment.DIRECTORY_DOWNLOADS}/Comfyplay/$name"
         }
         val dir = File(context.getExternalFilesDir(null) ?: context.filesDir, "debug").apply { mkdirs() }
         val file = File(dir, name)

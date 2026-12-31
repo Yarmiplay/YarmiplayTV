@@ -65,7 +65,7 @@ internal fun PipWindow(
     Window(
         onCloseRequest = onClose,
         state = state,
-        title = "YarmiplayTV",
+        title = "Comfyplay",
         icon = appLogoPainter(),
         undecorated = true,
         alwaysOnTop = true,

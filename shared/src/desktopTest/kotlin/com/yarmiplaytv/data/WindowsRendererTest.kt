@@ -73,12 +73,12 @@ class WindowsRendererTest {
     @Test
     fun `a different renderer says to restart, or to quit when this process cannot relaunch`() {
         val packaged = windowsRendererMessages(WindowsRenderer.OPENGL, usingOpenGl = false, canRestart = true)
-        assertTrue(packaged.restart!!.startsWith("Restart YarmiplayTV"))
+        assertTrue(packaged.restart!!.startsWith("Restart Comfyplay"))
         assertTrue(packaged.restart.contains("Direct3D"))
         assertNull(packaged.active)
 
         val dev = windowsRendererMessages(WindowsRenderer.DIRECT3D, usingOpenGl = true, canRestart = false)
-        assertTrue(dev.restart!!.startsWith("Quit YarmiplayTV"))
+        assertTrue(dev.restart!!.startsWith("Quit Comfyplay"))
         assertTrue(dev.restart.contains("OpenGL"))
 
         val arm = windowsRendererMessages(WindowsRenderer.OPENGL, usingOpenGl = false, canRestart = true, openGlSupported = false)

@@ -28,8 +28,8 @@ const val PRIVACY_POLICY_URL = "https://tv.yarmiplay.com/privacy/"
 
 /** What signing in to MyAnimeList shares and keeps, shown before the sign-in page opens. */
 const val MAL_PRIVACY_NOTE =
-    "YarmiplayTV updates your MyAnimeList list as you watch, and lets you rate shows and change their status. " +
-        "You sign in on MyAnimeList's own page; YarmiplayTV never sees your password. Kept on this device only: " +
+    "Comfyplay updates your MyAnimeList list as you watch, and lets you rate shows and change their status. " +
+        "You sign in on MyAnimeList's own page; Comfyplay never sees your password. Kept on this device only: " +
         "the sign-in tokens, your user name and picture, the shows you matched, and updates waiting to be sent. " +
         "Your list updates go only to MyAnimeList, and signing out deletes all of it."
 

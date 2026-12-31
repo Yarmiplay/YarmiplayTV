@@ -28,12 +28,12 @@ sha256sums=('SKIP'
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
   # pacman updates the app, so it doesn't look for updates on the download page.
-  sed -i 's/^\[JavaOptions\]$/&\njava-options=-Dyarmiplaytv.store=aur/' "$pkgdir/opt/yarmiplaytv/lib/app/YarmiplayTV.cfg"
+  sed -i 's/^\[JavaOptions\]$/&\njava-options=-Dyarmiplaytv.store=aur/' "$pkgdir/opt/yarmiplaytv/lib/app/Comfyplay.cfg"
   # The .deb registers these from its postinst; the package installs its own instead.
-  rm -f "$pkgdir"/opt/yarmiplaytv/lib/yarmiplaytv-YarmiplayTV{.desktop,-MimeInfo.xml}
+  rm -f "$pkgdir"/opt/yarmiplaytv/lib/yarmiplaytv-Comfyplay{.desktop,-MimeInfo.xml}
   install -d "$pkgdir/usr/bin"
-  ln -s /opt/yarmiplaytv/bin/YarmiplayTV "$pkgdir/usr/bin/yarmiplaytv"
+  ln -s /opt/yarmiplaytv/bin/Comfyplay "$pkgdir/usr/bin/yarmiplaytv"
   install -Dm644 "com.yarmiplay.TV-${pkgver}.desktop" "$pkgdir/usr/share/applications/com.yarmiplay.TV.desktop"
   install -Dm644 "com.yarmiplay.TV-${pkgver}.metainfo.xml" "$pkgdir/usr/share/metainfo/com.yarmiplay.TV.metainfo.xml"
-  install -Dm644 "$pkgdir/opt/yarmiplaytv/lib/YarmiplayTV.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/com.yarmiplay.TV.png"
+  install -Dm644 "$pkgdir/opt/yarmiplaytv/lib/Comfyplay.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/com.yarmiplay.TV.png"
 }

@@ -119,7 +119,7 @@ fun MobileMalLoginScreen(container: AppContainer, nav: Navigator) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             FormColumn {
                 if (!model.configured) {
-                    Text("MyAnimeList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+                    Text("MyAnimeList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
                     return@FormColumn
                 }
                 Text(MAL_PRIVACY_NOTE)
@@ -488,7 +488,7 @@ fun MobileMalScreen(container: AppContainer, nav: Navigator) {
         val account = settings.mal
         if (!container.mal.client.configured || account == null) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (container.mal.client.configured) MAL_PRIVACY_NOTE else "MyAnimeList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+                Text(if (container.mal.client.configured) MAL_PRIVACY_NOTE else "MyAnimeList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
                 if (container.mal.client.configured) Button({ nav.push(Screen.MalLogin) }, Modifier.testTag("mal_hub_sign_in")) { Text("Sign in") }
             }
             return@Column
@@ -554,7 +554,7 @@ private fun MalAccountCard(container: AppContainer, userName: String, picture: S
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Sign out of MyAnimeList?") },
-            text = { Text("Everything YarmiplayTV keeps for MyAnimeList on this device is deleted: the sign-in, your matched shows and updates not sent yet.") },
+            text = { Text("Everything Comfyplay keeps for MyAnimeList on this device is deleted: the sign-in, your matched shows and updates not sent yet.") },
             confirmButton = { TextButton({ confirm = false; container.mal.signOut() }, Modifier.testTag("mal_sign_out")) { Text("Sign out") } },
             dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
         )

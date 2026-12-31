@@ -49,7 +49,7 @@ internal data class DesktopStore(
     override val command: String? = null,
 ) : StoreUpdates
 
-/** The packaged app's launcher (YarmiplayTV.exe, the .app's binary), resolved from jpackage or the running app image. */
+/** The packaged app's launcher (Comfyplay.exe, the .app's binary), resolved from jpackage or the running app image. */
 internal val installedLauncher: File? get() = resolveInstalledLauncher()
 
 internal const val MS_STORE_ID = "9PDBVR6W069J"
@@ -250,7 +250,7 @@ internal fun resolveInstalledLauncher(
     env: (String) -> String? = System::getenv,
 ): File? {
     val isWin = osName.startsWith("Windows", ignoreCase = true)
-    val exeName = if (isWin) "YarmiplayTV.exe" else "YarmiplayTV"
+    val exeName = if (isWin) "Comfyplay.exe" else "Comfyplay"
 
     fun validLauncher(file: File?, requireSafeDir: Boolean): File? {
         val candidate = file?.let { cleanInstallPath(it.path) }?.takeIf { it.isFile } ?: return null
@@ -296,13 +296,13 @@ internal fun resolveInstalledLauncher(
     }
 
     // 4. Fallback: if jpackage.app-path is an existing file in an unsafe folder (e.g. a previous broken install in C:\Users\Dor),
-    // return it so the app still knows it is packaged and WindowsUpdater can migrate it into %LOCALAPPDATA%\YarmiplayTV.
+    // return it so the app still knows it is packaged and WindowsUpdater can migrate it into %LOCALAPPDATA%\Comfyplay.
     return validLauncher(fromProp, requireSafeDir = false)
 }
 
 /**
  * Resolves the Windows installation directory from the launcher, the running app image, the registry uninstall
- * entry, or `%LOCALAPPDATA%\YarmiplayTV` — never the user profile root or a container folder.
+ * entry, or `%LOCALAPPDATA%\Comfyplay` — never the user profile root or a container folder.
  */
 internal fun resolveWindowsInstallDir(
     launcher: File?,
@@ -317,7 +317,7 @@ internal fun resolveWindowsInstallDir(
     if (isSafeWindowsInstallDir(registryDir, home, env)) return registryDir!!
     val local = env("LOCALAPPDATA")?.let(::cleanInstallPath)?.path?.takeIf { it.isNotBlank() }
         ?: File(home.ifBlank { "." }, "AppData${File.separator}Local").path
-    return File(local, "YarmiplayTV")
+    return File(local, "Comfyplay")
 }
 
 /** Whether [dir] is in the WindowsApps folder that holds Microsoft Store packages. */

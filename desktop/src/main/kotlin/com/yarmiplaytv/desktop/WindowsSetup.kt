@@ -103,9 +103,9 @@ internal fun parseProbe(
             managedByUs = oursDir != null,
         ),
         paths = SetupPaths(
-            desktopShortcut = File(desktopDir, "YarmiplayTV.lnk"),
-            startMenuShortcut = File(programsDir, "YarmiplayTV/YarmiplayTV.lnk"),
-            defaultDir = File(localDir, "YarmiplayTV"),
+            desktopShortcut = File(desktopDir, "Comfyplay.lnk"),
+            startMenuShortcut = File(programsDir, "Comfyplay/Comfyplay.lnk"),
+            defaultDir = File(localDir, "Comfyplay"),
         ),
     )
 }
@@ -130,9 +130,9 @@ internal fun choicesFor(
         desktopShortcut = if (upgrade) discovered.desktopShortcut else true,
         startMenuShortcut = if (upgrade) discovered.startMenuShortcut else true,
         videoFiles = when {
-            !upgrade -> true
+            // Fresh Comfyplay installs leave YarmiplayTV's file associations alone unless the user ticks the box.
+            !upgrade -> false
             discovered.videoFiles -> true
-            discovered.msiProductCodes.isNotEmpty() -> true
             else -> false
         },
         launchWhenFinished = if (unattended) WindowsSetupArgs.relaunch(args) else true,
@@ -148,7 +148,12 @@ internal fun assertInstallable(
     val cleaned = cleanInstallPath(dest.path)
         ?: error("Choose a valid install folder (${dest.path})")
     if (!isSafeWindowsInstallDir(cleaned, home, env)) {
-        error("Choose a dedicated install folder for YarmiplayTV, not ${dest.path}")
+        error("Choose a dedicated install folder for Comfyplay, not ${dest.path}")
+    }
+    if (cleaned.name.equals(LEGACY_WINDOWS_APP_NAME, ignoreCase = true) ||
+        File(cleaned, "YarmiplayTV.exe").isFile
+    ) {
+        error("Choose a folder other than YarmiplayTV's install folder")
     }
     val src = source.canonicalFile
     val dst = cleaned.canonicalFile
@@ -272,7 +277,7 @@ internal fun performInstall(
 ) {
     val dest = choices.directory
     assertInstallable(source, dest)
-    if (!File(source, "YarmiplayTV.exe").isFile) error("The setup package is missing YarmiplayTV.exe")
+    if (!File(source, "Comfyplay.exe").isFile) error("The setup package is missing Comfyplay.exe")
     try {
         if (discovered.msiProductCodes.isNotEmpty()) {
             progress(0.05f, "Removing the previous version…")
@@ -313,7 +318,7 @@ internal fun performInstall(
             error(formatReplaceFailure(dest, e))
         }
         if (discovered.managedByUs && previous != null && isSafeWindowsInstallDir(previous) &&
-            previous.canonicalFile != dest.canonicalFile && File(previous, "YarmiplayTV.exe").isFile
+            previous.canonicalFile != dest.canonicalFile && File(previous, "Comfyplay.exe").isFile
         ) {
             progress(0.9f, "Removing the previous copy…")
             previous.deleteRecursively()
@@ -324,7 +329,7 @@ internal fun performInstall(
         }
         // Shortcuts are written only after the new tree is the live one, and they point at that exe.
         progress(0.92f, "Adding shortcuts…")
-        val exe = File(dest, "YarmiplayTV.exe")
+        val exe = File(dest, "Comfyplay.exe")
         val kb = (dest.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1024L).toInt().coerceAtLeast(1)
         host.runScript(installScript(exe, dest, APP_VERSION, kb, choices, paths.desktopShortcut, paths.startMenuShortcut))
         progress(1f, "Installed")
@@ -343,7 +348,7 @@ internal fun performUninstall(
     progress: (Float, String) -> Unit,
     host: SetupHost,
 ) {
-    if (!File(dir, "YarmiplayTV.exe").isFile) error("YarmiplayTV isn't installed in ${dir.path}")
+    if (!File(dir, "Comfyplay.exe").isFile) error("Comfyplay isn't installed in ${dir.path}")
     val root = dir.canonicalFile
     if (root.parentFile == null || !isSafeWindowsInstallDir(root)) error("Refusing to remove ${dir.path}")
     progress(0.35f, "Removing shortcuts…")
@@ -363,8 +368,8 @@ internal fun probeScript(): String = """
     Write-Output ('desktop=' + ${'$'}desk)
     Write-Output ('programs=' + ${'$'}prog)
     Write-Output ('local=' + ${'$'}local)
-    ${'$'}deskLnk = Join-Path ${'$'}desk 'YarmiplayTV.lnk'
-    ${'$'}startLnk = Join-Path ${'$'}prog 'YarmiplayTV\YarmiplayTV.lnk'
+    ${'$'}deskLnk = Join-Path ${'$'}desk 'Comfyplay.lnk'
+    ${'$'}startLnk = Join-Path ${'$'}prog 'Comfyplay\Comfyplay.lnk'
     Write-Output ('desktopLnk=' + [int](Test-Path -LiteralPath ${'$'}deskLnk))
     Write-Output ('startLnk=' + [int](Test-Path -LiteralPath ${'$'}startLnk))
     ${'$'}uninstallRoots = @(
@@ -373,7 +378,7 @@ internal fun probeScript(): String = """
       'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
     )
     Get-ItemProperty ${'$'}uninstallRoots -ErrorAction SilentlyContinue |
-      Where-Object { ${'$'}_.DisplayName -eq 'YarmiplayTV' } |
+      Where-Object { ${'$'}_.DisplayName -eq 'Comfyplay' } |
       ForEach-Object {
         ${'$'}id = ${'$'}_.PSChildName
         ${'$'}loc = ([string]${'$'}_.InstallLocation).Trim().Trim('"')
@@ -382,11 +387,11 @@ internal fun probeScript(): String = """
           if (${'$'}iconExe) { ${'$'}loc = Split-Path -Parent ${'$'}iconExe }
         }
         ${'$'}un = [string]${'$'}_.UninstallString
-        if (-not ${'$'}loc -and ${'$'}un -match '"([^"]+YarmiplayTV\.exe)"') {
+        if (-not ${'$'}loc -and ${'$'}un -match '"([^"]+Comfyplay\.exe)"') {
           ${'$'}loc = Split-Path -Parent ${'$'}Matches[1]
         }
         if (${'$'}un -match 'msiexec') { Write-Output ('msi=' + ${'$'}id + "`t" + ${'$'}loc) }
-        elseif (${'$'}id -eq 'YarmiplayTV') { Write-Output ('ours=' + ${'$'}loc) }
+        elseif (${'$'}id -eq 'Comfyplay') { Write-Output ('ours=' + ${'$'}loc) }
       }
     foreach (${'$'}lnk in @(${'$'}startLnk, ${'$'}deskLnk)) {
       if (Test-Path -LiteralPath ${'$'}lnk) {
@@ -402,7 +407,7 @@ internal fun probeScript(): String = """
     foreach (${'$'}ext in @(${windowsVideoExtensions.joinToString(",") { "'$it'" }})) {
       ${'$'}key = Get-Item -LiteralPath ('HKCU:\Software\Classes\.' + ${'$'}ext) -ErrorAction SilentlyContinue
       ${'$'}value = if (${'$'}key) { [string]${'$'}key.GetValue('') } else { '' }
-      if (${'$'}value -like '*YarmiplayTV*') { ${'$'}assoc = ${'$'}true }
+      if (${'$'}value -like '*Comfyplay*') { ${'$'}assoc = ${'$'}true }
     }
     Write-Output ('assoc=' + [int]${'$'}assoc)
 """.trimIndent()
@@ -423,8 +428,41 @@ private const val SHORTCUT_CSHARP = """
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 public class YptvShortcut {
+  [StructLayout(LayoutKind.Sequential, Pack = 4)]
+  struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)]
+  struct PROPVARIANT {
+    [FieldOffset(0)] public ushort vt;
+    [FieldOffset(8)] public IntPtr pointerValue;
+  }
+  [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IPropertyStore {
+    void GetCount(out uint cProps);
+    void GetAt(uint iProp, out PROPERTYKEY pkey);
+    void GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+    void SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+    void Commit();
+  }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+  static extern void SHGetPropertyStoreFromParsingName(string pszPath, IntPtr pbc, uint flags, ref Guid riid, out IPropertyStore ppv);
+  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+  static void SetAumid(string lnkPath, string aumid) {
+    Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    IPropertyStore store;
+    SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 2, ref iid, out store);
+    PROPERTYKEY key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+    PROPVARIANT pv = new PROPVARIANT { vt = 31, pointerValue = Marshal.StringToCoTaskMemUni(aumid) };
+    try {
+      store.SetValue(ref key, ref pv);
+      store.Commit();
+    } finally {
+      PropVariantClear(ref pv);
+    }
+  }
   public static void Write(string lnkPath, string target, string workDir) {
     if (string.IsNullOrEmpty(target)) throw new ArgumentException("shortcut target is empty");
     if (!File.Exists(target)) throw new FileNotFoundException("shortcut target is missing", target);
@@ -439,8 +477,9 @@ public class YptvShortcut {
     linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { targetCopy });
     linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { workCopy });
     linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { targetCopy + ",0" });
-    linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "YarmiplayTV" });
+    linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Comfyplay" });
     linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, new object[0]);
+    SetAumid(lnkPath, "Yarmiplay.Comfyplay");
     using (FileStream fs = new FileStream(lnkPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) {
       fs.Flush(true);
     }
@@ -486,7 +525,7 @@ internal fun installScript(
     append(uninstallKeyScript(exe.absolutePath, dir.absolutePath, version, sizeKb))
 }
 
-private const val APP_NAME_KEY = "HKCU:\\Software\\Classes\\Applications\\YarmiplayTV.exe"
+private const val APP_NAME_KEY = "HKCU:\\Software\\Classes\\Applications\\Comfyplay.exe"
 private const val NAME_CACHE_KEY = "HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache"
 
 /**
@@ -496,7 +535,7 @@ private const val NAME_CACHE_KEY = "HKCU:\\Software\\Classes\\Local Settings\\So
  */
 internal fun appNameScript(exe: String): String = buildString {
     appendLine("New-Item -Force -Path ${psQuoted(APP_NAME_KEY)} | Out-Null")
-    appendLine("Set-ItemProperty -LiteralPath ${psQuoted(APP_NAME_KEY)} -Name FriendlyAppName -Value 'YarmiplayTV'")
+    appendLine("Set-ItemProperty -LiteralPath ${psQuoted(APP_NAME_KEY)} -Name FriendlyAppName -Value 'Comfyplay'")
     for (value in listOf("FriendlyAppName", "ApplicationCompany")) {
         appendLine(
             "Remove-ItemProperty -LiteralPath ${psQuoted(NAME_CACHE_KEY)} -Name ${psQuoted("$exe.$value")} -ErrorAction SilentlyContinue",
@@ -512,7 +551,7 @@ internal fun removalScript(desktopLnk: File, startLnk: File): String = buildStri
     append(associationScript("", enable = false))
     appendLine("Remove-Item -LiteralPath ${psQuoted(APP_NAME_KEY)} -Recurse -Force -ErrorAction SilentlyContinue")
     appendLine(
-        "Remove-Item -LiteralPath ${psQuoted("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\YarmiplayTV")} -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item -LiteralPath ${psQuoted("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Comfyplay")} -Recurse -Force -ErrorAction SilentlyContinue",
     )
 }
 
@@ -537,7 +576,7 @@ internal fun shortcutRepairScript(exe: File, dir: File, desktopLnk: File, startL
 /** Runs on Windows at startup. Failures are ignored so a shortcut problem cannot stop the app. */
 internal fun repairWindowsShortcuts(installDir: File) {
     if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
-    val exe = File(installDir, "YarmiplayTV.exe")
+    val exe = File(installDir, "Comfyplay.exe")
     if (!exe.isFile) return
     val probe = runCatching { parseProbe(runProbe()) }.getOrNull() ?: return
     runCatching {
@@ -563,33 +602,33 @@ private fun StringBuilder.linkLine(create: Boolean, lnk: File, exe: File, dir: F
 }
 
 private fun associationScript(exe: String, enable: Boolean): String = buildString {
-    val prog = "HKCU:\\Software\\Classes\\YarmiplayTV.video"
+    val prog = "HKCU:\\Software\\Classes\\Comfyplay.video"
     if (enable) {
         val command = "\"$exe\" \"%1\""
         appendLine("New-Item -Force -Path ${psQuoted("$prog\\shell\\open\\command")} | Out-Null")
-        appendLine("Set-Item -LiteralPath ${psQuoted(prog)} -Value 'YarmiplayTV video'")
+        appendLine("Set-Item -LiteralPath ${psQuoted(prog)} -Value 'Comfyplay video'")
         appendLine("Set-Item -LiteralPath ${psQuoted("$prog\\shell\\open\\command")} -Value ${psQuoted(command)}")
         for (ext in windowsVideoExtensions) {
             val key = "HKCU:\\Software\\Classes\\.$ext"
             appendLine("New-Item -Force -Path ${psQuoted(key)} | Out-Null")
-            appendLine("Set-Item -LiteralPath ${psQuoted(key)} -Value 'YarmiplayTV.video'")
+            appendLine("Set-Item -LiteralPath ${psQuoted(key)} -Value 'Comfyplay.video'")
         }
     } else {
         appendLine("Remove-Item -LiteralPath ${psQuoted(prog)} -Recurse -Force -ErrorAction SilentlyContinue")
         for (ext in windowsVideoExtensions) {
             val key = "HKCU:\\Software\\Classes\\.$ext"
             appendLine("\$item = Get-Item -LiteralPath ${psQuoted(key)} -ErrorAction SilentlyContinue")
-            appendLine("if (\$item -and \$item.GetValue('') -eq 'YarmiplayTV.video') { Set-Item -LiteralPath ${psQuoted(key)} -Value '' }")
+            appendLine("if (\$item -and \$item.GetValue('') -eq 'Comfyplay.video') { Set-Item -LiteralPath ${psQuoted(key)} -Value '' }")
         }
     }
 }
 
 private fun uninstallKeyScript(exe: String, dir: String, version: String, sizeKb: Int): String {
-    val key = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\YarmiplayTV"
+    val key = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Comfyplay"
     val uninstall = "\"$exe\" --setup --uninstall"
     return buildString {
         appendLine("New-Item -Force -Path ${psQuoted(key)} | Out-Null")
-        appendLine("Set-ItemProperty -LiteralPath ${psQuoted(key)} -Name DisplayName -Value 'YarmiplayTV'")
+        appendLine("Set-ItemProperty -LiteralPath ${psQuoted(key)} -Name DisplayName -Value 'Comfyplay'")
         appendLine("Set-ItemProperty -LiteralPath ${psQuoted(key)} -Name DisplayVersion -Value ${psQuoted(version)}")
         appendLine("Set-ItemProperty -LiteralPath ${psQuoted(key)} -Name Publisher -Value 'Yarmiplay'")
         appendLine("Set-ItemProperty -LiteralPath ${psQuoted(key)} -Name InstallLocation -Value ${psQuoted(dir)}")
@@ -603,8 +642,8 @@ private fun uninstallKeyScript(exe: String, dir: String, version: String, sizeKb
 
 private fun setupSourceDir(): File {
     val launcher = System.getProperty("jpackage.app-path")?.let(::cleanInstallPath)?.absoluteFile?.takeIf { it.isFile }
-        ?: error("This installer has to run from the YarmiplayTV setup package")
-    return parentDirOf(launcher) ?: error("This installer has to run from the YarmiplayTV setup package")
+        ?: error("This installer has to run from the Comfyplay setup package")
+    return parentDirOf(launcher) ?: error("This installer has to run from the Comfyplay setup package")
 }
 
 internal fun runPowerShell(script: String) {
@@ -650,10 +689,10 @@ private val realHost = object : SetupHost {
     }
 }
 
-/** Windows setup entry (`YarmiplayTV.exe --setup`). Returns the process exit code. */
+/** Windows setup entry (`Comfyplay.exe --setup`). Returns the process exit code. */
 internal fun runWindowsSetup(args: List<String>): Int {
     if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) {
-        System.err.println("The YarmiplayTV installer runs on Windows.")
+        System.err.println("The Comfyplay installer runs on Windows.")
         return 1
     }
     return try {
@@ -690,9 +729,9 @@ private fun installUnattended(argv: Array<String>, source: File, probe: ProbeRes
     val choices = choicesFor(probe.discovered, argv, probe.paths.defaultDir, unattended = true)
     val ui = WindowsSetupUi()
     val title = if (probe.discovered.directory != null || probe.discovered.msiProductCodes.isNotEmpty()) {
-        "Updating YarmiplayTV"
+        "Updating Comfyplay"
     } else {
-        "Installing YarmiplayTV"
+        "Installing Comfyplay"
     }
     ui.show(APP_VERSION, title)
     return try {
@@ -744,17 +783,17 @@ private fun installInteractive(source: File, probe: ProbeResult): Int {
 }
 
 private fun uninstall(argv: Array<String>, source: File, probe: ProbeResult): Int {
-    val dir = probe.discovered.directory?.takeIf { File(it, "YarmiplayTV.exe").isFile } ?: source
-    val pids = appProcessIds(File(dir, "YarmiplayTV.exe"))
+    val dir = probe.discovered.directory?.takeIf { File(it, "Comfyplay.exe").isFile } ?: source
+    val pids = appProcessIds(File(dir, "Comfyplay.exe"))
     if (WindowsSetupArgs.unattended(argv)) {
         val ui = WindowsSetupUi()
-        ui.show(APP_VERSION, "Removing YarmiplayTV")
+        ui.show(APP_VERSION, "Removing Comfyplay")
         return try {
             performUninstall(dir, probe.paths, pids, { fraction, detail -> ui.progress(fraction, detail) }, realHost)
             ui.close()
             0
         } catch (e: Exception) {
-            ui.progress(1f, e.message ?: "Couldn't remove YarmiplayTV")
+            ui.progress(1f, e.message ?: "Couldn't remove Comfyplay")
             Thread.sleep(2500)
             ui.close()
             1
@@ -771,7 +810,7 @@ private fun uninstall(argv: Array<String>, source: File, probe: ProbeResult): In
                 code.set(0)
                 latch.countDown()
             } catch (e: Exception) {
-                window.failed(e.message ?: "Couldn't remove YarmiplayTV") { window.close(); code.set(1); latch.countDown() }
+                window.failed(e.message ?: "Couldn't remove Comfyplay") { window.close(); code.set(1); latch.countDown() }
             }
         }.start()
     }, onClose = {

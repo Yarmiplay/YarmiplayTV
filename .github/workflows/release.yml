@@ -4,7 +4,7 @@ name: Release
 # - the Play upload bundle, signed with the upload key from the secrets YARMIPLAYTV_KEYSTORE_BASE64,
 #   YARMIPLAYTV_KEYSTORE_PASSWORD, YARMIPLAYTV_KEY_ALIAS and YARMIPLAYTV_KEY_PASSWORD; with the variable
 #   PLAY_TRACK and the secret PLAY_SERVICE_ACCOUNT_JSON it is uploaded to that Play Console track;
-# - the Windows installers (branded YarmiplayTV-<version>-setup.exe, the .msi for older updaters and winget,
+# - the Windows installers (branded Comfyplay-<version>-setup.exe, the .msi for older updaters and winget,
 #   and the portable zip), attached to the tag's GitHub release, where the download page takes them
 #   from (and winget the .msi until it points at the .exe). They are released unsigned for now; once the variable
 #   SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set, they are first code signed through
@@ -303,7 +303,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: YarmiplayTV
+          project-slug: Comfyplay
           signing-policy-slug: release-signing
           github-artifact-id: ${{ needs.windows-installers.outputs.artifact-id }}
           parameters: |
@@ -350,7 +350,7 @@ jobs:
           $msi = Get-Item windows\*.msi
           Start-Process msiexec -Wait -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$env:RUNNER_TEMP\msi`""
           Expand-Archive (Get-Item windows\*.zip).FullName "$env:RUNNER_TEMP\zip"
-          $files = @($setup, $msi) + @(Get-ChildItem "$env:RUNNER_TEMP\msi", "$env:RUNNER_TEMP\zip" -Recurse -Filter YarmiplayTV.exe)
+          $files = @($setup, $msi) + @(Get-ChildItem "$env:RUNNER_TEMP\msi", "$env:RUNNER_TEMP\zip" -Recurse -Filter Comfyplay.exe)
           if ($files.Count -ne 4) { throw "expected the setup .exe, the .msi and the launchers inside the .msi and the zip, found $($files.Count) files" }
           foreach ($file in $files) {
             $sig = Get-AuthenticodeSignature $file.FullName
@@ -443,10 +443,10 @@ jobs:
           sudo mkdir -p /etc/xdg/menus/applications-merged /usr/share/applications /usr/share/desktop-directories
           sudo apt-get install -y -q ./linux/*.deb
           # Bound the process too: native load has hung on headless runners even with an in-app timeout.
-          if ! timeout 30 /opt/yarmiplaytv/bin/YarmiplayTV --version | tee "$RUNNER_TEMP/version.txt"; then
-            echo "::error::YarmiplayTV --version failed or timed out"; exit 1
+          if ! timeout 30 /opt/yarmiplaytv/bin/Comfyplay --version | tee "$RUNNER_TEMP/version.txt"; then
+            echo "::error::Comfyplay --version failed or timed out"; exit 1
           fi
-          grep -qE "YarmiplayTV $VERSION, libmpv ([0-9]|unavailable)" "$RUNNER_TEMP/version.txt"
+          grep -qE "Comfyplay $VERSION, libmpv ([0-9]|unavailable)" "$RUNNER_TEMP/version.txt"
 
       - name: jpackage logs
         if: failure()
@@ -509,7 +509,7 @@ jobs:
           if ! timeout 30 ./linux/YarmiplayTV-*-x86_64.AppImage --appimage-extract-and-run --version | tee "$RUNNER_TEMP/appimage-version.txt"; then
             echo "::error::AppImage --version failed or timed out"; exit 1
           fi
-          grep -qE "YarmiplayTV $VERSION, libmpv [0-9]" "$RUNNER_TEMP/appimage-version.txt"
+          grep -qE "Comfyplay $VERSION, libmpv [0-9]" "$RUNNER_TEMP/appimage-version.txt"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -805,7 +805,7 @@ jobs:
           git push --force origin "$branch"
           url=$(gh pr view "$branch" -R "$FLATHUB_REPO" --json url -q .url 2> /dev/null ||
             gh pr create -R "$FLATHUB_REPO" --head "$branch" --title "Update to $VERSION" \
-              --body "YarmiplayTV $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG")
+              --body "Comfyplay $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG")
           echo "Pull request: $url"
           gh pr merge "$url" --auto --merge ||
             echo "::warning::$FLATHUB_REPO doesn't allow auto-merge; merge $url once Flathub's test build passes"

@@ -207,7 +207,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
       if (now - accentAt > 1000) {
-        accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3da5f4";
+        accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#b98be6";
         accentAt = now;
       }
       const n = vizLevels.length;
@@ -265,7 +265,7 @@
   // Only what they show is read here, not the player's state, which changes five times a second while playing.
   const sessionLoaded = $derived(!!s?.loaded);
   const sessionTitle = $derived(s ? shownTitle(s.mediaTitle || s.name) : "");
-  const sessionArtist = $derived(s?.mediaArtist || (room && inRoom ? `YarmiplayTV · ${ManagedRooms.display(room.room)}` : "YarmiplayTV"));
+  const sessionArtist = $derived(s?.mediaArtist || (room && inRoom ? `Comfyplay · ${ManagedRooms.display(room.room)}` : "Comfyplay"));
   const sessionCover = $derived(s?.coverUrl ?? null);
   $effect(() => {
     if (!("mediaSession" in navigator) || !sessionLoaded) return;
@@ -1154,7 +1154,7 @@
   }
   .tracker-tabs button.on {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
   .chip {
     display: inline-flex;

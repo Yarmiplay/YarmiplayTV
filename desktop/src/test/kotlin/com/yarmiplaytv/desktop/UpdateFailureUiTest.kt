@@ -49,7 +49,7 @@ class UpdateFailureUiTest {
     private lateinit var app: AppContainer
 
     private val detail = "Couldn't replace the app's files (exit code 5): Access is denied " +
-        "(C:\\Users\\Dor Farhi\\AppData\\Local\\YarmiplayTV)"
+        "(C:\\Users\\Dor Farhi\\AppData\\Local\\Comfyplay)"
 
     @Before
     fun setUp() {
@@ -89,7 +89,7 @@ class UpdateFailureUiTest {
             detail,
         )
         show()
-        onNodeWithText("Couldn't update to YarmiplayTV 2.9.8").assertIsDisplayed()
+        onNodeWithText("Couldn't update to Comfyplay 2.9.8").assertIsDisplayed()
         onNode(hasText(detail, substring = true)).assertIsDisplayed()
         onNodeWithText("Dor Farhi", substring = true).assertIsDisplayed()
         onNodeWithTag("update_error_copy").assertIsDisplayed().performClick()

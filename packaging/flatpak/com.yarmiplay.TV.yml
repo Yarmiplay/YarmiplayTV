@@ -31,7 +31,7 @@ finish-args:
   - --filesystem=xdg-videos:ro
   - --filesystem=xdg-download:ro
   # Screenshots (F5 or the player's camera button).
-  - --filesystem=xdg-pictures/YarmiplayTV:create
+  - --filesystem=xdg-pictures/Comfyplay:create
   # Steam Deck internal storage and SD card media folders.
   - --filesystem=/run/media:ro
   # libmpv refuses to start under a locale with another decimal separator.
@@ -136,9 +136,9 @@ modules:
         -Dorg.gradle.java.installations.auto-download=false -Pkotlin.compiler.execution.strategy=in-process
         -PdesktopOnly -PofflineRepo="$PWD/offline-repository" :desktop:generateAppIcons :desktop:createDistributable
       - mkdir -p /app/opt /app/bin
-      - cp -a desktop/build/compose/binaries/main/app/YarmiplayTV /app/opt/yarmiplaytv
+      - cp -a desktop/build/compose/binaries/main/app/Comfyplay /app/opt/yarmiplaytv
       - rm -f /app/opt/yarmiplaytv/lib/*.desktop /app/opt/yarmiplaytv/lib/*-MimeInfo.xml
-      - ln -s ../opt/yarmiplaytv/bin/YarmiplayTV /app/bin/yarmiplaytv
+      - ln -s ../opt/yarmiplaytv/bin/Comfyplay /app/bin/yarmiplaytv
       - install -Dm644 packaging/linux/com.yarmiplay.TV.desktop -t /app/share/applications
       - install -Dm644 packaging/linux/com.yarmiplay.TV.metainfo.xml -t /app/share/metainfo
       - install -d /app/share/icons

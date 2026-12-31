@@ -1,41 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <title>Comfyplay</title>
   <defs>
-    <linearGradient id="logo-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#152238"/>
-      <stop offset="50%" stop-color="#0D1524"/>
-      <stop offset="100%" stop-color="#070B12"/>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#081329"/>
+      <stop offset="1" stop-color="#071127"/>
     </linearGradient>
-    <linearGradient id="facet-top" x1="0%" y1="0%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="#A5F3FC"/>
-      <stop offset="35%" stop-color="#67E8F9"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
+    <linearGradient id="facet-top" x1="462" y1="330" x2="700" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#86E0FF"/>
+      <stop offset="1" stop-color="#56CCFE"/>
     </linearGradient>
-    <linearGradient id="facet-spine" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#0EA5E9"/>
-      <stop offset="100%" stop-color="#0284C7"/>
+    <linearGradient id="facet-left" x1="465" y1="331" x2="465" y2="665" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5EC0FD"/>
+      <stop offset="1" stop-color="#2C9FF7"/>
     </linearGradient>
-    <linearGradient id="facet-bot" x1="50%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0284C7"/>
-      <stop offset="50%" stop-color="#0369A1"/>
-      <stop offset="100%" stop-color="#075985"/>
+    <linearGradient id="facet-bottom" x1="500" y1="540" x2="700" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0875DC"/>
+      <stop offset="1" stop-color="#2696F4"/>
     </linearGradient>
-    <linearGradient id="squircle-rim" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#70C4FF" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#0E1E33" stop-opacity="0.0"/>
-    </linearGradient>
+    <clipPath id="icon-clip">
+      <rect width="1024" height="1024" rx="210" ry="210"/>
+    </clipPath>
+    <clipPath id="ring-clip">
+      <path d="M 784.605,270.58 C 746.593,217.635 686.972,180.1 622.095,165.422 C 557.217,150.744 487.496,158.57 426.667,185.446 C 365.838,212.323 313.955,257.883 278.685,313.473 C 243.415,369.062 224.657,434.523 224.657,500 C 224.657,565.477 243.415,630.938 278.685,686.527 C 313.955,742.117 365.838,787.677 426.667,814.554 C 487.496,841.43 557.217,849.256 622.095,834.578 C 686.972,819.9 746.593,782.365 784.605,729.42 C 798.652,709.855 793.631,679.272 774.066,665.225 C 754.501,651.178 723.918,656.199 709.872,675.764 C 685.995,709.021 646.524,734.726 601.793,744.846 C 557.063,754.966 507.585,749.726 463.848,730.402 C 420.112,711.077 382.218,677.98 356.369,637.239 C 330.52,596.498 316.657,548.262 316.657,500 C 316.657,451.738 330.52,403.502 356.369,362.761 C 382.218,322.02 420.112,288.923 463.848,269.598 C 507.585,250.274 557.063,245.034 601.793,255.154 C 646.524,265.274 685.995,290.979 709.872,324.236 C 723.918,343.801 754.501,348.822 774.066,334.775 C 793.631,320.728 798.652,290.145 784.605,270.58 Z"/>
+    </clipPath>
+    <clipPath id="play-clip">
+      <path d="M 478.334,325.441 L 757,494 L 478.986,677.987 A 19,19 0 0 1 449.5,662.142 L 449.5,341.698 A 19,19 0 0 1 478.334,325.441 Z"/>
+    </clipPath>
+    <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#020612" flood-opacity="0.38"/>
+    </filter>
   </defs>
-  <!-- Edge-to-Edge Squircle Base Tile (Zero Outer Margin) -->
-  <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#logo-bg)"/>
-  <rect x="2" y="2" width="1020" height="1020" rx="228" fill="none" stroke="url(#squircle-rim)" stroke-width="4"/>
 
-  <!-- Centered Bold Play Prism (70% Scale Option B) -->
-  <polygon points="460,512 903,512 263,906" fill="url(#facet-bot)"/>
-  <polygon points="263,118 460,512 263,906" fill="url(#facet-spine)"/>
-  <polygon points="263,118 903,512 460,512" fill="url(#facet-top)"/>
+  <g clip-path="url(#icon-clip)">
+    <rect width="1024" height="1024" rx="210" ry="210" fill="url(#background)"/>
 
-  <!-- Subtle Precision Crease Dividers -->
-  <line x1="460" y1="512" x2="903" y2="512" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="3.8" stroke-linecap="round"/>
-  <line x1="263" y1="118" x2="460" y2="512" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="263" y1="906" x2="460" y2="512" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="2.6" stroke-linecap="round"/>
+    <g id="mark" transform="matrix(1.126856891 0 0 1.126856891 -61.156289 -51.428446)">
+    <g id="ring" filter="url(#soft-shadow)">
+      <path d="M 784.605,270.58 C 746.593,217.635 686.972,180.1 622.095,165.422 C 557.217,150.744 487.496,158.57 426.667,185.446 C 365.838,212.323 313.955,257.883 278.685,313.473 C 243.415,369.062 224.657,434.523 224.657,500 C 224.657,565.477 243.415,630.938 278.685,686.527 C 313.955,742.117 365.838,787.677 426.667,814.554 C 487.496,841.43 557.217,849.256 622.095,834.578 C 686.972,819.9 746.593,782.365 784.605,729.42 C 798.652,709.855 793.631,679.272 774.066,665.225 C 754.501,651.178 723.918,656.199 709.872,675.764 C 685.995,709.021 646.524,734.726 601.793,744.846 C 557.063,754.966 507.585,749.726 463.848,730.402 C 420.112,711.077 382.218,677.98 356.369,637.239 C 330.52,596.498 316.657,548.262 316.657,500 C 316.657,451.738 330.52,403.502 356.369,362.761 C 382.218,322.02 420.112,288.923 463.848,269.598 C 507.585,250.274 557.063,245.034 601.793,255.154 C 646.524,265.274 685.995,290.979 709.872,324.236 C 723.918,343.801 754.501,348.822 774.066,334.775 C 793.631,320.728 798.652,290.145 784.605,270.58 Z" fill="#906ACF"/>
+      <g clip-path="url(#ring-clip)">
+        <path id="ring-bottom" d="M 568,500 L 1268,500 L 829.28,1149.409 L 63.05,984.794 Z" fill="#674AB8"/>
+        <path id="ring-top" d="M 568,500 L 63.05,15.206 L 829.28,-149.409 L 1268,500 Z" fill="#B98BE6"/>
+      </g>
+    </g>
+
+    <g id="play" filter="url(#soft-shadow)">
+      <path d="M 478.334,325.441 L 757,494 L 478.986,677.987 A 19,19 0 0 1 449.5,662.142 L 449.5,341.698 A 19,19 0 0 1 478.334,325.441 Z" fill="#34A8F9"/>
+      <g clip-path="url(#play-clip)">
+        <polygon id="play-top" points="449.5,308 757,494 549,496" fill="url(#facet-top)"/>
+        <polygon id="play-bottom" points="449.5,697.5 757,494 549,496" fill="url(#facet-bottom)"/>
+        <polygon id="play-left" points="449.5,308 549,496 449.5,697.5" fill="url(#facet-left)"/>
+      </g>
+    </g>
+    </g>
+  </g>
 </svg>

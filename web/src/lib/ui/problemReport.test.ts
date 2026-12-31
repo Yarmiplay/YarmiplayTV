@@ -6,7 +6,7 @@ const body = (url: string) => new URL(url).searchParams.get("body")!;
 describe("problem report", () => {
   it("fills in the version, the browser and the last error", () => {
     const text = body(problemReportUrl("3.7.24", "Firefox 140", "Decoder  stopped"));
-    expect(text).toContain("**Version:** YarmiplayTV 3.7.24 in the browser");
+    expect(text).toContain("**Version:** Comfyplay 3.7.24 in the browser");
     expect(text).toContain("**Browser:** Firefox 140");
     expect(text).toContain("**Last playback error:** Decoder stopped");
   });

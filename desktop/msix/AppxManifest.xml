@@ -14,7 +14,7 @@
   <Identity Name="Yarmiplay.YarmiplayTV" Publisher="CN=0A2DDF62-27E6-4FED-9AD9-3EE32072AD56" Version="{VERSION}.0" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>YarmiplayTV</DisplayName>
+    <DisplayName>Comfyplay</DisplayName>
     <PublisherDisplayName>Yarmiplay</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Watch videos in sync with friends on Syncplay servers</Description>
@@ -29,9 +29,9 @@
   </Resources>
 
   <Applications>
-    <Application Id="YarmiplayTV" Executable="YarmiplayTV.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="YarmiplayTV" Executable="Comfyplay.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="YarmiplayTV"
+        DisplayName="Comfyplay"
         Description="Watch videos in sync with friends on Syncplay servers"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"

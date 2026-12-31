@@ -58,7 +58,7 @@ interface UpdateInstaller {
 
     /**
      * A step the person has to take before installing can work, as a sentence (Android: allowing installs
-     * from YarmiplayTV), or null when there's none. [openPendingStep] takes them there.
+     * from Comfyplay), or null when there's none. [openPendingStep] takes them there.
      */
     fun pendingStep(): String? = null
     fun openPendingStep() {}

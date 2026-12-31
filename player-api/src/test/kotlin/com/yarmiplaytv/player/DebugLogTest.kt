@@ -25,8 +25,8 @@ class DebugLogTest {
 
     @Test
     fun `the report lists the header, the facts and the log`() {
-        val text = DebugLog.report(listOf("YarmiplayTV 3.3.8"), listOf("AO" to "audiotrack"), "logcat", listOf("a", "b"))
-        assertTrue(text.startsWith("YarmiplayTV 3.3.8\n"))
+        val text = DebugLog.report(listOf("Comfyplay 3.3.8"), listOf("AO" to "audiotrack"), "logcat", listOf("a", "b"))
+        assertTrue(text.startsWith("Comfyplay 3.3.8\n"))
         assertTrue("AO: audiotrack\n" in text)
         assertTrue(text.endsWith("== Log (logcat, 2 lines) ==\na\nb\n"))
     }

@@ -47,11 +47,11 @@ class SplashTimelineTest {
 
     @Test
     fun colorsMatchTheAppBackgroundAndThePreview() {
-        assertEquals(0xFF0E1116.toInt(), SplashTimeline.background.argb(1.0))
+        assertEquals(0xFF101426.toInt(), SplashTimeline.background.argb(1.0))
         assertEquals(0xFF020305.toInt(), SplashTimeline.off.argb(1.0))
-        assertEquals(0xFF3DA5F4.toInt(), SplashTimeline.accent.argb(1.0))
-        assertEquals(0xFFA5F3FC.toInt(), SplashTimeline.cyan.argb(1.0))
-        assertEquals(0xFFE8ECF2.toInt(), SplashTimeline.wordmarkName.argb(1.0))
+        assertEquals(0xFFB98BE6.toInt(), SplashTimeline.accent.argb(1.0))
+        assertEquals(0xFF67E8F9.toInt(), SplashTimeline.cyan.argb(1.0))
+        assertEquals(0xFFF5F0FC.toInt(), SplashTimeline.wordmarkName.argb(1.0))
         assertEquals(SplashTimeline.accent.argb(1.0), SplashTimeline.wordmarkTv.argb(1.0))
     }
 
@@ -138,7 +138,7 @@ class SplashTimelineTest {
         assertTrue(held.letterSpacingPx < rising.letterSpacingPx)
         assertEquals(1.0, held.alpha, 1e-9)
         assertTrue(rising.alpha in 0.15..0.7)
-        assertEquals("Yarmiplay", held.name)
+        assertEquals("Comfy", held.name)
         assertEquals("TV", held.tv)
         assertEquals(SplashTimeline.wordmarkName.r, held.nameColor.r, 0.0)
         assertEquals(SplashTimeline.accent.b, held.tvColor.b, 0.0)

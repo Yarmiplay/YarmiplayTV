@@ -99,7 +99,7 @@ fun MalLoginScreen(container: AppContainer, nav: Navigator) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 96.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("MyAnimeList", style = MaterialTheme.typography.headlineMedium)
         if (!model.configured) {
-            Text("MyAnimeList isn't set up in this build of YarmiplayTV.", color = AppColors.TextDim)
+            Text("MyAnimeList isn't set up in this build of Comfyplay.", color = AppColors.TextDim)
             return@Column
         }
         Text(MAL_PRIVACY_NOTE, modifier = Modifier.width(900.dp))

@@ -1204,7 +1204,7 @@ private fun JoinBasics(
         JoinGroup(if (chrome) "Media player settings" else "Joining", chrome) {
         SwitchRow(
             "Auto-join",
-            "Join this room as soon as YarmiplayTV starts, without this screen",
+            "Join this room as soon as Comfyplay starts, without this screen",
             model.autoConnect,
             Modifier.testTag("classic_auto_join"),
         ) { on ->

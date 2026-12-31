@@ -439,7 +439,7 @@ class MainActivity : ComponentActivity() {
     private fun showAllFilesSidecarDialog(pending: PendingExternalVideo, play: () -> Unit) {
         AlertDialog.Builder(this)
             .setTitle("Find subtitles beside videos")
-            .setMessage("Allow YarmiplayTV to access storage so it can find external subtitle files next to this video.")
+            .setMessage("Allow Comfyplay to access storage so it can find external subtitle files next to this video.")
             .setPositiveButton("Allow") { _, _ ->
                 val settingsIntent = Intent(
                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,

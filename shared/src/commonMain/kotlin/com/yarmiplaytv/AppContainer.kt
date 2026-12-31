@@ -141,7 +141,10 @@ class AppContainer(
     /** The operating system (and on Android the device's model), for a problem report. */
     var systemName: String = "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
 
-    private val initial: AppSettings = runBlocking { settingsStore.current() }
+    private val initial: AppSettings = runBlocking {
+        settingsStore.pinThemeForExistingInstall()
+        settingsStore.current()
+    }
     val settings: StateFlow<AppSettings> = settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, initial)
     private val serverCheckTicks = MutableStateFlow(0)
 
@@ -167,7 +170,7 @@ class AppContainer(
      */
     suspend fun saveDebugReport(): String = withContext(Dispatchers.IO) {
         runCatching {
-            player.saveDebugReport(listOf("YarmiplayTV $appVersion debug report", "Device kind: $deviceKind"))
+            player.saveDebugReport(listOf("Comfyplay $appVersion debug report", "Device kind: $deviceKind"))
         }.fold(
             onSuccess = { where -> if (where == null) "Turn on debug mode and play something first" else "Saved to $where" },
             onFailure = { "Couldn't save the report: ${it.message ?: it::class.simpleName}" },

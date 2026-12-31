@@ -105,7 +105,7 @@ internal fun runDetachedPowerShell(script: String) {
 internal fun psFailureFile(): String = buildString {
     append("\$base = [Environment]::GetFolderPath('LocalApplicationData'); ")
     append("if (-not \$base) { \$base = Join-Path \$env:USERPROFILE 'AppData\\Local' }; ")
-    append("\$fail = Join-Path \$base 'YarmiplayTV\\update-failure.txt'; ")
+    append("\$fail = Join-Path \$base 'Comfyplay\\update-failure.txt'; ")
 }
 
 /**
@@ -159,7 +159,7 @@ internal fun psRelaunch(launcher: File, args: List<String>, version: String): St
  *
  * Windows PowerShell 5.1 `Start-Process -ArgumentList` joins an array with spaces and drops quotes.
  * `UseShellExecute = $true` (`ShellExecuteEx`) does the same to a quoted argument string. Either one
- * splits `C:\Users\Dor Farhi\AppData\Local\YarmiplayTV` into `C:\Users\Dor` plus a leftover token, and the
+ * splits `C:\Users\Dor Farhi\AppData\Local\Comfyplay` into `C:\Users\Dor` plus a leftover token, and the
  * installer then tries to copy `app\.jpackage.xml` into `C:\Users\Dor`.
  *
  * The process is started with `UseShellExecute = $false`, so `FileName` (spaces allowed) and `Arguments`
@@ -257,7 +257,7 @@ private fun psHashDiffers(file: String, sha256: String): String =
 internal const val PS_INSTALLER_CHANGED = -4
 
 /**
- * Waits for known PIDs, then any remaining YarmiplayTV process, then any program still running from
+ * Waits for known PIDs, then any remaining Comfyplay process, then any program still running from
  * [installDir]. Moves this process out of the install folder so Windows will allow that folder to be
  * renamed. `Set-Location` only changes PowerShell's location, so the Win32 process directory is moved
  * to TEMP as well.
@@ -266,7 +266,7 @@ internal fun psWaitForAppExit(pids: List<Long>, installDir: File? = null): Strin
     if (pids.isNotEmpty()) {
         append("Wait-Process -Id ${pids.joinToString(",")} -ErrorAction SilentlyContinue; ")
     }
-    append("Get-Process -Name 'YarmiplayTV','YarmiplayTV-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue; ")
+    append("Get-Process -Name 'Comfyplay','Comfyplay-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue; ")
     if (installDir != null) {
         val root = psQuoted(installDir.path.trimEnd('\\', '/'))
         append("\$yptvRoot = $root; ")
@@ -308,7 +308,7 @@ internal class WindowsUpdater(
         val branded = !setup.isNullOrBlank() && !setupSha.isNullOrBlank()
         exeSetup = branded || update.downloadUrl.substringAfterLast('/').substringBefore('?').endsWith(".exe", ignoreCase = true)
         val packageUpdate = if (branded) update.copy(downloadUrl = setup!!, sha256 = setupSha) else update
-        val destName = if (exeSetup) "YarmiplayTV-${update.version}-setup.exe" else "YarmiplayTV-${update.version}.msi"
+        val destName = if (exeSetup) "Comfyplay-${update.version}-setup.exe" else "Comfyplay-${update.version}.msi"
         packageFile = downloadIntoNewDir(packageUpdate, destName, progress)
         packageSha256 = packageUpdate.sha256
         version = update.version
@@ -340,7 +340,7 @@ internal class WindowsUpdater(
     ): String = buildString {
         val targetDir = resolveWindowsInstallDir(launcher, home = home, env = env)
         val relaunchExe = facingLauncher(
-            if (isSafeWindowsInstallDir(parentDirOf(launcher), home, env)) launcher else File(targetDir, "YarmiplayTV.exe"),
+            if (isSafeWindowsInstallDir(parentDirOf(launcher), home, env)) launcher else File(targetDir, "Comfyplay.exe"),
         )
         val setupArgs = windowsCommandLine(listOf("--silent", "--dir", targetDir.path))
         val status = updateStatusFile().path
@@ -363,11 +363,11 @@ internal class WindowsUpdater(
 
     /** [cleanupDir], when given, is the download's own folder, removed with the package. */
     internal fun msiScript(msi: File, pids: List<Long>, relaunch: Boolean, cleanupDir: File? = null): String = buildString {
-        // The launcher runs the app in a child process and holds YarmiplayTV.exe open until it exits too.
+        // The launcher runs the app in a child process and holds Comfyplay.exe open until it exits too.
         val installDir = parentDirOf(launcher)
         append(psWaitForAppExit(pids, installDir))
         append("Unblock-File -LiteralPath ${psQuoted(msi.path)} -ErrorAction SilentlyContinue; ")
-        append("\$log = Join-Path \$env:TEMP 'YarmiplayTV-msiexec.log'; ")
+        append("\$log = Join-Path \$env:TEMP 'Comfyplay-msiexec.log'; ")
         append("Remove-Item -LiteralPath \$log -Force -ErrorAction SilentlyContinue; ")
         val arguments = "('/i \"' + ${psQuoted(msi.path)} + '\" /passive /norestart /le \"' + \$log + '\"')"
         append(psStartWait("msiexec.exe", arguments))

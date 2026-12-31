@@ -74,7 +74,7 @@
     <p class="card dim">AniList isn't available in this build.</p>
   {:else if !signedIn}
     <section class="card group">
-      <p>Keep your AniList up to date as you watch: after 90% of an episode plays, YarmiplayTV updates your progress automatically.</p>
+      <p>Keep your AniList up to date as you watch: after 90% of an episode plays, Comfyplay updates your progress automatically.</p>
       <p class="dim small">
         Your browser talks to AniList directly (graphql.anilist.co) using OAuth; your token never passes through a Syncplay server and is cleared when you sign out.
       </p>

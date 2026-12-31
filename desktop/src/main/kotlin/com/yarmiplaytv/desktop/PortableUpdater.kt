@@ -18,7 +18,7 @@ internal class PortableUpdater(
     private var version: String? = null
 
     override suspend fun download(update: Update, progress: (Float?) -> Unit) {
-        zip = downloadIntoNewDir(update, "YarmiplayTV-${update.version}-portable.zip", progress)
+        zip = downloadIntoNewDir(update, "Comfyplay-${update.version}-portable.zip", progress)
         version = update.version
     }
 
@@ -53,12 +53,12 @@ internal class PortableUpdater(
             return buildString {
                 append(psWaitForAppExit(pids))
                 append("Unblock-File -LiteralPath ${psQuoted(zip.path)} -ErrorAction SilentlyContinue; ")
-                append("\$ok = \$false; \$code = -1; \$detail = ''; \$stage = 'unpack'; \$dir = $dir; \$tmp = Join-Path \$env:TEMP ('YarmiplayTV-update-' + [guid]::NewGuid()); ")
+                append("\$ok = \$false; \$code = -1; \$detail = ''; \$stage = 'unpack'; \$dir = $dir; \$tmp = Join-Path \$env:TEMP ('Comfyplay-update-' + [guid]::NewGuid()); ")
                 append("try { ")
                 append("Expand-Archive -LiteralPath ${psQuoted(zip.path)} -DestinationPath \$tmp -Force -ErrorAction Stop; ")
-                // The zip holds the app in a YarmiplayTV folder.
+                // The zip holds the app in a Comfyplay folder.
                 append("\$src = if (Test-Path -LiteralPath (Join-Path \$tmp $exe)) { \$tmp } else { (Get-ChildItem -LiteralPath \$tmp -Directory | Select-Object -First 1).FullName }; ")
-                append("if (-not \$src -or -not (Test-Path -LiteralPath (Join-Path \$src $exe))) { throw 'the archive has no YarmiplayTV.exe' }; ")
+                append("if (-not \$src -or -not (Test-Path -LiteralPath (Join-Path \$src $exe))) { throw 'the archive has no Comfyplay.exe' }; ")
                 append("\$stage = 'replace'; ")
                 append("try { ")
                 append("foreach (\$n in $replaced) { \$d = Join-Path \$dir \$n; Remove-Item -LiteralPath (\$d + '.old') -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath \$d) { Move-Item -LiteralPath \$d -Destination (\$d + '.old') -Force -ErrorAction Stop } }; ")

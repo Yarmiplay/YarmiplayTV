@@ -21,7 +21,7 @@ class PublicServerTlsTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val player = RealtimePlayer().apply { isFileLoaded = false }
         val client = SyncplayClient(
-            SyncplayConfig("syncplay.pl", 8999, "YarmiplayTV-test", "yarmiplaytv-tls-" + System.nanoTime()),
+            SyncplayConfig("syncplay.pl", 8999, "Comfyplay-test", "yarmiplaytv-tls-" + System.nanoTime()),
             player,
             parentScope = scope,
         )
@@ -45,7 +45,7 @@ class PublicServerTlsTest {
         val ip = InetAddress.getByName("syncplay.pl").hostAddress
         val events = CopyOnWriteArrayList<SyncplayEvent>()
         val client = SyncplayClient(
-            SyncplayConfig(ip, 8999, "YarmiplayTV-test", "yarmiplaytv-tls-" + System.nanoTime()),
+            SyncplayConfig(ip, 8999, "Comfyplay-test", "yarmiplaytv-tls-" + System.nanoTime()),
             RealtimePlayer().apply { isFileLoaded = false },
             parentScope = scope,
         )

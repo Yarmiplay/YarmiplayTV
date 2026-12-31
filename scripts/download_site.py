@@ -35,7 +35,9 @@ import shutil
 import sys
 from dataclasses import dataclass
 
-NAME = "YarmiplayTV"
+NAME = "Comfyplay"
+# Stable download filenames stay YarmiplayTV.* so existing links and version.json keep working.
+FILE_STEM = "YarmiplayTV"
 REPO_URL = "https://github.com/Yarmiplay/YarmiplayTV"
 SERVER_URL = "https://servertv.yarmiplay.com/"
 HOME_URL = "https://yarmiplay.com/"
@@ -51,47 +53,63 @@ DESCRIPTION = ("Watch videos together with friends, wherever they are. A Syncpla
 PREVIEW_IMAGE = os.path.join("docs", "play", "feature-graphic-1024x500.png")
 # The app icon as desktop/build.gradle.kts draws it: ic_logo.xml's triangles on the rounded gradient tile.
 LOGO_SVG = (
-    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true">
+    """<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <title>Comfyplay</title>
   <defs>
-    <linearGradient id="logo-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#152238"/>
-      <stop offset="50%" stop-color="#0D1524"/>
-      <stop offset="100%" stop-color="#070B12"/>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#081329"/>
+      <stop offset="1" stop-color="#071127"/>
     </linearGradient>
-    <linearGradient id="facet-top" x1="0%" y1="0%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="#A5F3FC"/>
-      <stop offset="35%" stop-color="#67E8F9"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
+    <linearGradient id="facet-top" x1="462" y1="330" x2="700" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#86E0FF"/>
+      <stop offset="1" stop-color="#56CCFE"/>
     </linearGradient>
-    <linearGradient id="facet-spine" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#0EA5E9"/>
-      <stop offset="100%" stop-color="#0284C7"/>
+    <linearGradient id="facet-left" x1="465" y1="331" x2="465" y2="665" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5EC0FD"/>
+      <stop offset="1" stop-color="#2C9FF7"/>
     </linearGradient>
-    <linearGradient id="facet-bot" x1="50%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0284C7"/>
-      <stop offset="50%" stop-color="#0369A1"/>
-      <stop offset="100%" stop-color="#075985"/>
+    <linearGradient id="facet-bottom" x1="500" y1="540" x2="700" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0875DC"/>
+      <stop offset="1" stop-color="#2696F4"/>
     </linearGradient>
-    <linearGradient id="squircle-rim" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#70C4FF" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#0E1E33" stop-opacity="0.0"/>
-    </linearGradient>
+    <clipPath id="icon-clip">
+      <rect width="1024" height="1024" rx="210" ry="210"/>
+    </clipPath>
+    <clipPath id="ring-clip">
+      <path d="M 784.605,270.58 C 746.593,217.635 686.972,180.1 622.095,165.422 C 557.217,150.744 487.496,158.57 426.667,185.446 C 365.838,212.323 313.955,257.883 278.685,313.473 C 243.415,369.062 224.657,434.523 224.657,500 C 224.657,565.477 243.415,630.938 278.685,686.527 C 313.955,742.117 365.838,787.677 426.667,814.554 C 487.496,841.43 557.217,849.256 622.095,834.578 C 686.972,819.9 746.593,782.365 784.605,729.42 C 798.652,709.855 793.631,679.272 774.066,665.225 C 754.501,651.178 723.918,656.199 709.872,675.764 C 685.995,709.021 646.524,734.726 601.793,744.846 C 557.063,754.966 507.585,749.726 463.848,730.402 C 420.112,711.077 382.218,677.98 356.369,637.239 C 330.52,596.498 316.657,548.262 316.657,500 C 316.657,451.738 330.52,403.502 356.369,362.761 C 382.218,322.02 420.112,288.923 463.848,269.598 C 507.585,250.274 557.063,245.034 601.793,255.154 C 646.524,265.274 685.995,290.979 709.872,324.236 C 723.918,343.801 754.501,348.822 774.066,334.775 C 793.631,320.728 798.652,290.145 784.605,270.58 Z"/>
+    </clipPath>
+    <clipPath id="play-clip">
+      <path d="M 478.334,325.441 L 757,494 L 478.986,677.987 A 19,19 0 0 1 449.5,662.142 L 449.5,341.698 A 19,19 0 0 1 478.334,325.441 Z"/>
+    </clipPath>
+    <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#020612" flood-opacity="0.38"/>
+    </filter>
   </defs>
-  <!-- Edge-to-Edge Squircle Base Tile (Zero Outer Margin) -->
-  <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#logo-bg)"/>
-  <rect x="2" y="2" width="1020" height="1020" rx="228" fill="none" stroke="url(#squircle-rim)" stroke-width="4"/>
 
-  <!-- Centered Bold Play Prism (70% Scale Option B) -->
-  <polygon points="460,512 903,512 263,906" fill="url(#facet-bot)"/>
-  <polygon points="263,118 460,512 263,906" fill="url(#facet-spine)"/>
-  <polygon points="263,118 903,512 460,512" fill="url(#facet-top)"/>
+  <g clip-path="url(#icon-clip)">
+    <rect width="1024" height="1024" rx="210" ry="210" fill="url(#background)"/>
 
-  <!-- Subtle Precision Crease Dividers -->
-  <line x1="460" y1="512" x2="903" y2="512" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="3.8" stroke-linecap="round"/>
-  <line x1="263" y1="118" x2="460" y2="512" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="263" y1="906" x2="460" y2="512" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="2.6" stroke-linecap="round"/>
-</svg>"""
+    <g id="mark" transform="matrix(1.126856891 0 0 1.126856891 -61.156289 -51.428446)">
+    <g id="ring" filter="url(#soft-shadow)">
+      <path d="M 784.605,270.58 C 746.593,217.635 686.972,180.1 622.095,165.422 C 557.217,150.744 487.496,158.57 426.667,185.446 C 365.838,212.323 313.955,257.883 278.685,313.473 C 243.415,369.062 224.657,434.523 224.657,500 C 224.657,565.477 243.415,630.938 278.685,686.527 C 313.955,742.117 365.838,787.677 426.667,814.554 C 487.496,841.43 557.217,849.256 622.095,834.578 C 686.972,819.9 746.593,782.365 784.605,729.42 C 798.652,709.855 793.631,679.272 774.066,665.225 C 754.501,651.178 723.918,656.199 709.872,675.764 C 685.995,709.021 646.524,734.726 601.793,744.846 C 557.063,754.966 507.585,749.726 463.848,730.402 C 420.112,711.077 382.218,677.98 356.369,637.239 C 330.52,596.498 316.657,548.262 316.657,500 C 316.657,451.738 330.52,403.502 356.369,362.761 C 382.218,322.02 420.112,288.923 463.848,269.598 C 507.585,250.274 557.063,245.034 601.793,255.154 C 646.524,265.274 685.995,290.979 709.872,324.236 C 723.918,343.801 754.501,348.822 774.066,334.775 C 793.631,320.728 798.652,290.145 784.605,270.58 Z" fill="#906ACF"/>
+      <g clip-path="url(#ring-clip)">
+        <path id="ring-bottom" d="M 568,500 L 1268,500 L 829.28,1149.409 L 63.05,984.794 Z" fill="#674AB8"/>
+        <path id="ring-top" d="M 568,500 L 63.05,15.206 L 829.28,-149.409 L 1268,500 Z" fill="#B98BE6"/>
+      </g>
+    </g>
+
+    <g id="play" filter="url(#soft-shadow)">
+      <path d="M 478.334,325.441 L 757,494 L 478.986,677.987 A 19,19 0 0 1 449.5,662.142 L 449.5,341.698 A 19,19 0 0 1 478.334,325.441 Z" fill="#34A8F9"/>
+      <g clip-path="url(#play-clip)">
+        <polygon id="play-top" points="449.5,308 757,494 549,496" fill="url(#facet-top)"/>
+        <polygon id="play-bottom" points="449.5,697.5 757,494 549,496" fill="url(#facet-bottom)"/>
+        <polygon id="play-left" points="449.5,308 549,496 449.5,697.5" fill="url(#facet-left)"/>
+      </g>
+    </g>
+    </g>
+  </g>
+</svg>
+"""
 )
 # Markdown docs published as pages: file in docs/, folder on the site, footer link, search description.
 DOCS = (
@@ -247,13 +265,13 @@ def platforms(short_link, stores=(), play_test=False):
         ], [], alternatives=True),
         Platform("windows", "Windows", "Windows 10 or 11, 64-bit.", [
             "Get it from the Microsoft Store, or run the installer and choose <b>Install</b>. "
-            "YarmiplayTV can start when it finishes, and it's also in the Start menu.",
-            "Or unzip the portable version anywhere and run <b>YarmiplayTV.exe</b>: nothing is installed, and its "
+            "Comfyplay can start when it finishes, and it's also in the Start menu. It installs beside YarmiplayTV.",
+            "Or unzip the portable version anywhere and run <b>Comfyplay.exe</b>: nothing is installed, and its "
             "settings stay in its folder.",
         ], ["Install JDK 17, clone the repository, then:", "gradlew.bat :desktop:run"], alternatives=True),
         Platform("macos", "macOS", "Apple Silicon. Uses mpv from Homebrew.", [
             "Install mpv: <code>brew install mpv</code>",
-            "Open the disk image and drag YarmiplayTV to Applications.",
+            "Open the disk image and drag Comfyplay to Applications.",
         ], ["Install JDK 17 and mpv (<code>brew install mpv</code>), clone the repository, then:", run]),
         Platform("linux", "Linux",
                  "64-bit. The AppImage includes libmpv; the .deb uses your distribution's libmpv.", linux_steps,
@@ -306,8 +324,8 @@ ILLUSTRATION = (
     '<svg class="art" viewBox="0 0 560 420" role="img" '
     'aria-label="The same moment of a video playing on a TV and on a phone">'
     '<defs>'
-    '<radialGradient id="art-glow"><stop offset="0" stop-color="#3DA5F4" stop-opacity=".22"/>'
-    '<stop offset="1" stop-color="#3DA5F4" stop-opacity="0"/></radialGradient>'
+    '<radialGradient id="art-glow"><stop offset="0" stop-color="#B98BE6" stop-opacity=".22"/>'
+    '<stop offset="1" stop-color="#B98BE6" stop-opacity="0"/></radialGradient>'
     '<linearGradient id="art-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F1C33"/>'
     '<stop offset=".55" stop-color="#2D5F93"/><stop offset="1" stop-color="#F0A868"/></linearGradient>'
     '<linearGradient id="art-shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/>'
@@ -331,7 +349,7 @@ ILLUSTRATION = (
     '<text x="60" y="59.5" font-size="12.5" font-weight="600" fill="#fff">3 watching</text>'
     '<text x="36" y="245" font-size="13" font-weight="600" fill="#fff">24:18</text>'
     '<rect x="36" y="254" width="340" height="4" rx="2" fill="#fff" fill-opacity=".3"/>'
-    '<rect x="36" y="254" width="211" height="4" rx="2" fill="#3DA5F4"/>'
+    '<rect x="36" y="254" width="211" height="4" rx="2" fill="#B98BE6"/>'
     '<circle cx="247" cy="256" r="6.5" fill="#fff"/>'
     # The phone, in a room: the same frame above the chat.
     '<g transform="translate(396 118)">'
@@ -341,20 +359,20 @@ ILLUSTRATION = (
     '<g clip-path="url(#art-phone)"><use href="#art-scene" x="8" y="34" width="134" height="76"/>'
     '<rect x="8" y="34" width="134" height="76" fill="url(#art-shade)"/></g>'
     '<rect x="16" y="101" width="118" height="3" rx="1.5" fill="#fff" fill-opacity=".3"/>'
-    '<rect x="16" y="101" width="73" height="3" rx="1.5" fill="#3DA5F4"/>'
+    '<rect x="16" y="101" width="73" height="3" rx="1.5" fill="#B98BE6"/>'
     '<circle cx="89" cy="102.5" r="4" fill="#fff"/>'
     '<text x="18" y="133" font-size="11" font-weight="700" fill="#E8EAED">Movie night</text>'
     '<text x="18" y="147" font-size="9" fill="#9AA0A6">3 ready · 24:18</text>'
     '<rect x="18" y="160" width="74" height="24" rx="12" fill="#232A35"/>'
     '<text x="29" y="176" font-size="10" fill="#E8EAED">Ready?</text>'
-    '<rect x="66" y="192" width="66" height="24" rx="12" fill="#3DA5F4"/>'
-    '<text x="78" y="208" font-size="10" font-weight="600" fill="#06121F">Ready!</text>'
+    '<rect x="66" y="192" width="66" height="24" rx="12" fill="#B98BE6"/>'
+    '<text x="78" y="208" font-size="10" font-weight="600" fill="#100B20">Ready!</text>'
     '<rect x="18" y="224" width="96" height="24" rx="12" fill="#232A35"/>'
     '<text x="29" y="240" font-size="10" fill="#E8EAED">Starting now</text>'
     '</g>'
     # Kept in sync.
-    '<circle cx="404" cy="122" r="27" fill="#3DA5F4" stroke="#0E1116" stroke-width="6"/>'
-    f'<g transform="translate(390 108) scale(1.17)" fill="#06121F">{ICONS["sync"]}</g>'
+    '<circle cx="404" cy="122" r="27" fill="#B98BE6" stroke="#101426" stroke-width="6"/>'
+    f'<g transform="translate(390 108) scale(1.17)" fill="#100B20">{ICONS["sync"]}</g>'
     '</svg>'
 )
 
@@ -446,12 +464,12 @@ def app_head(version, site_url=None, preview=False):
 
 
 # The look the main page and the docs pages share: the app's Dark theme colours, and the bar along the top.
-BASE_CSS = """ :root { --bg:#0E1116; --surface:#151A21; --surface2:#1E242E; --line:#262C36; --text:#E8EAED; --soft:#C4C7CC;
-         --muted:#9AA0A6; --accent:#3DA5F4; --on-accent:#06121F; --tint:rgba(61,165,244,.13); }
+BASE_CSS = """ :root { --bg:#101426; --surface:#1B1A33; --surface2:#292343; --line:#43395F; --text:#F5F0FC; --soft:#C4BAD8;
+         --muted:#C4BAD8; --accent:#B98BE6; --on-accent:#100B20; --tint:rgba(185,139,230,.13); }
  * { box-sizing:border-box; }
  html { scroll-behavior:smooth; }
  body { margin:0; color:var(--text); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-        background:radial-gradient(1100px 620px at 78% -8%,rgba(61,165,244,.14),transparent 70%) no-repeat,var(--bg); }
+        background:radial-gradient(1100px 620px at 78% -8%,rgba(185,139,230,.16),transparent 70%) no-repeat,var(--bg); }
  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
  a { color:var(--accent); }
  .top { display:flex; align-items:center; justify-content:space-between; gap:1em; padding:1.1em 0; }
@@ -531,7 +549,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0E1116">
+<meta name="theme-color" content="#101426">
 <title>{html.escape(TITLE)}</title>
 {search_head(DESCRIPTION, site_url, "", google_verification)}
 {app_head(version, site_url, preview)}
@@ -563,7 +581,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  .grid {{ display:grid; grid-template-columns:repeat(4,1fr); gap:1em; }}
  .card {{ background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:1.4em; position:relative;
          display:flex; flex-direction:column; }}
- .card.here {{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 16px 48px -16px rgba(61,165,244,.45); }}
+ .card.here {{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 16px 48px -16px rgba(185,139,230,.45); }}
  .badge {{ display:none; position:absolute; top:-.8em; left:1.2em; background:var(--accent); color:var(--on-accent);
           font-size:.78em; font-weight:700; padding:.15em .75em; border-radius:99px; }}
  .card.here .badge {{ display:block; }}
@@ -578,9 +596,9 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  .btn {{ display:flex; flex-direction:column; padding:.65em 1.1em; border-radius:12px; background:var(--tint);
         color:var(--accent); text-decoration:none; font-weight:700; line-height:1.3; border:1px solid transparent; }}
  .btn small {{ font-weight:500; opacity:.8; font-size:.8em; }}
- .btn:hover {{ background:rgba(61,165,244,.22); }}
+ .btn:hover {{ background:rgba(185,139,230,.22); }}
  .here .btn, .btn.primary {{ background:var(--accent); color:var(--on-accent); }}
- .here .btn:hover, .btn.primary:hover {{ background:#5DB5F6; }}
+ .here .btn:hover, .btn.primary:hover {{ background:#C9A3EE; }}
  .btn.big {{ display:inline-flex; flex-direction:row; align-items:center; gap:.75em; padding:.8em 1.5em .8em 1.1em;
             font-size:1.05em; }}
  .btn.big svg {{ width:1.5em; height:1.5em; fill:currentColor; flex:none; }}
@@ -960,7 +978,7 @@ def render_doc(md, description, site_url=None, path="", steps=False, toc=False):
 <title>{html.escape(title)}</title>
 {search_head(description, site_url, path)}
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml">
-<meta name="theme-color" content="#0E1116">
+<meta name="theme-color" content="#101426">
 <style>
 {BASE_CSS}
  body {{ line-height:1.6; }}
@@ -1088,7 +1106,7 @@ def build(dist, out, version, site_url, desktop_version=None, google_verificatio
     downloads = {}
     for ext, name in found.items():
         src = os.path.join(dist, name)
-        target = NAME + os.path.splitext(name)[1]
+        target = FILE_STEM + os.path.splitext(name)[1]
         shutil.copyfile(src, os.path.join(out, target))
         label = EXTENSIONS[ext][1] if ext in EXTENSIONS else UPDATE_ONLY_EXTENSIONS[ext]
         downloads[ext] = Download(target, label, os.path.getsize(src), sha256_of(src))

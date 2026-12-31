@@ -186,7 +186,7 @@ internal class LaunchUpdateWindow : LaunchUpdateUi {
 
     override fun show(update: Update, skip: () -> Unit) = SwingUtilities.invokeLater {
         version = update.version
-        val title = JLabel("Updating YarmiplayTV").apply {
+        val title = JLabel("Updating Comfyplay").apply {
             foreground = Palette.text
             font = uiFont(Font.BOLD, 16f)
         }
@@ -196,7 +196,7 @@ internal class LaunchUpdateWindow : LaunchUpdateUi {
             text = statusText(update.version, null)
         }
         val skipButton = FlatButton("Skip for now", skip)
-        val hint = JLabel("YarmiplayTV opens again when it's done").apply {
+        val hint = JLabel("Comfyplay opens again when it's done").apply {
             foreground = Palette.faint
             font = uiFont(Font.PLAIN, 12f)
         }
@@ -224,7 +224,7 @@ internal class LaunchUpdateWindow : LaunchUpdateUi {
             add(bar, BorderLayout.CENTER)
             add(footer, BorderLayout.SOUTH)
         }
-        frame = JFrame("YarmiplayTV").apply {
+        frame = JFrame("Comfyplay").apply {
             isUndecorated = true
             // Rounded corners need a see-through window; where that isn't supported the card is simply square.
             if (translucencySupported()) background = Color(0, 0, 0, 0)

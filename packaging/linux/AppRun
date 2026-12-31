@@ -19,4 +19,4 @@ export LC_NUMERIC=C
 if [ -n "$GAMESCOPE_WAYLAND_DISPLAY" ] && [ -z "$DISPLAY" ]; then
   export DISPLAY="${DISPLAY:-:0}"
 fi
-exec "$APPDIR/usr/bin/YarmiplayTV" "$@"
+exec "$APPDIR/usr/bin/Comfyplay" "$@"

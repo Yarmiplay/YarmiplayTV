@@ -16,8 +16,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cache=${APPIMAGE_CACHE:-"$root/desktop/build/appimage-cache"}
 mkdir -p "$cache" "$out"
 
-if [ ! -x "$image/bin/YarmiplayTV" ]; then
-  echo "app image $image has no bin/YarmiplayTV" >&2
+if [ ! -x "$image/bin/Comfyplay" ]; then
+  echo "app image $image has no bin/Comfyplay" >&2
   exit 1
 fi
 

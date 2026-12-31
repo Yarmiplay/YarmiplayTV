@@ -30,7 +30,7 @@ class PassthroughTest {
     @Before
     fun setUp() {
         restoreRoom = TestSupport.isolateFromRoom()
-        clip = TestSupport.insertClip("YarmiplayTV AC-3 Clip - ${System.currentTimeMillis() % 100000}.mp4", AC3_CLIP)
+        clip = TestSupport.insertClip("Comfyplay AC-3 Clip - ${System.currentTimeMillis() % 100000}.mp4", AC3_CLIP)
     }
 
     @After

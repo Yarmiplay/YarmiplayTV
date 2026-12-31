@@ -56,8 +56,8 @@ internal class WindowsSetupWindow {
             styleField(dir)
             val desktop = tick("Desktop shortcut", initial.desktopShortcut)
             val start = tick("Start menu shortcut", initial.startMenuShortcut)
-            val videos = tick("Open video files with YarmiplayTV", initial.videoFiles)
-            val launch = tick("Launch YarmiplayTV when finished", initial.launchWhenFinished)
+            val videos = tick("Open video files with Comfyplay", initial.videoFiles)
+            val launch = tick("Launch Comfyplay when finished", initial.launchWhenFinished)
             val change = quietButton("Change") {
                 val chooser = JFileChooser(File(dir.text).let { if (it.isDirectory) it else it.parentFile })
                 chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
@@ -107,7 +107,7 @@ internal class WindowsSetupWindow {
             }
             val subtitle = if (upgrading) "Version $version · updates the installed copy" else "Version $version"
             open(
-                title = "Install YarmiplayTV",
+                title = "Install Comfyplay",
                 subtitle = subtitle,
                 body = form,
                 primary = install,
@@ -138,7 +138,7 @@ internal class WindowsSetupWindow {
                 showWork(body)
                 onUninstall()
             }
-            open("Uninstall YarmiplayTV", "Version $APP_VERSION", body, remove, "Close")
+            open("Uninstall Comfyplay", "Version $APP_VERSION", body, remove, "Close")
         }
     }
 
@@ -219,7 +219,7 @@ internal class WindowsSetupWindow {
             add(stack, BorderLayout.CENTER)
             add(buttons, BorderLayout.SOUTH)
         }
-        frame = JFrame("YarmiplayTV").apply {
+        frame = JFrame("Comfyplay").apply {
             isUndecorated = true
             if (roundedWindow()) background = Color(0, 0, 0, 0)
             defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE

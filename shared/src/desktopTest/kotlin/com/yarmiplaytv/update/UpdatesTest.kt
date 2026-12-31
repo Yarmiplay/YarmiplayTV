@@ -49,7 +49,7 @@ class UpdatesTest {
         }}
     """.trimIndent()
 
-    private fun manifestUrl() = server.url("/YarmiplayTV/version.json").toString()
+    private fun manifestUrl() = server.url("/Comfyplay/version.json").toString()
 
     private fun updates(installer: UpdateInstaller? = null) =
         Updates(scope, store, "1.1.0", UpdateChecker(manifestUrl(), signingKey = null)).apply {
@@ -68,6 +68,8 @@ class UpdatesTest {
         assertFalse(AppVersions.isNewer("1.0.9", "1.1"))
         assertFalse(AppVersions.isNewer("1.2", "dev"))
         assertFalse(AppVersions.isNewer("latest", "1.1"))
+        assertFalse("a newer local test build is already up to date", AppVersions.isNewer("3.7.25", "3.8.0"))
+        assertTrue(AppVersions.isNewer("3.8.0", "3.7.25"))
     }
 
     @Test
@@ -111,7 +113,7 @@ class UpdatesTest {
         val update = runBlocking { UpdateChecker(manifestUrl(), signingKey = releaseKey.public).fetch("windows", "1.1.0") }
         assertEquals("1.2.0", update.getOrThrow()?.version)
         server.takeRequest()
-        assertTrue(server.takeRequest().requestUrl.toString().endsWith("/YarmiplayTV/version.json.sig"))
+        assertTrue(server.takeRequest().requestUrl.toString().endsWith("/Comfyplay/version.json.sig"))
     }
 
     @Test
@@ -196,7 +198,7 @@ class UpdatesTest {
         first.checkOnLaunch()
         awaitTrue { first.state.value != null }
         assertEquals(UpdateState.Available(UpdateChecker.parse(manifest(), "windows", "1.1.0", manifestUrl())!!), first.state.value)
-        assertTrue(server.takeRequest().requestUrl.toString().endsWith("/YarmiplayTV/version.json"))
+        assertTrue(server.takeRequest().requestUrl.toString().endsWith("/Comfyplay/version.json"))
 
         first.dismiss()
         assertNull(first.state.value)

@@ -107,7 +107,7 @@ class UpdateChecker(
             response.body?.string().orEmpty()
         }
         if (!UpdateSignature.verifies(manifest, signature, key)) {
-            throw UpdateFailedException("check", "the download page's update file isn't signed by YarmiplayTV")
+            throw UpdateFailedException("check", "the download page's update file isn't signed by Comfyplay")
         }
     }
 

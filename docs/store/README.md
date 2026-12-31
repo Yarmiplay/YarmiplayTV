@@ -11,7 +11,7 @@ Product identity.
 
 | Partner Center field | File |
 |---|---|
-| Package | `desktop/build/msix/YarmiplayTV-<version>.msix` |
+| Package | `desktop/build/msix/Comfyplay-<version>.msix` |
 | Store display art / Hero banner (1920x1080) | `banner-1920x1080.png` |
 | App tile icon (300x300 or 512x512) | `icon-300x300.png` / `icon-512x512.png` |
 | Desktop screenshots (1366x768 or larger) | `screenshots/` |
@@ -44,15 +44,15 @@ sharing location, No to digital purchases. Expect a rating around PEGI 3 / Every
 
 ## Store listing (English)
 
-**Product name:** `YarmiplayTV` (the reserved name; also `DisplayName` in the manifest).
+**Product name:** `Comfyplay` (the reserved name; also `DisplayName` in the manifest).
 
 **Description:**
 
-> YarmiplayTV lets you watch videos together with friends, wherever they are. Everyone in a room plays the
+> Comfyplay lets you watch videos together with friends, wherever they are. Everyone in a room plays the
 > same video at the same moment: when someone pauses, seeks or starts the next episode, everybody follows.
 >
 > Works with Syncplay servers, so you can watch with friends who use the Syncplay desktop client, or with
-> others on YarmiplayTV on their TV, phone or computer. Join the free public servers or your own.
+> others on Comfyplay on their TV, phone or computer. Join the free public servers or your own.
 >
 > WATCH TOGETHER
 > • Play, pause and seek stay in sync for the whole room
@@ -63,18 +63,18 @@ sharing location, No to digital purchases. Expect a rating around PEGI 3 / Every
 > YOUR VIDEOS, YOUR WAY
 > • Open files, drop folders on the window, or use "Open with" on a video
 > • Browse and search your Jellyfin and Plex libraries
-> • When the room plays a file, YarmiplayTV finds it in your libraries or folders by itself
+> • When the room plays a file, Comfyplay finds it in your libraries or folders by itself
 >
 > A REAL PLAYER
 > • Built on mpv: plays almost any format, with hardware decoding
 > • Styled subtitles (ASS/SSA), audio and subtitle track switching
 > • Keyboard shortcuts and full screen
 >
-> No accounts, no ads, no tracking. YarmiplayTV is open source:
+> No accounts, no ads, no tracking. Comfyplay is open source:
 > https://github.com/Yarmiplay/YarmiplayTV
 >
-> YarmiplayTV is an independent app. It is not affiliated with or endorsed by the Syncplay project, Jellyfin
-> or Plex, which are named only to describe compatibility. YarmiplayTV doesn't provide any videos: you watch
+> Comfyplay is an independent app. It is not affiliated with or endorsed by the Syncplay project, Jellyfin
+> or Plex, which are named only to describe compatibility. Comfyplay doesn't provide any videos: you watch
 > your own files and media servers.
 
 **Product features** (one per line, 200 characters max each):
@@ -82,7 +82,7 @@ sharing location, No to digital purchases. Expect a rating around PEGI 3 / Every
 - Watch videos in sync with friends on Syncplay servers
 - Shared playlist with drag to reorder, shuffle and loop
 - Room chat and ready check
-- Works with the Syncplay desktop client and YarmiplayTV on TV and phone
+- Works with the Syncplay desktop client and Comfyplay on TV and phone
 - Browse and search Jellyfin and Plex libraries
 - Finds the room's file in your libraries and folders by itself
 - Built on mpv: almost any format, hardware decoding, styled subtitles
@@ -103,7 +103,7 @@ sharing location, No to digital purchases. Expect a rating around PEGI 3 / Every
 
 **Restricted capability runFullTrust** (why it's needed, 500 characters max):
 
-> YarmiplayTV is a desktop media player (Java with the libmpv player library). It needs full trust to open
+> Comfyplay is a desktop media player (Java with the libmpv player library). It needs full trust to open
 > the local video files and folders the user picks, play them through libmpv with hardware decoding, and
 > connect to Syncplay, Jellyfin and Plex servers the user enters, including ones on the local network.
 

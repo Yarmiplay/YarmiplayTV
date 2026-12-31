@@ -1,39 +1,39 @@
-# YarmiplayTV user manual
+# Comfyplay user manual
 
-YarmiplayTV plays videos in sync with friends, wherever they are. It's a Syncplay client with the mpv player
+Comfyplay plays videos in sync with friends, wherever they are. It's a Syncplay client with the mpv player
 built in, for Google TV and Android TV, Android phones and tablets, and Windows, macOS and Linux. Videos come
 from your Jellyfin or Plex servers or from files on your device, and everyone in the room plays, pauses and
 seeks together, also with friends who use the desktop Syncplay client.
 
 ## Getting started
 
-YarmiplayTV is free. Get it for your device from the [download page](../).
+Comfyplay is free. Get it for your device from the [download page](../).
 
 ### Google TV and Android TV
 
 1. Install **Downloader** from the Play Store on the TV (or join the [Google Play test](../test/)).
-2. Open Downloader and enter `tv.yarmiplay.com/a`. It downloads the YarmiplayTV APK.
-3. Allow Downloader to install apps when Android asks, then install YarmiplayTV.
+2. Open Downloader and enter `tv.yarmiplay.com/a`. It downloads the Comfyplay APK.
+3. Allow Downloader to install apps when Android asks, then install Comfyplay.
 
 Everything works with the remote: the arrows move, OK selects, Back goes back.
 
-![YarmiplayTV on Google TV](screenshots/tv/01-home_full.png)
+![Comfyplay on Google TV](screenshots/tv/01-home_full.png)
 
 ### Android phones and tablets
 
 Install it from Google Play, or download the APK from the [download page](../) and open it. The first time,
 Android asks you to allow installing apps from your browser.
 
-![YarmiplayTV on a phone](screenshots/phone/01-home_full.png)
+![Comfyplay on a phone](screenshots/phone/01-home_full.png)
 
 ### Windows, macOS and Linux
 
 - **Windows:** the Microsoft Store, the installer (`.msi`), `winget install Yarmiplay.YarmiplayTV`, or the
-  portable zip (unzip it anywhere and run `YarmiplayTV.exe`; it keeps its settings next to it). Browsers and
+  portable zip (unzip it anywhere and run `Comfyplay.exe`; it keeps its settings next to it). Browsers and
   SmartScreen may warn about the `.msi` and the zip because they aren't code signed; choose **Keep** and
   **Run anyway**.
 - **macOS:** the disk image (`.dmg`), for Macs with Apple Silicon. It needs mpv from Homebrew: run `brew install mpv` first. The first time,
-  right-click YarmiplayTV and choose **Open**.
+  right-click Comfyplay and choose **Open**.
 - **Linux:** the AppImage for Steam Deck / SteamOS and other 64-bit PCs (`chmod +x YarmiplayTV.AppImage`,
   then run it; no `.deb` or writable system folder is needed), the `.deb` for Ubuntu and Debian
   (`sudo apt install ./yarmiplaytv_*.deb`), or Flathub, the Snap Store or the AUR where listed on the
@@ -293,7 +293,7 @@ Settings > Playback can also stop showing the button.
   speed, aspect, picture adjustments, chapters, and **Reset**, which puts those adjustments back. Settings >
   Playback sets the languages chosen automatically. A TV gets the automatic loads and online subtitle search, without a local file picker.
 - **Screenshots:** the camera button in the player's bottom bar saves the current frame, subtitles included, to
-  Pictures/YarmiplayTV (or a folder you pick in Settings > Media). On a computer **s** or **F5** does the same, and
+  Pictures/Comfyplay (or a folder you pick in Settings > Media). On a computer **s** or **F5** does the same, and
   **S** or **F6** saves the frame without the subtitles. On a phone or TV the picture always includes the subtitles.
   Screenshots are PNG files, exactly the picture; Settings > Media > **Screenshot format** switches to smaller JPEGs.
 - **Hardware decoding** is on by default; turn it off in Settings > Playback if a video doesn't play right.
@@ -369,7 +369,7 @@ Managed rooms work on the official Syncplay servers and on YarmiplayServerTV.
 
 ## MyAnimeList and AniList
 
-YarmiplayTV can keep your **MyAnimeList** and/or **AniList** lists up to date as you watch (they work
+Comfyplay can keep your **MyAnimeList** and/or **AniList** lists up to date as you watch (they work
 independently, so you can use either or both at the same time). AniList connects directly to
 `graphql.anilist.co` on every platform (including the web app, without routing your account through a Syncplay
 server) and also supplies AniSkip IDs when MyAnimeList is not signed in.
@@ -378,7 +378,7 @@ server) and also supplies AniSkip IDs when MyAnimeList is not signed in.
 
 Choose **Anime lists** on the home screen (or in Settings), then **MyAnimeList** (or **AniList**). You sign in on MyAnimeList's own page: in your browser on
 computers, or in a page inside the app on phones, tablets and TV (on a TV, the arrows move a pointer over the page
-and OK clicks where it is, which brings up the keyboard in a text field). YarmiplayTV never sees your password. Once
+and OK clicks where it is, which brings up the keyboard in a text field). Comfyplay never sees your password. Once
 you're signed in, the same entry opens the **MyAnimeList screen**: your account, what's playing, your list
 (watching, plan to watch, completed), the shows you matched by hand, the shows you don't track, and updates
 waiting to be sent.
@@ -425,13 +425,13 @@ score. Change the episodes watched, the status or the score there, mark the epis
 update. Under it, **Find a show** searches MyAnimeList for any other show to add or change. Shows in your library
 have the same options under **MyAnimeList…**.
 
-Everything YarmiplayTV keeps for MyAnimeList stays on your device, and **Sign out** deletes it all. See the
+Everything Comfyplay keeps for MyAnimeList stays on your device, and **Sign out** deletes it all. See the
 [privacy policy](../privacy/).
 
 ## YarmiplayServerTV
 
 A room hosted with [YarmiplayServerTV](https://servertv.yarmiplay.com/) offers more than a plain Syncplay
-server. On other servers YarmiplayTV works as a normal Syncplay client.
+server. On other servers Comfyplay works as a normal Syncplay client.
 
 - **Device access:** the host approves each device once (compare the code both screens show); after that it
   joins without the server password. Settings > Device name sets the name the host sees.
@@ -453,7 +453,7 @@ your copy was installed:
   Play Store, on a TV too.
 - **The APK from the download page** (phones, tablets, TVs): downloads the new APK, showing how far along it
   is, then hands it to Android (that step has its own progress) and asks to confirm. The first time, allow
-  YarmiplayTV to install apps when Android asks.
+  Comfyplay to install apps when Android asks.
 - **Windows installer:** downloads the new version, showing how far along it is, then installs it with a
   progress bar and restarts the app. With **Automatic updates** on, it updates before the app opens, with a
   small window you can skip.
@@ -490,7 +490,7 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), **Classic (Syncplay-style)**
   and **Classic Dark (Syncplay-style)** (computers only: the Syncplay desktop client's windows, colours and controls,
-  in its light look or its dark look; YarmiplayTV is not Syncplay; phones and TVs do not offer either), or **Match the system**
+  in its light look or its dark look; Comfyplay is not Syncplay; phones and TVs do not offer either), or **Match the system**
   (light or dark as your device is set, changing with it). Everything takes the new colours at once, the player's panels and
   sheets included; what's written straight on the video (its title, the times, hints) stays white on see-through
   black, so it reads on a bright picture too. Classic Dark uses a dark title bar on every desktop window.
@@ -558,7 +558,7 @@ If it still doesn't play, turn on **Debug mode** in Settings > Playback (Android
 panel over the video shows what the player is doing, this device's audio outputs and the app's log (what
 `adb logcat` would show), with no computer needed. In debug mode, when nothing else helped, the app also turns
 the sound off to see whether the picture moves without it. Then choose **Save debug report** in
-Settings > Playback: it writes a text file to Download/YarmiplayTV (on Android 9 and older, to
+Settings > Playback: it writes a text file to Download/Comfyplay (on Android 9 and older, to
 Android/data/com.yarmiplaytv/files/debug) that you can attach to an issue. Keys and tokens in links are
 removed from it.
 
@@ -576,7 +576,7 @@ MyAnimeList's. Pick the entry once; the app remembers it for the show. If it pic
 
 ## Privacy and links
 
-YarmiplayTV collects no data: no accounts, analytics or ads. It connects only to the servers you choose.
+Comfyplay collects no data: no accounts, analytics or ads. It connects only to the servers you choose.
 
 - [Privacy policy](../privacy/)
 - [Community rules](../terms/)

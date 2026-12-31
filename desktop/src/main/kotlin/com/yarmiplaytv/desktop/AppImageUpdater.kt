@@ -17,7 +17,7 @@ internal class AppImageUpdater(
     private var version: String? = null
 
     override suspend fun download(update: Update, progress: (Float?) -> Unit) {
-        downloaded = downloadIntoNewDir(update, "YarmiplayTV-${update.version}-x86_64.AppImage", progress)
+        downloaded = downloadIntoNewDir(update, "Comfyplay-${update.version}-x86_64.AppImage", progress)
         version = update.version
     }
 

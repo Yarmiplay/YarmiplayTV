@@ -3,7 +3,7 @@
      <release> for each desktop version; the release workflow fails if the version being released has none. -->
 <component type="desktop-application">
   <id>com.yarmiplay.TV</id>
-  <name>YarmiplayTV</name>
+  <name>Comfyplay</name>
   <summary>Watch videos in sync with friends</summary>
   <developer id="com.yarmiplay">
     <name>Yarmiplay</name>
@@ -13,12 +13,12 @@
 
   <description>
     <p>
-      YarmiplayTV lets you watch videos together with friends, wherever they are. Everyone in a room plays the
+      Comfyplay lets you watch videos together with friends, wherever they are. Everyone in a room plays the
       same video at the same moment: when someone pauses, seeks or starts the next episode, everybody follows.
     </p>
     <p>
       It works with Syncplay servers, so you can watch with friends who use the Syncplay desktop client, or with
-      others on YarmiplayTV on their TV, phone or computer. Join the free public servers or your own.
+      others on Comfyplay on their TV, phone or computer. Join the free public servers or your own.
     </p>
     <ul>
       <li>Play, pause and seek stay in sync for the whole room</li>
@@ -30,7 +30,7 @@
       <li>Built on mpv: plays almost any format, with styled subtitles and track switching</li>
     </ul>
     <p>
-      No accounts, no ads, no tracking. YarmiplayTV is an independent app, not affiliated with or endorsed by
+      No accounts, no ads, no tracking. Comfyplay is an independent app, not affiliated with or endorsed by
       the Syncplay project, Jellyfin or Plex, and it doesn't provide any videos: you watch your own files and
       media servers.
     </p>
@@ -57,8 +57,8 @@
   </screenshots>
 
   <branding>
-    <color type="primary" scheme_preference="light">#3DA5F4</color>
-    <color type="primary" scheme_preference="dark">#1B2A41</color>
+    <color type="primary" scheme_preference="light">#B98BE6</color>
+    <color type="primary" scheme_preference="dark">#101426</color>
   </branding>
 
   <categories>
@@ -86,6 +86,12 @@
   </content_rating>
 
   <releases>
+    <release version="3.8.0" date="2026-12-31">
+      <description>
+        <p>This test build is named Comfyplay. Fresh installs start with the Lilac theme. Existing installs that never picked a theme stay on Dark.</p>
+        <p>Windows: Comfyplay installs beside YarmiplayTV. It uses its own folder, shortcuts and uninstall entry, and it copies settings from the old folder without changing that folder.</p>
+      </description>
+    </release>
     <release version="3.7.25" date="2026-12-24">
       <description>
         <p>Windows: the Microsoft Store version no longer tries to update itself from the website, which failed. It shows an update once the Microsoft Store has it, and Update opens its Store page.</p>
@@ -187,17 +193,17 @@
     </release>
     <release version="3.7.6" date="2026-12-13">
       <description>
-        <p>Desktop: in the Classic themes the shared-playlist switch is View, Enable shared playlists, on by default, and the playlist is a framed list under the splitter. A file this computer can play uses the normal text colour, and a file it cannot find is red. Other themes, and phones and TVs, are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+        <p>Desktop: in the Classic themes the shared-playlist switch is View, Enable shared playlists, on by default, and the playlist is a framed list under the splitter. A file this computer can play uses the normal text colour, and a file it cannot find is red. Other themes, and phones and TVs, are unchanged. Comfyplay is not the official Syncplay client.</p>
       </description>
     </release>
     <release version="3.7.5" date="2026-12-12">
       <description>
-        <p>Desktop: the Classic theme's shared playlist matches the Syncplay client's list, including the Enable shared playlists checkbox, drag to add and reorder, and the same right-click actions. Classic Dark (Syncplay-style) is a second appearance on computers. Other themes are unchanged, and phones and TVs are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+        <p>Desktop: the Classic theme's shared playlist matches the Syncplay client's list, including the Enable shared playlists checkbox, drag to add and reorder, and the same right-click actions. Classic Dark (Syncplay-style) is a second appearance on computers. Other themes are unchanged, and phones and TVs are unchanged. Comfyplay is not the official Syncplay client.</p>
       </description>
     </release>
     <release version="3.7.4" date="2026-12-12">
       <description>
-        <p>Desktop: an optional Classic (Syncplay-style) theme in Settings, Appearance. It restyles the windows, colours and controls to follow the Syncplay desktop client, and every feature stays available under it. Other themes and the default look are unchanged. YarmiplayTV is not the official Syncplay client.</p>
+        <p>Desktop: an optional Classic (Syncplay-style) theme in Settings, Appearance. It restyles the windows, colours and controls to follow the Syncplay desktop client, and every feature stays available under it. Other themes and the default look are unchanged. Comfyplay is not the official Syncplay client.</p>
       </description>
     </release>
     <release version="3.7.3" date="2026-12-12">
@@ -257,7 +263,7 @@
     </release>
     <release version="3.6.2" date="2026-12-07">
       <description>
-        <p>Windows updates now finish when the install folder is still open, and a failed update leaves the current version in place. The details are saved in YarmiplayTV-update.log next to the install folder.</p>
+        <p>Windows updates now finish when the install folder is still open, and a failed update leaves the current version in place. The details are saved in Comfyplay-update.log next to the install folder.</p>
       </description>
     </release>
     <release version="3.6.1" date="2026-12-07">
@@ -528,7 +534,7 @@
     </release>
     <release version="3.1.2" date="2026-11-21">
       <description>
-        <p>Windows shows the app as YarmiplayTV again in lists such as Open with, instead of its tagline. Updating fixes it on PCs that kept the old name from an earlier version.</p>
+        <p>Windows shows the app as Comfyplay again in lists such as Open with, instead of its tagline. Updating fixes it on PCs that kept the old name from an earlier version.</p>
       </description>
     </release>
     <release version="3.1.1" date="2026-11-20">
@@ -968,7 +974,7 @@
     </release>
     <release version="2.1.4" date="2026-10-14">
       <description>
-        <p>On a TV, the home screen's notice of a new version and Settings &gt; Updates' Open Google Play button open YarmiplayTV's page in the Play Store on the TV, instead of starting the update in the background or showing a QR code for your phone.</p>
+        <p>On a TV, the home screen's notice of a new version and Settings &gt; Updates' Open Google Play button open Comfyplay's page in the Play Store on the TV, instead of starting the update in the background or showing a QR code for your phone.</p>
       </description>
     </release>
     <release version="2.1.3" date="2026-10-14">
@@ -988,7 +994,7 @@
     </release>
     <release version="2.1.0" date="2026-10-14">
       <description>
-        <p>YarmiplayTV in your web browser, with nothing to install: open tv.yarmiplay.com/watch to join a room on a YarmiplayServerTV with HTTPS set up. It has its own player for MKV, MP4, AVI, TS and WebM with styled subtitles and DTS or AC-3 sound, plays from your device, Jellyfin and Plex or another viewer's copy through the server, skips openings and endings, and keeps MyAnimeList up to date, with the shared playlist, chat, saved rooms and themes as in the app.</p>
+        <p>Comfyplay in your web browser, with nothing to install: open tv.yarmiplay.com/watch to join a room on a YarmiplayServerTV with HTTPS set up. It has its own player for MKV, MP4, AVI, TS and WebM with styled subtitles and DTS or AC-3 sound, plays from your device, Jellyfin and Plex or another viewer's copy through the server, skips openings and endings, and keeps MyAnimeList up to date, with the shared playlist, chat, saved rooms and themes as in the app.</p>
       </description>
     </release>
     <release version="2.0.3" date="2026-10-14">

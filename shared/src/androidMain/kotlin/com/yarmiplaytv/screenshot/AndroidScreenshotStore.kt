@@ -12,7 +12,7 @@ import java.io.IOException
 
 /**
  * A folder picked in the settings gets screenshots through its document provider. Otherwise, on Android 10 and
- * later, they go to Pictures/YarmiplayTV through MediaStore, where galleries find them, without a storage
+ * later, they go to Pictures/Comfyplay through MediaStore, where galleries find them, without a storage
  * permission; older versions need one to write there, so they stay in the app's own Pictures folder.
  */
 class AndroidScreenshotStore(context: Context) : ScreenshotStore {
@@ -79,6 +79,6 @@ class AndroidScreenshotStore(context: Context) : ScreenshotStore {
     }
 
     private companion object {
-        val MEDIA_FOLDER = "${Environment.DIRECTORY_PICTURES}/YarmiplayTV"
+        val MEDIA_FOLDER = "${Environment.DIRECTORY_PICTURES}/Comfyplay"
     }
 }

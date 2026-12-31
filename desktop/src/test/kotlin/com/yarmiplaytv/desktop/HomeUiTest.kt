@@ -59,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
@@ -156,7 +157,7 @@ class HomeUiTest {
     /** Labels that must stay on one line from the smallest window up to a maximized one. */
     private fun ComposeUiTest.assertHomeLabels() {
         listOf(
-            "YarmiplayTV", "Home", "Library", "Room", "Settings", "Exit",
+            "Comfyplay", "Home", "Library", "Room", "Settings", "Exit",
             "Join a Syncplay room", "Media servers", "Network shares", "Files on this device",
         ).forEach { assertOneLine(it) }
         listOf(
@@ -208,6 +209,30 @@ class HomeUiTest {
         screenshot("home_4k")
         assertHomeLabels()
         assertReadableWidth(2560)
+    }
+
+    @Test
+    fun `a fresh install home screen uses Lilac`() = runDesktopComposeUiTest(1280, 800) {
+        // setUp writes a saved room first, which pins an existing install to Dark. A fresh store
+        // has no saved keys, so Lilac stays the default.
+        app.scope.cancel()
+        storeScope.cancel()
+        storeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        store = desktopSettingsStore(tmp.newFolder("fresh-lilac"), storeScope)
+        app = AppContainer(
+            settingsStore = store,
+            deviceName = "desk",
+            appVersion = "1.9.1",
+            createPlayer = { IdlePlayer() },
+            createLocalLibrary = { s, scope, folders -> FileLocalLibrary(s, scope, folders, watchForChanges = false) },
+            malClientId = "test",
+        ).also { it.deviceKind = DeviceKind.DESKTOP }
+        runBlocking { store.saveRoomVisit(SavedRoom("syncplay.example-friends-server.net", 8999, false, "desk", "Saturday anime night")) }
+        runBlocking { app.settings.first { it.savedRooms.isNotEmpty() } }
+        assertEquals("lilac", app.settings.value.theme)
+        show(1280, 800)
+        screenshot("home_lilac")
+        assertHomeLabels()
     }
 
     @Test

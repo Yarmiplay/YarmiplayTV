@@ -98,7 +98,7 @@ class MalCallbackServer(private val port: Int = MalClient.CALLBACK_PORT) {
         if (!target.startsWith("/mal-callback")) return 404 to page("Not found")
         val query = parseQuery(target.substringAfter('?', ""))
         return when {
-            query["state"] != state -> 400 to page("This sign-in link is out of date. Start signing in again in YarmiplayTV.")
+            query["state"] != state -> 400 to page("This sign-in link is out of date. Start signing in again in Comfyplay.")
             query["error"] != null -> {
                 result.completeExceptionally(IOException("MyAnimeList sign-in was cancelled (${query["error"]})"))
                 200 to page("Sign-in cancelled. You can close this tab.")
@@ -106,7 +106,7 @@ class MalCallbackServer(private val port: Int = MalClient.CALLBACK_PORT) {
             query["code"].isNullOrEmpty() -> 400 to page("MyAnimeList didn't send a sign-in code. Try again.")
             else -> {
                 result.complete(query.getValue("code")!!)
-                200 to page("Signed in to MyAnimeList. You can close this tab and go back to YarmiplayTV.")
+                200 to page("Signed in to MyAnimeList. You can close this tab and go back to Comfyplay.")
             }
         }
     }
@@ -115,7 +115,7 @@ class MalCallbackServer(private val port: Int = MalClient.CALLBACK_PORT) {
 
     private fun page(message: String): String {
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">""" +
-            """<title>YarmiplayTV</title></head><body style="font-family:sans-serif;padding:2em;background:#111;color:#eee">""" +
+            """<title>Comfyplay</title></head><body style="font-family:sans-serif;padding:2em;background:#111;color:#eee">""" +
             "<p>${message.replace("<", "&lt;")}</p></body></html>"
     }
 

@@ -14,7 +14,7 @@ param(
     [string]$PreviousSetup = '',
     [string]$FixedSetup = '',
     [string]$FixedVersion = '',
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'YarmiplayTV')
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Comfyplay')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,7 +30,7 @@ function Write-Evidence([string]$Line) {
 }
 
 function Stop-Yarmiplay {
-    $procs = @(Get-Process -Name 'YarmiplayTV', 'YarmiplayTV-app' -ErrorAction SilentlyContinue)
+    $procs = @(Get-Process -Name 'Comfyplay', 'Comfyplay-app' -ErrorAction SilentlyContinue)
     foreach ($proc in $procs) {
         & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
     }
@@ -71,7 +71,7 @@ function Start-InstalledApp([string]$Exe, [string]$Dir) {
         Start-Sleep -Milliseconds 500
         $proc.Refresh()
         if ($proc.HasExited) { throw "the app exited before the update started (exit $($proc.ExitCode))" }
-        $alive = @(Get-Process -Name 'YarmiplayTV', 'YarmiplayTV-app' -ErrorAction SilentlyContinue)
+        $alive = @(Get-Process -Name 'Comfyplay', 'Comfyplay-app' -ErrorAction SilentlyContinue)
         if ($alive.Count -gt 0 -and ((Get-Date) - $proc.StartTime).TotalSeconds -ge 3) { break }
     } while ((Get-Date) -lt $deadline)
     $proc.Refresh()
@@ -146,7 +146,7 @@ function New-DummySetup([string]$SourceExe, [string]$FromVersion, [string]$ToVer
     $newZip = Join-Path $work 'repack.zip'
     [System.IO.Compression.ZipFile]::CreateFromDirectory($image, $newZip)
     $packed = [System.IO.File]::ReadAllBytes($newZip)
-    $dest = Join-Path $work "YarmiplayTV-$ToVersion-setup.exe"
+    $dest = Join-Path $work "Comfyplay-$ToVersion-setup.exe"
     $out = [System.IO.File]::Create($dest)
     try {
         $stubBytes = [System.IO.File]::ReadAllBytes($stubPath)
@@ -181,7 +181,7 @@ if ($env:YPTV_HELPER_MODE) {
     try {
         # 3.6.0 and 3.6.1: wait for the app, stay in the install folder, start setup with no directory of its own.
         Wait-Process -Id $appPid -ErrorAction SilentlyContinue
-        Get-Process -Name 'YarmiplayTV', 'YarmiplayTV-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue
+        Get-Process -Name 'Comfyplay', 'Comfyplay-app' -ErrorAction SilentlyContinue | Wait-Process -ErrorAction SilentlyContinue
         if ($mode -eq 'fixed') {
             $deadline = (Get-Date).AddSeconds(30)
             do {
@@ -213,7 +213,7 @@ if ($env:YPTV_HELPER_MODE) {
         $setupProc.WaitForExit()
         $code = $setupProc.ExitCode
         $detail = ''
-        $status = Join-Path $env:LOCALAPPDATA 'YarmiplayTV\update-status.txt'
+        $status = Join-Path $env:LOCALAPPDATA 'Comfyplay\update-status.txt'
         if ($code -notin 0, 3010 -and (Test-Path -LiteralPath $status)) {
             $detail = ((Get-Content -LiteralPath $status -Raw -ErrorAction SilentlyContinue) + '').Trim()
         }
@@ -250,10 +250,10 @@ try {
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
 
     Invoke-Setup $PreviousSetup $InstallDir 'install previous release'
-    $exe = Join-Path $InstallDir 'YarmiplayTV.exe'
+    $exe = Join-Path $InstallDir 'Comfyplay.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw "previous install has no $exe" }
     $installed = Get-AppVersion $exe $InstallDir
-    if ($installed -notmatch [regex]::Escape("YarmiplayTV $previousVersion")) {
+    if ($installed -notmatch [regex]::Escape("Comfyplay $previousVersion")) {
         throw "expected $previousVersion, got [$installed]"
     }
 
@@ -286,7 +286,7 @@ try {
         $deadline = (Get-Date).AddSeconds(30)
         $relaunched = @()
         do {
-            $relaunched = @(Get-Process -Name 'YarmiplayTV', 'YarmiplayTV-app' -ErrorAction SilentlyContinue)
+            $relaunched = @(Get-Process -Name 'Comfyplay', 'Comfyplay-app' -ErrorAction SilentlyContinue)
             if ($relaunched.Count -gt 0) { break }
             Start-Sleep -Milliseconds 500
         } while ((Get-Date) -lt $deadline)
@@ -299,10 +299,10 @@ try {
         # --version is a second process. Stop the relaunched GUI first so it cannot lock the tree.
         Stop-Yarmiplay
         $text = Get-AppVersion $exe $InstallDir
-        if ($text -notmatch [regex]::Escape("YarmiplayTV $ExpectVersion")) {
+        if ($text -notmatch [regex]::Escape("Comfyplay $ExpectVersion")) {
             throw "after $Mode expected $ExpectVersion, got [$text]"
         }
-        $cfg = Join-Path $InstallDir 'app\YarmiplayTV.cfg'
+        $cfg = Join-Path $InstallDir 'app\Comfyplay.cfg'
         $cfgBytes = [System.IO.File]::ReadAllBytes($cfg)
         if ($cfgBytes.Length -eq 0 -or -not ($cfgBytes | Where-Object { $_ -ne 0 })) { throw "cfg is empty after $Mode" }
         if (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'runtime'))) { throw "runtime is missing after $Mode" }

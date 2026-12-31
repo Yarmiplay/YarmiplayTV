@@ -40,8 +40,8 @@ locale -a | grep -qi '^en_US\.utf-\?8$'
 export LC_ALL=en_US.UTF-8
 
 yarmiplaytv --version | tee /tmp/version.txt
-grep -q "YarmiplayTV $version, libmpv [0-9]" /tmp/version.txt
-grep -q '^java-options=-Dyarmiplaytv.store=aur$' /opt/yarmiplaytv/lib/app/YarmiplayTV.cfg
+grep -q "Comfyplay $version, libmpv [0-9]" /tmp/version.txt
+grep -q '^java-options=-Dyarmiplaytv.store=aur$' /opt/yarmiplaytv/lib/app/Comfyplay.cfg
 # No audio server here. mpv's pipewire output waits for one until this timeout, so use the null output.
 # The check below is that frames were drawn.
 timeout -k 10 180 xvfb-run -a -s "-screen 0 1920x1080x24" yarmiplaytv --benchmark /src/app/src/androidTest/assets/yarmiplaytv-sync-clip.mp4 \

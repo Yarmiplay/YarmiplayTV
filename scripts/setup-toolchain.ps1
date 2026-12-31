@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs everything needed to build YarmiplayTV and run the Google TV emulator, without admin rights:
+  Installs everything needed to build Comfyplay and run the Google TV emulator, without admin rights:
   a portable JDK 17, the Android command-line tools, platform-tools, emulator, SDK platform,
   build-tools and the newest Google TV x86_64 system image.
 

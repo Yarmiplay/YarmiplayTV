@@ -1,6 +1,6 @@
-# Help test YarmiplayTV
+# Help test Comfyplay
 
-Google needs 12 people to test YarmiplayTV for 14 days before it can go on Google Play. Have an Android phone,
+Google needs 12 people to test Comfyplay for 14 days before it can go on Google Play. Have an Android phone,
 tablet or Google TV? Joining takes two minutes.
 
 ## Join
@@ -11,7 +11,7 @@ tablet or Google TV? Joining takes two minutes.
 2. **Become a tester**
    Sign in with the same account.
    [Become a tester](https://play.google.com/apps/testing/com.yarmiplaytv)
-3. **Install YarmiplayTV**
+3. **Install Comfyplay**
    Wait about 15 minutes after step 2 and then install the app from the direct link here.
    [Open Google Play](https://play.google.com/store/apps/details?id=com.yarmiplaytv)
 

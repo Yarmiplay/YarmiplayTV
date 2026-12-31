@@ -229,7 +229,7 @@ try {
     $jvmTasks = @("testDebugUnitTest", ":syncplay-protocol:test", ":media-source:test", ":player-api:test", ":shared:desktopTest")
     $runJvm = -not $SkipJvm -and -not $Record
     # Two runs on the same emulators (e.g. from two working copies) break each other's tests.
-    $emulatorLock = New-Object System.Threading.Mutex($false, "Global\YarmiplayTV-safety-net")
+    $emulatorLock = New-Object System.Threading.Mutex($false, "Global\Comfyplay-safety-net")
     try { $locked = $emulatorLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) {
         Step "Waiting for another safety-net run to finish with the emulators"

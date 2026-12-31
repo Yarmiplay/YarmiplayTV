@@ -287,7 +287,7 @@ class MobileUiTest {
         val dismissed = container.settings.value.dismissedUpdate
         compose.runOnUiThread { container.updates.show(TEST_UPDATE) }
         compose.waitUntilExactlyOneExists(hasTestTag("update_banner"), 5_000)
-        compose.onNodeWithText("YarmiplayTV 99.0 is available").assertIsDisplayed()
+        compose.onNodeWithText("Comfyplay 99.0 is available").assertIsDisplayed()
         // The download-page build installs it itself.
         compose.onNodeWithText(if (container.updates.installer != null) "Install" else "Download page").assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()

@@ -26,10 +26,23 @@ data class Palette(
     val onSurface: Color,
     /** Secondary text on [surface]. Same as [textDim] except where the card is lighter than the page. */
     val onSurfaceDim: Color,
-)
+    /** Seek/progress and live indicators. Defaults to [accent] so existing themes stay unchanged. */
+    val secondary: Color = accent,
+    /** Text on a solid [secondary] badge. Defaults to [onAccent]. */
+    val onSecondary: Color = onAccent,
+    /** Keyboard and TV focus ring. Defaults to [accent]. */
+    val focus: Color = accent,
+    /** Selected tab / chip fill. Defaults to [surfaceHigh]. */
+    val selected: Color = surfaceHigh,
+    /** Decorative dividers. Defaults to [surfaceHigh]. */
+    val divider: Color = surfaceHigh,
+) {
+    /** Lilac uses a cyan focus ring, a dark gap, and solid selected chips. */
+    val lilacChrome: Boolean get() = accent == Color(0xFFB98BE6) && background == Color(0xFF101426)
+}
 
 object Palettes {
-    /** Night blue: the app's own look, and what the player always uses. */
+    /** Night blue: the previous default look. */
     val Dark = Palette(
         isLight = false,
         background = Color(0xFF0E1116),
@@ -45,6 +58,29 @@ object Palettes {
         scrim = Color(0xCC000000),
         onSurface = Color(0xFFE8ECF2),
         onSurfaceDim = Color(0xFF9AA4B2),
+    )
+
+    /** Navy violet with lilac and cyan. Fresh installs start here. */
+    val Lilac = Palette(
+        isLight = false,
+        background = Color(0xFF101426),
+        surface = Color(0xFF1B1A33),
+        surfaceHigh = Color(0xFF292343),
+        accent = Color(0xFFB98BE6),
+        onAccent = Color(0xFF100B20),
+        text = Color(0xFFF5F0FC),
+        textDim = Color(0xFFC4BAD8),
+        ready = Color(0xFF7EE0B0),
+        notReady = Color(0xFFFFC978),
+        error = Color(0xFFFF9AA8),
+        scrim = Color(0xCC0A0914),
+        onSurface = Color(0xFFF5F0FC),
+        onSurfaceDim = Color(0xFFC4BAD8),
+        secondary = Color(0xFF67E8F9),
+        onSecondary = Color(0xFF07151F),
+        focus = Color(0xFFA5F3FC),
+        selected = Color(0xFF3B2C60),
+        divider = Color(0xFF43395F),
     )
 
     /** Dark purple: violet-tinted black, purple cards and a bright violet for what's chosen. */
@@ -216,7 +252,7 @@ object Palettes {
     )
 }
 
-/** The themes to pick from in Settings; [SYSTEM] is Light or Dark as the device's own setting is. */
+/** The themes to pick from in Settings; [SYSTEM] is Light or Lilac as the device's own setting is. */
 enum class AppTheme(
     val key: String,
     val label: String,
@@ -224,7 +260,8 @@ enum class AppTheme(
     /** Shown in the desktop Appearance list only. Phones, tablets and TV never offer it. */
     val desktopOnly: Boolean = false,
 ) {
-    DARK("dark", "Dark", "Night blue, the app's own look"),
+    LILAC("lilac", "Lilac", "Navy violet with lilac and cyan"),
+    DARK("dark", "Dark", "Night blue"),
     NOIRE("noire", "Noire", "Dark purple"),
     MONOCHROME("monochrome", "Monochrome", "Black and white: true black, darkest on OLED screens"),
     LIGHT("light", "Light", "Light backgrounds and dark text"),
@@ -235,19 +272,20 @@ enum class AppTheme(
     CLASSIC(
         "classic",
         "Classic (Syncplay-style)",
-        "The Syncplay desktop client's windows, colours and controls. YarmiplayTV is not Syncplay",
+        "The Syncplay desktop client's windows, colours and controls. Comfyplay is not Syncplay",
         desktopOnly = true,
     ),
     CLASSIC_DARK(
         "classic-dark",
         "Classic Dark (Syncplay-style)",
-        "The Syncplay desktop client's dark windows. YarmiplayTV is not Syncplay",
+        "The Syncplay desktop client's dark windows. Comfyplay is not Syncplay",
         desktopOnly = true,
     ),
-    SYSTEM("system", "Match the system", "Light or dark, as your device is set");
+    SYSTEM("system", "Match the system", "Light or lilac, as your device is set");
 
     /** The palette this theme draws with; [systemDark] is whether the device is in dark mode. */
     fun palette(systemDark: Boolean): Palette = when (this) {
+        LILAC -> Palettes.Lilac
         DARK -> Palettes.Dark
         NOIRE -> Palettes.Noire
         MONOCHROME -> Palettes.Monochrome
@@ -258,11 +296,11 @@ enum class AppTheme(
         SKY -> Palettes.Sky
         CLASSIC -> Palettes.Classic
         CLASSIC_DARK -> Palettes.ClassicDark
-        SYSTEM -> if (systemDark) Palettes.Dark else Palettes.Light
+        SYSTEM -> if (systemDark) Palettes.Lilac else Palettes.Light
     }
 
     companion object {
-        fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: DARK
+        fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: LILAC
 
         /** Themes for the Appearance list. [desktop] includes the desktop-only Classic themes. */
         fun choices(desktop: Boolean): List<AppTheme> = entries.filter { desktop || !it.desktopOnly }
@@ -273,7 +311,7 @@ enum class AppTheme(
 const val THEME_NOTE = "The player takes the theme too; what's written on the video stays white, on see-through black."
 
 /** The palette for what's below it. What the player draws straight on the video is [OnVideo]'s instead. */
-val LocalPalette = staticCompositionLocalOf { Palettes.Dark }
+val LocalPalette = staticCompositionLocalOf { Palettes.Lilac }
 
 /**
  * True while a desktop Classic (Syncplay-style) theme is drawing, light or dark. Phones, tablets and TV leave
@@ -308,5 +346,11 @@ object AppColors {
     val NotReady: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.notReady
     val Error: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.error
     val Scrim: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.scrim
+    val Secondary: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.secondary
+    val OnSecondary: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onSecondary
+    val Focus: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.focus
+    val Selected: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.selected
+    val Divider: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.divider
     val isLight: Boolean @Composable @ReadOnlyComposable get() = LocalPalette.current.isLight
+    val lilacChrome: Boolean @Composable @ReadOnlyComposable get() = LocalPalette.current.lilacChrome
 }
