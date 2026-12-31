@@ -276,9 +276,13 @@ jobs:
             java -version
           fi
           display=""; [ "$RUNNER_OS" = Linux ] && display="xvfb-run -a"
-          portable=""; [ "$RUNNER_OS" = Windows ] && portable=":desktop:packagePortableZip"
+          portable=""; setup=""; [ "$RUNNER_OS" = Windows ] && portable=":desktop:packagePortableZip" && setup=":desktop:packageSetupExe"
           appimage=""; [ "$RUNNER_OS" = Linux ] && appimage=":desktop:packageAppImage"
-          $display ./gradlew --stacktrace :player-mpv-desktop:test :desktop:test :desktop:packageDistributionForCurrentOS $portable $appimage
+          $display ./gradlew --stacktrace :player-mpv-desktop:test :desktop:test :desktop:packageDistributionForCurrentOS $portable $setup $appimage
+          if [ "$RUNNER_OS" = Windows ]; then
+            ls desktop/build/compose/binaries/main/exe/Comfyplay-*-setup.exe >/dev/null || { echo "::error::Windows setup.exe was not built"; exit 1; }
+            ls desktop/build/compose/binaries/main/msi/Comfyplay-*.msi >/dev/null || { echo "::error::Windows MSI was not built"; exit 1; }
+          fi
 
       # apt resolves the package's libmpv dependency; the benchmark's timing targets aren't met on a VM
       # without a GPU, so it only has to play.
