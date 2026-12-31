@@ -237,44 +237,40 @@ data class Rgb(val r: Double, val g: Double, val b: Double) {
     }
 }
 
-/** The play-prism in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
+/** The play mark in `shared/src/androidMain/res/drawable/ic_logo.xml` (108-unit viewport). */
 object PrismLogo {
-    val a = Vertex(36.48, 26.36)
-    val b = Vertex(36.48, 81.64)
-    val c = Vertex(81.48, 54.0)
-    val m = Vertex(50.30, 54.0)
+    val a = Vertex(49.71, 40.06)
+    val b = Vertex(49.71, 68.34)
+    val c = Vertex(72.04, 53.56)
+    val m = Vertex(56.93, 53.71)
 
-    /** Optical centre of the triangle. The bbox centre sits further right; the preview recentres on this. */
-    const val OPTICAL_X = 56.0
+    /** Optical centre of the play triangle. */
+    const val OPTICAL_X = 57.2
     const val OPTICAL_Y = 54.0
 
     /** Bottom of the triangle minus the top, the height the preview scales to [SplashTimeline.prismHeight]. */
-    const val HEIGHT_UNITS = 55.28
+    const val HEIGHT_UNITS = 28.28
 
     val bottom = Facet(
-        m, c, b,
-        from = Vertex(65.89, 54.0),
-        to = Vertex(36.48, 81.64),
-        stops = listOf(0.0 to 0x0284C7, 0.5 to 0x0369A1, 1.0 to 0x075985),
+        b, c, m,
+        from = Vertex(53.37, 56.91),
+        to = Vertex(67.90, 56.91),
+        stops = listOf(0.0 to 0x0875DC, 1.0 to 0x2696F4),
     )
     val spine = Facet(
         a, m, b,
-        from = Vertex(36.48, 26.36),
-        to = Vertex(36.48, 81.64),
-        stops = listOf(0.0 to 0x38BDF8, 0.5 to 0x0EA5E9, 1.0 to 0x0284C7),
+        from = Vertex(50.83, 41.73),
+        to = Vertex(50.83, 65.98),
+        stops = listOf(0.0 to 0x5EC0FD, 1.0 to 0x2C9FF7),
     )
     val top = Facet(
         a, c, m,
-        from = Vertex(36.48, 26.36),
-        to = Vertex(81.48, 40.18),
-        stops = listOf(0.0 to 0xA5F3FC, 0.35 to 0x67E8F9, 1.0 to 0x38BDF8),
+        from = Vertex(50.61, 41.65),
+        to = Vertex(67.90, 53.71),
+        stops = listOf(0.0 to 0x86E0FF, 1.0 to 0x56CCFE),
     )
 
-    val creases = listOf(
-        Crease(m, c, 0xFFFFFF, 0.80, 0.38),
-        Crease(a, m, 0xFFFFFF, 0.60, 0.32),
-        Crease(b, m, 0x38BDF8, 0.50, 0.26),
-    )
+    val creases = emptyList<Crease>()
 }
 
 data class Vertex(val x: Double, val y: Double)

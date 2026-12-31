@@ -431,36 +431,41 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 
 public class YptvShortcut {
-  [StructLayout(LayoutKind.Sequential, Pack = 4)]
+  [StructLayout(LayoutKind.Sequential)]
   struct PROPERTYKEY { public Guid fmtid; public uint pid; }
-  [StructLayout(LayoutKind.Explicit)]
+  // PROPVARIANT is 16 bytes on x86 and 24 on x64. A short struct lets COM write past the buffer.
+  [StructLayout(LayoutKind.Explicit, Size = 24)]
   struct PROPVARIANT {
     [FieldOffset(0)] public ushort vt;
     [FieldOffset(8)] public IntPtr pointerValue;
   }
   [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IPropertyStore {
-    void GetCount(out uint cProps);
-    void GetAt(uint iProp, out PROPERTYKEY pkey);
-    void GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
-    void SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
-    void Commit();
+    [PreserveSig] int GetCount(out uint cProps);
+    [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
+    [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+    [PreserveSig] int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+    [PreserveSig] int Commit();
   }
-  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-  static extern void SHGetPropertyStoreFromParsingName(string pszPath, IntPtr pbc, uint flags, ref Guid riid, out IPropertyStore ppv);
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+  static extern int SHGetPropertyStoreFromParsingName(string pszPath, IntPtr pbc, uint flags, ref Guid riid, out IPropertyStore ppv);
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
 
   static void SetAumid(string lnkPath, string aumid) {
     Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
     IPropertyStore store;
-    SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 2, ref iid, out store);
+    int hr = SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 2, ref iid, out store);
+    if (hr != 0 || store == null) throw new InvalidOperationException("Couldn't open the shortcut property store (" + hr + "): " + lnkPath);
     PROPERTYKEY key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
     PROPVARIANT pv = new PROPVARIANT { vt = 31, pointerValue = Marshal.StringToCoTaskMemUni(aumid) };
     try {
-      store.SetValue(ref key, ref pv);
-      store.Commit();
+      hr = store.SetValue(ref key, ref pv);
+      if (hr != 0) throw new InvalidOperationException("Couldn't set the shortcut AppUserModelID (" + hr + ")");
+      hr = store.Commit();
+      if (hr != 0) throw new InvalidOperationException("Couldn't save the shortcut AppUserModelID (" + hr + ")");
     } finally {
       PropVariantClear(ref pv);
+      Marshal.ReleaseComObject(store);
     }
   }
   public static void Write(string lnkPath, string target, string workDir) {

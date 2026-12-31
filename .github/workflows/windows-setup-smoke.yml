@@ -181,7 +181,11 @@ jobs:
           $setup = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-${{ steps.pkg.outputs.version }}-setup.exe"
           $p = Start-Process -FilePath $setup -ArgumentList @("/quiet") -PassThru
           if (-not $p.WaitForExit(480000)) { throw "Comfyplay setup.exe /quiet timed out" }
-          if ($p.ExitCode -notin 0, 3010) { throw "Comfyplay setup.exe /quiet failed: $($p.ExitCode)" }
+          if ($p.ExitCode -notin 0, 3010) {
+            $log = Join-Path $env:LOCALAPPDATA "Comfyplay-update.log"
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Write-Host }
+            throw "Comfyplay setup.exe /quiet failed: $($p.ExitCode)"
+          }
           $yarmi = Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter "YarmiplayTV.exe" -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -notmatch '\\runtime\\' } | Select-Object -First 1
           if (-not $yarmi) { throw "YarmiplayTV was removed by Comfyplay setup.exe" }
@@ -259,7 +263,11 @@ jobs:
           $setup = Join-Path $env:GITHUB_WORKSPACE "setup\Comfyplay-$version-setup.exe"
           $c = Start-Process -FilePath $setup -ArgumentList @("/quiet") -PassThru
           if (-not $c.WaitForExit(480000)) { throw "Comfyplay setup timed out" }
-          if ($c.ExitCode -notin 0, 3010) { throw "Comfyplay setup failed: $($c.ExitCode)" }
+          if ($c.ExitCode -notin 0, 3010) {
+            $log = Join-Path $env:LOCALAPPDATA "Comfyplay-update.log"
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Write-Host }
+            throw "Comfyplay setup failed: $($c.ExitCode)"
+          }
           if (-not (Get-ChildItem "$env:LOCALAPPDATA\YarmiplayTV" -Recurse -Filter YarmiplayTV.exe -ErrorAction SilentlyContinue)) {
             throw "YarmiplayTV missing after Comfyplay install"
           }
