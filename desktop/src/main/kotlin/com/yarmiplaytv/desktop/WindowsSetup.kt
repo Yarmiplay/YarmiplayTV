@@ -455,14 +455,15 @@ public class YptvShortcut {
     Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
     IPropertyStore store;
     int hr = SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 2, ref iid, out store);
-    if (hr != 0 || store == null) throw new InvalidOperationException("Couldn't open the shortcut property store (" + hr + "): " + lnkPath);
+    if (hr < 0 || store == null) throw new InvalidOperationException("Couldn't open the shortcut property store (" + hr + "): " + lnkPath);
     PROPERTYKEY key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
     PROPVARIANT pv = new PROPVARIANT { vt = 31, pointerValue = Marshal.StringToCoTaskMemUni(aumid) };
     try {
       hr = store.SetValue(ref key, ref pv);
-      if (hr != 0) throw new InvalidOperationException("Couldn't set the shortcut AppUserModelID (" + hr + ")");
+      // S_FALSE (1) is success: the property store accepted the AppUserModelID.
+      if (hr < 0) throw new InvalidOperationException("Couldn't set the shortcut AppUserModelID (" + hr + ")");
       hr = store.Commit();
-      if (hr != 0) throw new InvalidOperationException("Couldn't save the shortcut AppUserModelID (" + hr + ")");
+      if (hr < 0) throw new InvalidOperationException("Couldn't save the shortcut AppUserModelID (" + hr + ")");
     } finally {
       PropVariantClear(ref pv);
       Marshal.ReleaseComObject(store);
