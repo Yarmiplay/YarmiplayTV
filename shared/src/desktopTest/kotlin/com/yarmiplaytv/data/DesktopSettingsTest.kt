@@ -151,6 +151,8 @@ class DesktopSettingsTest {
         store.saveTheme("lilac")
         store.pinThemeForExistingInstall()
         assertEquals("lilac", store.current().theme)
+        store.saveTheme("noire")
+        assertEquals("lilac", store.current().theme)
     }
 
     @Test

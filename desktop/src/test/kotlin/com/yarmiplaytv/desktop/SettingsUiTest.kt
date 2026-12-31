@@ -261,11 +261,12 @@ class SettingsUiTest {
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
         waitForIdle()
         screenshot("settings_appearance_light")
-        onNodeWithTag("theme_noire").performClick()
-        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "noire" }
+        onNodeWithTag("theme_lilac").performClick()
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "lilac" }
         waitForIdle()
-        screenshot("settings_appearance_noire")
-        assertEquals("noire", runBlocking { app.settingsStore.current() }.theme)
+        screenshot("settings_appearance_lilac")
+        assertEquals("lilac", runBlocking { app.settingsStore.current() }.theme)
+        onNodeWithTag("theme_noire").assertDoesNotExist()
         onNodeWithTag("theme_monochrome").performClick()
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "monochrome" }
         waitForIdle()

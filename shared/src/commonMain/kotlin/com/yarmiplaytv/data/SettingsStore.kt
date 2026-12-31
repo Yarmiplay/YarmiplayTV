@@ -925,7 +925,8 @@ class SettingsStore(
             voicePeerPrefs = p[Keys.voicePeerPrefs]?.let { runCatching { json.decodeFromString(voicePeerPrefsSerializer, it) }.getOrNull() } ?: emptyMap(),
             voiceTvMicHintShown = p[Keys.voiceTvMicHintShown] ?: false,
             voiceTvRemoteKeyLabel = p[Keys.voiceTvRemoteKeyLabel] ?: "",
-            theme = p[Keys.theme] ?: defaults.theme,
+            // "noire" is the previous name of Lilac. Unknown keys stay as saved; the UI falls back to Lilac.
+            theme = (p[Keys.theme] ?: defaults.theme).let { if (it == "noire") "lilac" else it },
             iconLabels = chrome.iconLabels,
             compactPlaylist = p[Keys.compactPlaylist] ?: true,
             showPlayerTab = p[Keys.showPlayerTab] ?: defaults.showPlayerTab,
@@ -1329,7 +1330,7 @@ class SettingsStore(
 
     suspend fun saveVoiceTvRemoteKeyLabel(label: String) = dataStore.edit { it[Keys.voiceTvRemoteKeyLabel] = label }
 
-    suspend fun saveTheme(key: String) = dataStore.edit { it[Keys.theme] = key }
+    suspend fun saveTheme(key: String) = dataStore.edit { it[Keys.theme] = if (key == "noire") "lilac" else key }
 
     suspend fun saveIconLabels(on: Boolean) = dataStore.edit {
         it[Keys.iconLabels] = on

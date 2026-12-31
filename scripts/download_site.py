@@ -324,8 +324,8 @@ ILLUSTRATION = (
     '<svg class="art" viewBox="0 0 560 420" role="img" '
     'aria-label="The same moment of a video playing on a TV and on a phone">'
     '<defs>'
-    '<radialGradient id="art-glow"><stop offset="0" stop-color="#B98BE6" stop-opacity=".22"/>'
-    '<stop offset="1" stop-color="#B98BE6" stop-opacity="0"/></radialGradient>'
+    '<radialGradient id="art-glow"><stop offset="0" stop-color="#A970FF" stop-opacity=".22"/>'
+    '<stop offset="1" stop-color="#A970FF" stop-opacity="0"/></radialGradient>'
     '<linearGradient id="art-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F1C33"/>'
     '<stop offset=".55" stop-color="#2D5F93"/><stop offset="1" stop-color="#F0A868"/></linearGradient>'
     '<linearGradient id="art-shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/>'
@@ -349,7 +349,7 @@ ILLUSTRATION = (
     '<text x="60" y="59.5" font-size="12.5" font-weight="600" fill="#fff">3 watching</text>'
     '<text x="36" y="245" font-size="13" font-weight="600" fill="#fff">24:18</text>'
     '<rect x="36" y="254" width="340" height="4" rx="2" fill="#fff" fill-opacity=".3"/>'
-    '<rect x="36" y="254" width="211" height="4" rx="2" fill="#B98BE6"/>'
+    '<rect x="36" y="254" width="211" height="4" rx="2" fill="#A970FF"/>'
     '<circle cx="247" cy="256" r="6.5" fill="#fff"/>'
     # The phone, in a room: the same frame above the chat.
     '<g transform="translate(396 118)">'
@@ -359,20 +359,20 @@ ILLUSTRATION = (
     '<g clip-path="url(#art-phone)"><use href="#art-scene" x="8" y="34" width="134" height="76"/>'
     '<rect x="8" y="34" width="134" height="76" fill="url(#art-shade)"/></g>'
     '<rect x="16" y="101" width="118" height="3" rx="1.5" fill="#fff" fill-opacity=".3"/>'
-    '<rect x="16" y="101" width="73" height="3" rx="1.5" fill="#B98BE6"/>'
+    '<rect x="16" y="101" width="73" height="3" rx="1.5" fill="#A970FF"/>'
     '<circle cx="89" cy="102.5" r="4" fill="#fff"/>'
     '<text x="18" y="133" font-size="11" font-weight="700" fill="#E8EAED">Movie night</text>'
     '<text x="18" y="147" font-size="9" fill="#9AA0A6">3 ready · 24:18</text>'
     '<rect x="18" y="160" width="74" height="24" rx="12" fill="#232A35"/>'
     '<text x="29" y="176" font-size="10" fill="#E8EAED">Ready?</text>'
-    '<rect x="66" y="192" width="66" height="24" rx="12" fill="#B98BE6"/>'
-    '<text x="78" y="208" font-size="10" font-weight="600" fill="#100B20">Ready!</text>'
+    '<rect x="66" y="192" width="66" height="24" rx="12" fill="#A970FF"/>'
+    '<text x="78" y="208" font-size="10" font-weight="600" fill="#12051F">Ready!</text>'
     '<rect x="18" y="224" width="96" height="24" rx="12" fill="#232A35"/>'
     '<text x="29" y="240" font-size="10" fill="#E8EAED">Starting now</text>'
     '</g>'
     # Kept in sync.
-    '<circle cx="404" cy="122" r="27" fill="#B98BE6" stroke="#101426" stroke-width="6"/>'
-    f'<g transform="translate(390 108) scale(1.17)" fill="#100B20">{ICONS["sync"]}</g>'
+    '<circle cx="404" cy="122" r="27" fill="#A970FF" stroke="#100C16" stroke-width="6"/>'
+    f'<g transform="translate(390 108) scale(1.17)" fill="#12051F">{ICONS["sync"]}</g>'
     '</svg>'
 )
 
@@ -463,13 +463,13 @@ def app_head(version, site_url=None, preview=False):
     return "\n".join(tags)
 
 
-# The look the main page and the docs pages share: the app's Dark theme colours, and the bar along the top.
-BASE_CSS = """ :root { --bg:#101426; --surface:#1B1A33; --surface2:#292343; --line:#43395F; --text:#F5F0FC; --soft:#C4BAD8;
-         --muted:#C4BAD8; --accent:#B98BE6; --on-accent:#100B20; --tint:rgba(185,139,230,.13); }
+# The look the main page and the docs pages share: the app's Lilac theme colours, and the bar along the top.
+BASE_CSS = """ :root { --bg:#100C16; --surface:#1A1522; --surface2:#261E33; --line:#261E33; --text:#E8ECF2; --soft:#9AA4B2;
+         --muted:#9AA4B2; --accent:#A970FF; --on-accent:#12051F; --tint:rgba(169,112,255,.13); }
  * { box-sizing:border-box; }
  html { scroll-behavior:smooth; }
  body { margin:0; color:var(--text); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-        background:radial-gradient(1100px 620px at 78% -8%,rgba(185,139,230,.16),transparent 70%) no-repeat,var(--bg); }
+        background:radial-gradient(1100px 620px at 78% -8%,rgba(169,112,255,.16),transparent 70%) no-repeat,var(--bg); }
  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
  a { color:var(--accent); }
  .top { display:flex; align-items:center; justify-content:space-between; gap:1em; padding:1.1em 0; }
@@ -549,7 +549,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101426">
+<meta name="theme-color" content="#100C16">
 <title>{html.escape(TITLE)}</title>
 {search_head(DESCRIPTION, site_url, "", google_verification)}
 {app_head(version, site_url, preview)}
@@ -581,7 +581,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  .grid {{ display:grid; grid-template-columns:repeat(4,1fr); gap:1em; }}
  .card {{ background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:1.4em; position:relative;
          display:flex; flex-direction:column; }}
- .card.here {{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 16px 48px -16px rgba(185,139,230,.45); }}
+ .card.here {{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 16px 48px -16px rgba(169,112,255,.45); }}
  .badge {{ display:none; position:absolute; top:-.8em; left:1.2em; background:var(--accent); color:var(--on-accent);
           font-size:.78em; font-weight:700; padding:.15em .75em; border-radius:99px; }}
  .card.here .badge {{ display:block; }}
@@ -596,7 +596,7 @@ def render_page(downloads, version, built, short_link=None, docs=(), site_url=No
  .btn {{ display:flex; flex-direction:column; padding:.65em 1.1em; border-radius:12px; background:var(--tint);
         color:var(--accent); text-decoration:none; font-weight:700; line-height:1.3; border:1px solid transparent; }}
  .btn small {{ font-weight:500; opacity:.8; font-size:.8em; }}
- .btn:hover {{ background:rgba(185,139,230,.22); }}
+ .btn:hover {{ background:rgba(169,112,255,.22); }}
  .here .btn, .btn.primary {{ background:var(--accent); color:var(--on-accent); }}
  .here .btn:hover, .btn.primary:hover {{ background:#C9A3EE; }}
  .btn.big {{ display:inline-flex; flex-direction:row; align-items:center; gap:.75em; padding:.8em 1.5em .8em 1.1em;
@@ -978,7 +978,7 @@ def render_doc(md, description, site_url=None, path="", steps=False, toc=False):
 <title>{html.escape(title)}</title>
 {search_head(description, site_url, path)}
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml">
-<meta name="theme-color" content="#101426">
+<meta name="theme-color" content="#100C16">
 <style>
 {BASE_CSS}
  body {{ line-height:1.6; }}

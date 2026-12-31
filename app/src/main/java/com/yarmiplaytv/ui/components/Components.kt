@@ -78,11 +78,7 @@ val CardShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun focusBorder() = ClickableSurfaceDefaults.border(
-    focusedBorder = Border(
-        BorderStroke(if (AppColors.lilacChrome) 5.dp else 3.dp, AppColors.Focus),
-        shape = CardShape,
-        inset = if (AppColors.lilacChrome) 3.dp else 0.dp,
-    ),
+    focusedBorder = Border(BorderStroke(3.dp, AppColors.Accent), shape = CardShape),
 )
 
 @Composable
@@ -276,19 +272,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    val lilacAccentChip = AppColors.lilacChrome && color == AppColors.Accent
     Box(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (lilacAccentChip) AppColors.Selected else color.copy(alpha = 0.18f))
+            .background(color.copy(alpha = 0.18f))
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        Text(
-            text,
-            color = if (lilacAccentChip) AppColors.Text else color,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-        )
+        Text(text, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

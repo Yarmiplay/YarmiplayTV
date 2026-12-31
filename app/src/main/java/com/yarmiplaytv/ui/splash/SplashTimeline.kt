@@ -26,12 +26,12 @@ object SplashTimeline {
      */
     const val REDUCED_MOTION_HOLD_MS = 450L
 
-    val background = Rgb(16.0, 20.0, 38.0) // #101426
+    val background = Rgb(16.0, 12.0, 22.0) // #100C16
     val off = Rgb(2.0, 3.0, 5.0) // #020305
-    val accent = Rgb(185.0, 139.0, 230.0) // #B98BE6
-    val cyan = Rgb(103.0, 232.0, 249.0) // #67E8F9
+    val accent = Rgb(169.0, 112.0, 255.0) // #A970FF
+    val cyan = Rgb(165.0, 243.0, 252.0) // #A5F3FC
     val white = Rgb(255.0, 255.0, 255.0)
-    val wordmarkName = Rgb(245.0, 240.0, 252.0) // #F5F0FC
+    val wordmarkName = Rgb(232.0, 236.0, 242.0) // #E8ECF2
     val wordmarkTv = accent
 
     const val WORDMARK_NAME = "Comfy"

@@ -26,20 +26,7 @@ data class Palette(
     val onSurface: Color,
     /** Secondary text on [surface]. Same as [textDim] except where the card is lighter than the page. */
     val onSurfaceDim: Color,
-    /** Seek/progress and live indicators. Defaults to [accent] so existing themes stay unchanged. */
-    val secondary: Color = accent,
-    /** Text on a solid [secondary] badge. Defaults to [onAccent]. */
-    val onSecondary: Color = onAccent,
-    /** Keyboard and TV focus ring. Defaults to [accent]. */
-    val focus: Color = accent,
-    /** Selected tab / chip fill. Defaults to [surfaceHigh]. */
-    val selected: Color = surfaceHigh,
-    /** Decorative dividers. Defaults to [surfaceHigh]. */
-    val divider: Color = surfaceHigh,
-) {
-    /** Lilac uses a cyan focus ring, a dark gap, and solid selected chips. */
-    val lilacChrome: Boolean get() = accent == Color(0xFFB98BE6) && background == Color(0xFF101426)
-}
+)
 
 object Palettes {
     /** Night blue: the previous default look. */
@@ -60,31 +47,8 @@ object Palettes {
         onSurfaceDim = Color(0xFF9AA4B2),
     )
 
-    /** Navy violet with lilac and cyan. Fresh installs start here. */
+    /** Dark purple: violet-tinted black, purple cards and a bright violet for what's chosen. Fresh installs start here. */
     val Lilac = Palette(
-        isLight = false,
-        background = Color(0xFF101426),
-        surface = Color(0xFF1B1A33),
-        surfaceHigh = Color(0xFF292343),
-        accent = Color(0xFFB98BE6),
-        onAccent = Color(0xFF100B20),
-        text = Color(0xFFF5F0FC),
-        textDim = Color(0xFFC4BAD8),
-        ready = Color(0xFF7EE0B0),
-        notReady = Color(0xFFFFC978),
-        error = Color(0xFFFF9AA8),
-        scrim = Color(0xCC0A0914),
-        onSurface = Color(0xFFF5F0FC),
-        onSurfaceDim = Color(0xFFC4BAD8),
-        secondary = Color(0xFF67E8F9),
-        onSecondary = Color(0xFF07151F),
-        focus = Color(0xFFA5F3FC),
-        selected = Color(0xFF3B2C60),
-        divider = Color(0xFF43395F),
-    )
-
-    /** Dark purple: violet-tinted black, purple cards and a bright violet for what's chosen. */
-    val Noire = Palette(
         isLight = false,
         background = Color(0xFF100C16),
         surface = Color(0xFF1A1522),
@@ -260,9 +224,8 @@ enum class AppTheme(
     /** Shown in the desktop Appearance list only. Phones, tablets and TV never offer it. */
     val desktopOnly: Boolean = false,
 ) {
-    LILAC("lilac", "Lilac", "Navy violet with lilac and cyan"),
+    LILAC("lilac", "Lilac", "Dark purple"),
     DARK("dark", "Dark", "Night blue"),
-    NOIRE("noire", "Noire", "Dark purple"),
     MONOCHROME("monochrome", "Monochrome", "Black and white: true black, darkest on OLED screens"),
     LIGHT("light", "Light", "Light backgrounds and dark text"),
     EMBER("ember", "Ember", "Warm black and copper"),
@@ -287,7 +250,6 @@ enum class AppTheme(
     fun palette(systemDark: Boolean): Palette = when (this) {
         LILAC -> Palettes.Lilac
         DARK -> Palettes.Dark
-        NOIRE -> Palettes.Noire
         MONOCHROME -> Palettes.Monochrome
         LIGHT -> Palettes.Light
         EMBER -> Palettes.Ember
@@ -300,7 +262,11 @@ enum class AppTheme(
     }
 
     companion object {
-        fun of(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: LILAC
+        fun of(key: String?): AppTheme = when (key) {
+            // Older installs saved Noire. Earlier builds of this branch saved the separate Lilac palette.
+            "noire" -> LILAC
+            else -> entries.firstOrNull { it.key == key } ?: LILAC
+        }
 
         /** Themes for the Appearance list. [desktop] includes the desktop-only Classic themes. */
         fun choices(desktop: Boolean): List<AppTheme> = entries.filter { desktop || !it.desktopOnly }
@@ -346,11 +312,5 @@ object AppColors {
     val NotReady: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.notReady
     val Error: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.error
     val Scrim: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.scrim
-    val Secondary: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.secondary
-    val OnSecondary: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onSecondary
-    val Focus: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.focus
-    val Selected: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.selected
-    val Divider: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.divider
     val isLight: Boolean @Composable @ReadOnlyComposable get() = LocalPalette.current.isLight
-    val lilacChrome: Boolean @Composable @ReadOnlyComposable get() = LocalPalette.current.lilacChrome
 }

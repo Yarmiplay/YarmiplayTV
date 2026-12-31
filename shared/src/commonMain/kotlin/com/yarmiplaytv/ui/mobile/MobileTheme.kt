@@ -36,7 +36,7 @@ fun MobileTheme(
         if (isLight) {
             lightColorScheme(
                 primary = accent, onPrimary = onAccent, primaryContainer = surfaceHigh, onPrimaryContainer = text,
-                secondary = secondary, onSecondary = onSecondary, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
+                secondary = accent, onSecondary = onAccent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
                 background = background, onBackground = text, surface = background, onSurface = text,
                 surfaceVariant = surfaceHigh, onSurfaceVariant = textDim,
                 surfaceContainer = surface, surfaceContainerLow = surface, surfaceContainerHigh = surfaceHigh, surfaceContainerHighest = surfaceHigh,
@@ -45,7 +45,7 @@ fun MobileTheme(
         } else {
             darkColorScheme(
                 primary = accent, onPrimary = onAccent, primaryContainer = surfaceHigh, onPrimaryContainer = text,
-                secondary = secondary, onSecondary = onSecondary, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
+                secondary = accent, onSecondary = onAccent, secondaryContainer = surfaceHigh, onSecondaryContainer = text,
                 background = background, onBackground = text, surface = background, onSurface = text,
                 surfaceVariant = surfaceHigh, onSurfaceVariant = textDim,
                 surfaceContainer = surface, surfaceContainerLow = surface, surfaceContainerHigh = surfaceHigh, surfaceContainerHighest = surfaceHigh,

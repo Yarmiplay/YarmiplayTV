@@ -236,16 +236,17 @@ class HomeUiTest {
     }
 
     @Test
-    fun `the home screen in the light, noire and monochrome themes`() = runDesktopComposeUiTest(1280, 800) {
+    fun `the home screen in the light, lilac and monochrome themes`() = runDesktopComposeUiTest(1280, 800) {
         saveTheme("light")
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "light" }
         show(1280, 800)
         screenshot("home_light")
         assertTrue("cut off: ${cutOff()}", cutOff().isEmpty())
+        // A saved "noire" is the previous name of Lilac.
         saveTheme("noire")
-        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "noire" }
+        waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "lilac" }
         waitForIdle()
-        screenshot("home_noire")
+        screenshot("home_lilac")
         saveTheme("monochrome")
         waitUntil(timeoutMillis = 5_000) { app.settings.value.theme == "monochrome" }
         waitForIdle()

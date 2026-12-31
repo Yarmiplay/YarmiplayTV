@@ -40,7 +40,5 @@ fun Modifier.focusVisibleRing(
 ): Modifier {
     if (!visible) return this
     val focused by interaction.collectIsFocusedAsState()
-    val ring = if (AppColors.lilacChrome) 5.dp else 3.dp
-    val color = if (focused) AppColors.Focus else Color.Transparent
-    return this.border(ring, color, shape)
+    return this.border(3.dp, if (focused) AppColors.Accent else Color.Transparent, shape)
 }

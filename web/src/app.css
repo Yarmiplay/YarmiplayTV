@@ -3,35 +3,13 @@
  * subtree sets data-theme="dark" itself, as it stays dark over the video in every theme.
  */
 :root,
-[data-theme="lilac"] {
-  --background: #101426;
-  --surface: #1b1a33;
-  --surface-high: #292343;
-  --accent: #b98be6;
-  --on-accent: #100b20;
-  --secondary: #67e8f9;
-  --on-secondary: #07151f;
-  --focus: #a5f3fc;
-  --selected: #3b2c60;
-  --text: #f5f0fc;
-  --text-dim: #c4bad8;
-  --ready: #7ee0b0;
-  --not-ready: #ffc978;
-  --error: #ff9aa8;
-  --scrim: rgb(10 9 20 / 0.8);
-  color-scheme: dark;
-}
-
-[data-theme="dark"] {
-  --background: #0e1116;
-  --surface: #171b22;
-  --surface-high: #212733;
-  --accent: #3da5f4;
-  --on-accent: #04121f;
-  --secondary: #3da5f4;
-  --on-secondary: #04121f;
-  --focus: #3da5f4;
-  --selected: #212733;
+[data-theme="lilac"],
+[data-theme="noire"] {
+  --background: #100c16;
+  --surface: #1a1522;
+  --surface-high: #261e33;
+  --accent: #a970ff;
+  --on-accent: #12051f;
   --text: #e8ecf2;
   --text-dim: #9aa4b2;
   --ready: #4cc38a;
@@ -41,12 +19,12 @@
   color-scheme: dark;
 }
 
-[data-theme="noire"] {
-  --background: #100c16;
-  --surface: #1a1522;
-  --surface-high: #261e33;
-  --accent: #a970ff;
-  --on-accent: #12051f;
+[data-theme="dark"] {
+  --background: #0e1116;
+  --surface: #171b22;
+  --surface-high: #212733;
+  --accent: #3da5f4;
+  --on-accent: #04121f;
   --text: #e8ecf2;
   --text-dim: #9aa4b2;
   --ready: #4cc38a;
@@ -255,7 +233,3 @@ html[data-theme="snow"] :is(.sections, nav) a.on {
   cursor: default;
 }
 
-html[data-theme="lilac"] :focus-visible {
-  outline: 5px solid var(--focus);
-  outline-offset: 3px;
-}

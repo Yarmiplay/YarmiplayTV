@@ -47,11 +47,11 @@ class SplashTimelineTest {
 
     @Test
     fun colorsMatchTheAppBackgroundAndThePreview() {
-        assertEquals(0xFF101426.toInt(), SplashTimeline.background.argb(1.0))
+        assertEquals(0xFF100C16.toInt(), SplashTimeline.background.argb(1.0))
         assertEquals(0xFF020305.toInt(), SplashTimeline.off.argb(1.0))
-        assertEquals(0xFFB98BE6.toInt(), SplashTimeline.accent.argb(1.0))
-        assertEquals(0xFF67E8F9.toInt(), SplashTimeline.cyan.argb(1.0))
-        assertEquals(0xFFF5F0FC.toInt(), SplashTimeline.wordmarkName.argb(1.0))
+        assertEquals(0xFFA970FF.toInt(), SplashTimeline.accent.argb(1.0))
+        assertEquals(0xFFA5F3FC.toInt(), SplashTimeline.cyan.argb(1.0))
+        assertEquals(0xFFE8ECF2.toInt(), SplashTimeline.wordmarkName.argb(1.0))
         assertEquals(SplashTimeline.accent.argb(1.0), SplashTimeline.wordmarkTv.argb(1.0))
     }
 
@@ -122,9 +122,9 @@ class SplashTimelineTest {
         assertEquals(0.0, frame(1.70).tube!!.prism!!.glow, 1e-9)
 
         val warm = frame(0.50).tube!!
-        assertEquals(139.9, warm.flashColor.r, 0.05)
-        assertEquals(190.15, warm.flashColor.g, 0.05)
-        assertEquals(240.45, warm.flashColor.b, 0.05)
+        assertEquals(166.8, warm.flashColor.r, 0.05)
+        assertEquals(184.05, warm.flashColor.g, 0.05)
+        assertEquals(253.35, warm.flashColor.b, 0.05)
         assertTrue(warm.flashColor.r < 180.0)
 
         val earlyBand = frame(0.70).tube!!.bandY

@@ -57,8 +57,8 @@
   </screenshots>
 
   <branding>
-    <color type="primary" scheme_preference="light">#B98BE6</color>
-    <color type="primary" scheme_preference="dark">#101426</color>
+    <color type="primary" scheme_preference="light">#A970FF</color>
+    <color type="primary" scheme_preference="dark">#100C16</color>
   </branding>
 
   <categories>
@@ -88,7 +88,7 @@
   <releases>
     <release version="3.8.0" date="2026-12-31">
       <description>
-        <p>This test build is named Comfyplay. Fresh installs start with the Lilac theme. Existing installs that never picked a theme stay on Dark.</p>
+        <p>This test build is named Comfyplay. Fresh installs start with the Lilac theme, the dark purple look. Existing installs that never picked a theme stay on Dark. A saved Noire theme opens as Lilac.</p>
         <p>Windows: Comfyplay installs beside YarmiplayTV. It uses its own folder, shortcuts and uninstall entry, and it copies settings from the old folder without changing that folder.</p>
       </description>
     </release>

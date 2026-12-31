@@ -3,9 +3,10 @@ import { paletteOf, themeOf } from "./theme";
 
 describe("themes", () => {
   it("keeps a stored theme, including Ember, Snow, Grass and Sky, and treats an unknown one as lilac", () => {
-    for (const key of ["lilac", "dark", "noire", "monochrome", "light", "ember", "snow", "grass", "sky", "system"]) {
+    for (const key of ["lilac", "dark", "monochrome", "light", "ember", "snow", "grass", "sky", "system"]) {
       expect(themeOf(key)).toBe(key);
     }
+    expect(themeOf("noire")).toBe("lilac");
     expect(themeOf("grove")).toBe("lilac");
     expect(themeOf(null)).toBe("lilac");
   });

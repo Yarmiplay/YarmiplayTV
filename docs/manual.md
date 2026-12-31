@@ -486,7 +486,7 @@ a computer, a wide tablet or a TV, the categories are on the left and the chosen
 - **Playback:** hardware decoding, the renderer on Windows, picture-in-picture when leaving or minimizing,
   skipping openings and endings when watching alone, the Skip button and finding them by listening, the seek
   step and the audio and subtitle languages.
-- **Appearance:** **Themes** opens its own page. The theme: **Dark** (night blue, the app's own look), **Noire** (dark purple),
+- **Appearance:** **Themes** opens its own page. The theme: **Lilac** (dark purple, the look a new install starts with), **Dark** (night blue),
   **Monochrome** (true black and white, darkest on OLED screens), **Light**, **Ember** (warm black and copper),
   **Snow** (dark slate and pale ice), **Grass** (leaf green), **Sky** (bright blue), **Classic (Syncplay-style)**
   and **Classic Dark (Syncplay-style)** (computers only: the Syncplay desktop client's windows, colours and controls,
